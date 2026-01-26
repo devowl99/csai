@@ -18,9 +18,13 @@ public class Job {
     @Column(name = "job_name")
     private String jobName;
 
+    @Column(name = "high_level")
+    private String highLevel;
+
     @Column(name = "mid_level")
     private String midLevel;
 
-    @Column(name = "high_level")
-    private String highLevel;
+    @Column(name = "low_level")
+    private String lowLevel;
+
 }
