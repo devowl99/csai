@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # 1. Database
+  db:
+    image: mysql:8.0
+    container_name: mysql_csai
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: ${TZ}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  # 2. Redis
+  redis:
+    image: redis:7
+    container_name: redis_csai
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  # 3. Backend (Spring Boot)
+  be:
+    image: ${DOCKER_HUB_ID}/csai-be:latest
+    container_name: spring_be
+    restart: always
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8080:8080"
+    volumes:
+      # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
+      - ~/app/config/application.yml:/app/resources/application.yml
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD}
+
+  # 4. AI Server (FastAPI)
+  ai:
+    image: ${DOCKER_HUB_ID}/csai-ai:latest
+    container_name: fastapi_ai
+    restart: always
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env # .env에 적힌 API 키 등을 AI 컨테이너가 읽어오게 함
+
+  # 5. Frontend (Vue.js)
+  fe:
+    image: ${DOCKER_HUB_ID}/csai-fe:latest
+    container_name: vue_fe
+    restart: always
+    ports:
+      - "80:80"
+
+volumes:
+  mysql-data:
+  redis-data:
