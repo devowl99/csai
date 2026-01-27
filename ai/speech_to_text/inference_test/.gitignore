@@ -1,10 +1,20 @@
 # Created by https://www.toptal.com/developers/gitignore/api/windows,linux,macos,venv,python
 # Edit at https://www.toptal.com/developers/gitignore?templates=windows,linux,macos,venv,python
 
+<<<<<<< HEAD
 ## data ##
 sample_data/
 pretrained_models/
 speechbrain/
+=======
+## model ##
+pretrained_models/
+speechbrain/
+
+## data ##
+sample_data/
+
+>>>>>>> 74c0dc6 (feat: STT model inferences)
 ### Linux ###
 *~
 
