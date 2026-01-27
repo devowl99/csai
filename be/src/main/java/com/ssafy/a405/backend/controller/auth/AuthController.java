@@ -7,6 +7,10 @@ import com.ssafy.a405.backend.dto.response.auth.AuthLoginResponse;
 import com.ssafy.a405.backend.dto.response.auth.AuthSignupResponse;
 import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.service.auth.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Tag(name = "인증", description = "회원가입, 로그인, 로그아웃 API")
 public class AuthController {
     
     private final AuthService authService;
@@ -32,6 +37,11 @@ public class AuthController {
     private final UserRepository userRepository;
     
     @PostMapping("/signup")
+    @Operation(summary = "회원가입", description = "새로운 사용자를 등록합니다.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "회원가입 성공"),
+        @ApiResponse(responseCode = "400", description = "입력값 오류 또는 이메일 중복")
+    })
     public ResponseEntity<?> signup(@RequestBody AuthSignupRequest request) {
         try {
             AuthSignupResponse response = authService.signup(request);
@@ -47,6 +57,11 @@ public class AuthController {
     }
     
     @PostMapping("/login")
+    @Operation(summary = "로그인", description = "이메일과 비밀번호로 로그인합니다. 세션이 생성됩니다.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "로그인 성공"),
+        @ApiResponse(responseCode = "400", description = "이메일 또는 비밀번호 불일치")
+    })
     public ResponseEntity<?> login(@RequestBody AuthLoginRequest request, HttpServletRequest httpRequest) {
         try {
             // Spring Security 인증 처리 (비밀번호 검증 포함)
@@ -83,6 +98,11 @@ public class AuthController {
     }
     
     @PostMapping("/logout")
+    @Operation(summary = "로그아웃", description = "현재 세션을 종료합니다.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "로그아웃 성공"),
+        @ApiResponse(responseCode = "403", description = "인증되지 않은 사용자")
+    })
     public ResponseEntity<?> logout(HttpServletRequest request) {
         SecurityContextHolder.clearContext();
         
@@ -96,6 +116,12 @@ public class AuthController {
     }
     
     @GetMapping("/me")
+    @Operation(summary = "현재 사용자 정보 조회", description = "현재 로그인한 사용자의 정보를 조회합니다.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+        @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음")
+    })
     public ResponseEntity<?> getCurrentUser() {
         try {
             // 현재 인증된 사용자 정보 가져오기
