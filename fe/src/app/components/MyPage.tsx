@@ -1,0 +1,257 @@
+import { useState, useEffect } from "react";
+import { Header } from "@/app/components/Header";
+import { Card } from "@/app/components/ui/card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { Separator } from "@/app/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
+import {
+  User,
+  Edit,
+  Mail,
+  Calendar,
+  Award,
+  Users,
+  FileText,
+  TrendingUp,
+  Target,
+  Clock,
+  LogOut,
+  Radio,
+} from "lucide-react";
+import { EditProfileDialog } from "@/app/components/EditProfileDialog";
+import { ReportCard, Report } from "@/app/components/ReportCard";
+import { useNavigation } from "@/app/contexts/NavigationContext";
+
+// Mock data
+const MOCK_USER = {
+  name: "김철수",
+  email: "chulsoo@example.com",
+};
+
+const MOCK_GROUPS = [
+  {
+    id: "1",
+    name: "네이버 백엔드 면접 스터디",
+    role: "leader",
+    members: 3,
+    status: "active",
+    lastSession: "2026-01-21",
+  },
+  {
+    id: "2",
+    name: "카카오 풀스택 준비반",
+    role: "member",
+    members: 4,
+    status: "active",
+    lastSession: "2026-01-20",
+  },
+  {
+    id: "3",
+    name: "삼성전자 SW 직군 대비",
+    role: "member",
+    members: 2,
+    status: "completed",
+    lastSession: "2026-01-18",
+  },
+];
+
+const MOCK_REPORTS: Report[] = [
+  {
+    id: "1",
+    sessionDate: "2026-01-21",
+    groupName: "네이버 백엔드 면접 스터디",
+    duration: "45분",
+  },
+  {
+    id: "2",
+    sessionDate: "2026-01-20",
+    groupName: "카카오 풀스택 준비반",
+    duration: "50분",
+  },
+  {
+    id: "3",
+    sessionDate: "2026-01-18",
+    groupName: "삼성전자 SW 직군 대비",
+    duration: "40분",
+  },
+];
+
+export function MyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+  const { navigateTo, setSelectedGroupId } = useNavigation();
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [userProfile, setUserProfile] = useState(MOCK_USER);
+
+  // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
+  useEffect(() => {
+    if (!isLoggedIn) {
+      alert("로그인이 필요합니다.");
+      navigateTo("home");
+    }
+  }, [isLoggedIn, navigateTo]);
+
+  const handleSaveProfile = (profile: {
+    name: string;
+  }) => {
+    setUserProfile({ ...userProfile, ...profile });
+  };
+
+  const handleViewReport = (reportId: string) => {
+    navigateTo("report");
+  };
+
+  const handleGroupClick = (groupId: string) => {
+    setSelectedGroupId(groupId);
+    navigateTo("group");
+  };
+
+  const handleLogout = () => {
+    if (confirm("로그아웃 하시겠습니까?")) {
+      setIsLoggedIn(false);
+      navigateTo("home");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
+
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Left Sidebar - Profile */}
+          <div className="lg:col-span-1">
+            <Card className="p-6 sticky top-24">
+              <div className="flex flex-col items-center text-center mb-6">
+                <Avatar className="size-24 mb-4">
+                  <AvatarFallback className="bg-blue-100 text-blue-600 text-3xl">
+                    {userProfile.name.charAt(0)}
+                  </AvatarFallback>
+                </Avatar>
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">
+                  {userProfile.name}
+                </h2>
+                <div className="flex items-center gap-1 text-sm text-gray-500 mb-4">
+                  <Mail className="size-4" />
+                  <span>{userProfile.email}</span>
+                </div>
+                <Button className="w-full gap-2" onClick={() => setIsEditProfileOpen(true)}>
+                  <Edit className="size-4" />
+                  프로필 수정
+                </Button>
+              </div>
+
+              <Separator className="my-6" />
+
+              {/* Stats */}
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                <div className="text-center p-4 bg-blue-50 rounded-lg">
+                  <div className="text-2xl font-bold text-blue-600">{MOCK_GROUPS.length}</div>
+                  <div className="text-sm text-gray-600 mt-1">참여 그룹</div>
+                </div>
+                <div className="text-center p-4 bg-green-50 rounded-lg">
+                  <div className="text-2xl font-bold text-green-600">{MOCK_REPORTS.length}</div>
+                  <div className="text-sm text-gray-600 mt-1">분석 보고서</div>
+                </div>
+              </div>
+
+              <Separator className="my-6" />
+
+              {/* Logout Button */}
+              <Button 
+                variant="outline" 
+                className="w-full gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200" 
+                onClick={handleLogout}
+              >
+                <LogOut className="size-4" />
+                로그아웃
+              </Button>
+            </Card>
+          </div>
+
+          {/* Right Content - Tabs */}
+          <div className="lg:col-span-2">
+            <Tabs defaultValue="groups" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-6">
+                <TabsTrigger value="groups">참여 그룹</TabsTrigger>
+                <TabsTrigger value="reports">분석 보고서</TabsTrigger>
+              </TabsList>
+
+              {/* Groups Tab */}
+              <TabsContent value="groups" className="space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xl font-bold text-gray-900">
+                    참여 중인 그룹 ({MOCK_GROUPS.filter(g => g.status === "active").length})
+                  </h3>
+                </div>
+
+                {MOCK_GROUPS.map((group) => (
+                  <Card
+                    key={group.id}
+                    className="p-6 hover:shadow-lg transition-all cursor-pointer"
+                    onClick={() => handleGroupClick(group.id)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h4 className="text-lg font-bold text-gray-900">{group.name}</h4>
+                          {group.role === "leader" && (
+                            <Badge className="bg-yellow-100 text-yellow-700">그룹장</Badge>
+                          )}
+                          {group.status === "active" ? (
+                            <Badge className="bg-green-100 text-green-700 border-green-300 gap-1 px-2 py-1">
+                              <Radio className="size-3 animate-pulse" />
+                              세션 진행 중
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary">종료</Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-4 text-sm text-gray-600">
+                          <div className="flex items-center gap-1">
+                            <Users className="size-4" />
+                            <span>{group.members}명</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Clock className="size-4" />
+                            <span>마지막 세션: {group.lastSession}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <Button size="sm">그룹 보기</Button>
+                    </div>
+                  </Card>
+                ))}
+              </TabsContent>
+
+              {/* Reports Tab */}
+              <TabsContent value="reports" className="space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xl font-bold text-gray-900">
+                    AI 분석 보고서 ({MOCK_REPORTS.length})
+                  </h3>
+                </div>
+
+                {MOCK_REPORTS.map((report) => (
+                  <ReportCard
+                    key={report.id}
+                    report={report}
+                    onViewDetails={handleViewReport}
+                  />
+                ))}
+              </TabsContent>
+            </Tabs>
+          </div>
+        </div>
+      </div>
+
+      {/* Edit Profile Dialog */}
+      <EditProfileDialog
+        open={isEditProfileOpen}
+        onOpenChange={setIsEditProfileOpen}
+        onSave={handleSaveProfile}
+        initialData={userProfile}
+      />
+    </div>
+  );
+}
