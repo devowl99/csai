@@ -1,13 +1,10 @@
 # Created by https://www.toptal.com/developers/gitignore/api/windows,linux,macos,venv,python
 # Edit at https://www.toptal.com/developers/gitignore?templates=windows,linux,macos,venv,python
 
-## model ##
-pretrained_models/
-speechbrain/
-
 ## data ##
 sample_data/
-
+pretrained_models/
+speechbrain/
 ### Linux ###
 *~
 
