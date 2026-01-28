@@ -10,6 +10,7 @@ import java.util.List;
 public interface GroupJobMappingRepository
         extends JpaRepository<GroupJobMapping, Long> {
 
+    List<GroupJobMapping> findByGroupId(Long groupId); // 그룹의 직업 매핑 정보 찾기
     // 그룹에 매핑된 직무 ID 목록 조회(그룹 생성 직후 확인용, AI 서버 연동 시 jobId 전달용)
     @Query("""
         select gjm.job.id
