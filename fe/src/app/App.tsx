@@ -8,7 +8,7 @@ import { ReportDetailPage } from "@/app/components/ReportDetailPage";
 import { RecruitCalendarPage } from "@/app/components/RecruitCalendarPage";
 import { NavigationProvider, useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupProvider } from "@/app/contexts/GroupContext";
-import { useState } from "react";
+import { AuthProvider, useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { HomeBanner } from "@/app/components/HomeBanner";
 import { MyStudyCarousel } from "@/app/components/MyStudyCarousel";
@@ -17,34 +17,39 @@ import { Footer } from "@/app/components/Footer";
 
 function AppContent() {
   const { currentPage } = useNavigation();
-  const [isLoggedIn, setIsLoggedIn] = useState(false); // 로그인하지 않은 상태로 시작
+  const { isLoggedIn, isLoading } = useAuth();
+
+  // 로딩 중일 때
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center">로딩 중...</div>;
+  }
 
   if (currentPage === "lobby") {
-    return <LobbyPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <LobbyPage />;
   }
 
   if (currentPage === "group") {
-    return <GroupDetailPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <GroupDetailPage />;
   }
 
   if (currentPage === "mypage") {
-    return <MyPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <MyPage />;
   }
 
   if (currentPage === "interview") {
-    return <InterviewRoomPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <InterviewRoomPage />;
   }
 
   if (currentPage === "generating") {
-    return <ReportGeneratingPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <ReportGeneratingPage />;
   }
 
   if (currentPage === "report") {
-    return <ReportDetailPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <ReportDetailPage />;
   }
 
   if (currentPage === "recruit-calendar") {
-    return <RecruitCalendarPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
+    return <RecruitCalendarPage />;
   }
 
   if (currentPage === "signup") {
@@ -53,11 +58,11 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
+      <Header />
       <main>
         <HomeBanner />
         {isLoggedIn && <MyStudyCarousel />}
-        <StudyPreview isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
+        <StudyPreview />
       </main>
       <Footer />
     </div>
@@ -66,10 +71,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <GroupProvider>
-      <NavigationProvider>
-        <AppContent />
-      </NavigationProvider>
-    </GroupProvider>
+    <AuthProvider>
+      <GroupProvider>
+        <NavigationProvider>
+          <AppContent />
+        </NavigationProvider>
+      </GroupProvider>
+    </AuthProvider>
   );
 }

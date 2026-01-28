@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
 import {
   Dialog,
   DialogContent,
@@ -16,27 +17,37 @@ import { Logo } from "@/app/components/Logo";
 interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onLogin: () => void;
   onSignupClick: () => void;
 }
 
-export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange, onSignupClick }: LoginDialogProps) {
+  const { login } = useAuth();
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: 실제 로그인 API 호출
-    console.log("Login:", { email: loginEmail, password: loginPassword });
-    onLogin();
-    onOpenChange(false);
+    setError("");
+    setIsLoading(true);
+
+    try {
+      await login({ email: loginEmail, password: loginPassword });
+      onOpenChange(false);
+      // 폼 초기화
+      setLoginEmail("");
+      setLoginPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "로그인에 실패했습니다.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleSocialLogin = (provider: string) => {
-    // TODO: 실제 소셜 로그인 API 호출
-    console.log(`Social login with ${provider}`);
-    onLogin();
-    onOpenChange(false);
+    // TODO: 소셜 로그인 API 호출 (백엔드 미구현)
+    setError(`${provider} 로그인은 아직 지원되지 않습니다.`);
   };
 
   return (
@@ -52,6 +63,12 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: Logi
           </DialogDescription>
         </DialogHeader>
 
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="login-email">이메일</Label>
@@ -64,6 +81,7 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: Logi
                 className="pl-10"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
+                disabled={isLoading}
                 required
               />
             </div>
@@ -80,14 +98,15 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: Logi
                 className="pl-10"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
+                disabled={isLoading}
                 required
               />
             </div>
           </div>
 
-          <Button type="submit" className="w-full gap-2">
+          <Button type="submit" className="w-full gap-2" disabled={isLoading}>
             <LogIn className="size-4" />
-            로그인
+            {isLoading ? "로그인 중..." : "로그인"}
           </Button>
 
           <div className="text-center">
@@ -118,6 +137,7 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: Logi
             variant="outline"
             className="w-full gap-2 bg-[#FEE500] hover:bg-[#FEE500]/90 text-gray-900 border-0"
             onClick={() => handleSocialLogin("kakao")}
+            disabled={isLoading}
           >
             <svg className="size-5" viewBox="0 0 24 24" fill="none">
               <path
@@ -133,6 +153,7 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSignupClick }: Logi
             variant="outline"
             className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white border-0"
             onClick={() => handleSocialLogin("ssafy")}
+            disabled={isLoading}
           >
             <span className="font-bold">SSAFY</span>
             SSAFY 계정으로 시작하기

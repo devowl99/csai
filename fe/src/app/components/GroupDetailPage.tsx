@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useGroups, CURRENT_USER_ID } from "@/app/contexts/GroupContext";
@@ -11,13 +12,13 @@ import { Separator } from "@/app/components/ui/separator";
 import { ArrowLeft, Lock, Video, Users, User, Clock, Crown, Radio } from "lucide-react";
 import { GroupNotes } from "@/app/components/GroupNotes";
 
-export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+export function GroupDetailPage() {
+  const { isLoggedIn } = useAuth();
   const { navigateTo, selectedGroupId } = useNavigation();
   const { getGroup, getGroupMembers } = useGroups();
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
 
   const handleLogin = () => {
-    setIsLoggedIn(true);
     setIsLoginDialogOpen(false);
   };
 
@@ -40,14 +41,14 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
       navigateTo("lobby");
       return;
     }
-    
+
     if (!isLoggedIn) {
       alert("로그인이 필요합니다");
       setIsLoginDialogOpen(true);
       navigateTo("lobby");
       return;
     }
-    
+
     if (!isMember) {
       alert("스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다");
       navigateTo("lobby");
@@ -63,8 +64,8 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
     return (
       <>
         <div className="min-h-screen bg-gray-50">
-          <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-          
+          <Header />
+
           <div className="container mx-auto px-4 py-8">
             <div className="max-w-2xl mx-auto">
               <Button
@@ -82,17 +83,17 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
                     <Lock className="size-10 text-red-600" />
                   </div>
                 </div>
-                
+
                 <h1 className="text-2xl font-bold text-gray-900 mb-3">
                   접근 권한이 없습니다
                 </h1>
-                
+
                 <p className="text-gray-600 mb-6">
                   이 스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다.
                 </p>
 
-                <Button 
-                  size="lg" 
+                <Button
+                  size="lg"
                   onClick={() => {
                     setIsLoginDialogOpen(true);
                   }}
@@ -103,11 +104,11 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
             </div>
           </div>
         </div>
-        
-        <LoginDialog 
-          open={isLoginDialogOpen} 
-          onOpenChange={setIsLoginDialogOpen} 
-          onLogin={handleLogin} 
+
+        <LoginDialog
+          open={isLoginDialogOpen}
+          onOpenChange={setIsLoginDialogOpen}
+
           onSignupClick={handleSignupClick}
         />
       </>
@@ -116,8 +117,8 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-      
+      <Header />
+
       {/* Header */}
       <div className="bg-white border-b">
         <div className="container mx-auto px-4 py-6">
@@ -156,9 +157,9 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
             <div className="flex flex-col gap-2">
               {group?.hasActiveSession ? (
                 <>
-                  <Button 
-                    size="lg" 
-                    className="gap-2 bg-green-600 hover:bg-green-700" 
+                  <Button
+                    size="lg"
+                    className="gap-2 bg-green-600 hover:bg-green-700"
                     onClick={handleStartSession}
                   >
                     <Video className="size-5" />
