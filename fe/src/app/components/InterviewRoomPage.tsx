@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
 import { InterviewChat } from "@/app/components/InterviewChat";
 import { SessionEndDialog } from "@/app/components/SessionEndDialog";
@@ -24,9 +25,23 @@ import { cn } from "@/lib/utils";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useGroups } from "@/app/contexts/GroupContext";
 
-export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+import { useWebRTC } from "@/app/contexts/WebRTCContext";
+
+import { groupService } from "@/services/groupService";
+import { GroupMember } from "@/types/api";
+
+export function InterviewRoomPage() {
+  const { isLoggedIn, user } = useAuth();
   const { navigateTo, selectedGroupId } = useNavigation();
-  const { getGroup, getGroupMembers } = useGroups();
+  const { getGroup } = useGroups();
+  const {
+    joinRoom,
+    leaveRoom,
+    localStream,
+    remoteStreams,
+    toggleAudio: rtcToggleAudio,
+    toggleVideo: rtcToggleVideo
+  } = useWebRTC();
 
   // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
   useEffect(() => {
@@ -36,27 +51,89 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
     }
   }, [isLoggedIn, navigateTo]);
 
-  // Get group and members data
+  // Join Room on mount
+  useEffect(() => {
+    if (selectedGroupId) {
+      joinRoom(selectedGroupId.toString());
+    }
+    return () => {
+      leaveRoom();
+    };
+  }, [selectedGroupId]);
+
+  // Get group data
   const group = selectedGroupId ? getGroup(selectedGroupId) : undefined;
-  const members = selectedGroupId ? getGroupMembers(selectedGroupId) : [];
 
-  // Convert members to participants
-  const initialParticipants: Participant[] = members.map((member, index) => ({
-    id: member.id,
-    name: member.name,
-    role: index % 2 === 0 ? "interviewer" : "interviewee",
-    isMuted: false,
-    isVideoOn: true,
-    isSpeaking: false,
-  }));
-
-  const [participants, setParticipants] = useState<Participant[]>(initialParticipants);
+  const [participants, setParticipants] = useState<Participant[]>([]);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [sessionTime, setSessionTime] = useState("23:45");
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
+
+  // Load members and initialize participants
+  useEffect(() => {
+    const loadMembers = async () => {
+      if (selectedGroupId) {
+        try {
+          const detail = await groupService.getGroupDetail(selectedGroupId);
+          const initialParticipants: Participant[] = detail.members.map((member, index) => ({
+            id: member.id,
+            name: member.name,
+            role: index % 2 === 0 ? "interviewer" : "interviewee",
+            isMuted: false,
+            isVideoOn: true,
+            isSpeaking: false,
+          }));
+          setParticipants(initialParticipants);
+        } catch (error) {
+          console.error("Failed to load group members:", error);
+        }
+      }
+    };
+    loadMembers();
+  }, [selectedGroupId]);
+
+  // Sync streams to participants
+  useEffect(() => {
+    if (participants.length === 0) return;
+
+    setParticipants((prev) => {
+      const newParticipants = [...prev];
+
+      // Update local participant keying off authenticated user ID
+      const userIdStr = user?.id.toString();
+      const localIdx = newParticipants.findIndex(p => p.id === userIdStr);
+
+      if (localIdx !== -1) {
+        newParticipants[localIdx] = {
+          ...newParticipants[localIdx],
+          stream: localStream,
+          isVideoOn: !!localStream,
+        };
+      }
+
+      // Update remote participants
+      const remoteParticipantsIndices = newParticipants
+        .map((p, idx) => ({ ...p, originalIdx: idx }))
+        .filter(p => p.id !== userIdStr)
+        .map(p => p.originalIdx);
+
+      remoteParticipantsIndices.forEach((pIdx, streamIdx) => {
+        const stream = remoteStreams[streamIdx];
+        if (newParticipants[pIdx]) {
+          newParticipants[pIdx] = {
+            ...newParticipants[pIdx],
+            stream: stream || null,
+            isVideoOn: !!stream,
+          };
+        }
+      });
+
+      return newParticipants;
+    });
+  }, [localStream, remoteStreams, user?.id]);
 
   // 주제/질문 상태
   const [currentTopic, setCurrentTopic] = useState<string>("");
@@ -67,6 +144,7 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
 
   const handleToggleMic = () => {
     setIsMuted(!isMuted);
+    rtcToggleAudio(); // Call WebRTC context method
     // Update local participant's muted state
     setParticipants((prev) =>
       prev.map((p) => (p.id === "2" ? { ...p, isMuted: !isMuted } : p))
@@ -75,6 +153,7 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
 
   const handleToggleVideo = () => {
     setIsVideoOn(!isVideoOn);
+    rtcToggleVideo(); // Call WebRTC context method
     // Update local participant's video state
     setParticipants((prev) =>
       prev.map((p) => (p.id === "2" ? { ...p, isVideoOn: !isVideoOn } : p))
@@ -89,6 +168,7 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
   };
 
   const handleConfirmEnd = () => {
+    leaveRoom();
     setIsEndDialogOpen(false);
     navigateTo("mypage");
   };
@@ -198,21 +278,20 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
         {/* Center - Video Grid */}
         <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
           <div
-            className={`grid h-full gap-4 ${
-              participants.length === 1
-                ? "grid-cols-1"
-                : participants.length === 2
+            className={`grid h-full gap-4 ${participants.length === 1
+              ? "grid-cols-1"
+              : participants.length === 2
                 ? "grid-cols-2"
                 : participants.length <= 4
-                ? "grid-cols-2 grid-rows-2"
-                : "grid-cols-3 grid-rows-2"
-            }`}
+                  ? "grid-cols-2 grid-rows-2"
+                  : "grid-cols-3 grid-rows-2"
+              }`}
           >
             {participants.map((participant) => (
               <VideoParticipant
                 key={participant.id}
                 participant={participant}
-                onPin={() => {}}
+                onPin={() => { }}
                 isLocal={participant.id === "2"}
               />
             ))}

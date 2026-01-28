@@ -3,8 +3,11 @@ package com.ssafy.a405.backend.service.group;
 import com.ssafy.a405.backend.domain.entity.*;
 import com.ssafy.a405.backend.domain.enums.GroupRole;
 import com.ssafy.a405.backend.dto.request.group.CreateGroupRequest;
+import com.ssafy.a405.backend.dto.response.group.GroupPageResponse;
 import com.ssafy.a405.backend.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +23,10 @@ public class GroupService {
     private final StudyGroupRepository studyGroupRepository;
     private final GroupMemberRepository groupMemberRepository;
     private final GroupJobMappingRepository groupJobMappingRepository;
+    private final GroupMemoRepository groupMemoRepository;
     private final UserRepository userRepository;
     private final JobRepository jobRepository;
+    private final GroupAuthorizationService groupAuthorizationService;
 
     /**
      * 그룹 생성
@@ -62,6 +67,83 @@ public class GroupService {
         }
 
         return savedGroup.getId();
+    }
+
+    /**
+     * 그룹 상세 페이지 조회
+     * - 권한 체크: 멤버 여부
+     * - 그룹 정보, 리더, 멤버 목록, 직무 태그, 최근 메모 5개
+     */
+    @Transactional(readOnly = true)
+    public GroupPageResponse getGroupPage(Long groupId, Long userId) {
+        // 1) 권한 체크 (멤버만 가능)
+        groupAuthorizationService.assertMember(groupId, userId);
+
+        // 2) 그룹 조회 (+리더 fetch)
+        StudyGroup group = studyGroupRepository.findActiveByIdWithLeader(groupId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 그룹입니다."));
+
+        // 3) 멤버 목록 조회
+        List<GroupMember> members = groupMemberRepository.findAllByGroupIdWithUserOrderByRoleAndJoinedAt(groupId);
+        List<GroupPageResponse.MemberInfo> memberInfos = members.stream()
+                .map(m -> GroupPageResponse.MemberInfo.of(
+                        m.getUser().getId(),
+                        m.getUser().getNickname(),
+                        m.getRole().name(),
+                        m.getJoinedAt()
+                ))
+                .toList();
+
+        // 4) 리더 정보 추출 (쿼리 결과의 0번째는 무조건 리더이거나, 로직상 리더가 있어야 함)
+        // 안전하게 리더 필터링
+        GroupPageResponse.LeaderInfo leaderInfo = GroupPageResponse.LeaderInfo.of(
+                group.getLeader().getId(),
+                group.getLeader().getNickname()
+        );
+
+        // 5) 직무 태그 조회
+        List<String> jobTags = groupJobMappingRepository.findJobNamesByGroupId(groupId);
+
+        // 6) 최근 메모 조회 (최대 5개)
+        Pageable pageable = PageRequest.of(0, 5); // Repository 쪽 쿼리 정렬 조건 확인 필요
+        List<GroupMemo> recentMemos = groupMemoRepository.findRecentByGroupIdWithAuthor(groupId, pageable);
+        List<GroupPageResponse.MemoPreview> memoPreviews = recentMemos.stream()
+                .map(memo -> GroupPageResponse.MemoPreview.of(
+                        memo.getId(),
+                        memo.getAuthor().getId(),
+                        memo.getAuthor().getNickname(),
+                        memo.getContent(),
+                        memo.getCreatedAt(),
+                        memo.getAuthor().getId().equals(userId) // 본인 작성 여부
+                ))
+                .toList();
+
+        // 7) 권한 플래그 설정
+        boolean isLeader = group.getLeader().getId().equals(userId);
+        boolean isMember = true; // assertMember 통과했으므로 true
+        // 멤버면 메모 작성 가능 (기획에 따라 다를 수 있음, 일단 true)
+        boolean canCreateMemo = true;
+        // 리더가 아니면 탈퇴 가능
+        boolean canLeaveGroup = !isLeader;
+
+        return GroupPageResponse.of(
+                group.getId(),
+                group.getTitle(),
+                group.getDescription(),
+                jobTags,
+                group.getMaxMembers(),
+                memberInfos.size(),
+                memberInfos.size() < group.getMaxMembers(),
+                isLeader,
+                isMember,
+                group.getCreatedAt(),
+                leaderInfo,
+                memberInfos,
+                memoPreviews,
+                memoPreviews.size(),
+                canCreateMemo,
+                canLeaveGroup
+        );
     }
 
     private void validateCreateRequest(CreateGroupRequest request) {
