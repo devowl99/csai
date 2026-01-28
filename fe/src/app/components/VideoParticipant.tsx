@@ -11,6 +11,7 @@ export interface Participant {
   isMuted: boolean;
   isVideoOn: boolean;
   isSpeaking: boolean;
+  stream?: MediaStream | null;
 }
 
 interface VideoParticipantProps {
@@ -40,11 +41,24 @@ export function VideoParticipant({
     >
       {/* Video or Avatar */}
       {participant.isVideoOn ? (
-        <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-          {/* Mock video - in real implementation, this would be a video element */}
-          <div className="text-gray-500 text-sm">
-            {isLocal ? "나의 화면" : `${participant.name}의 화면`}
-          </div>
+        <div className="w-full h-full bg-gray-800 flex items-center justify-center relative">
+          {participant.stream ? (
+            <video
+              ref={(ref) => {
+                if (ref) {
+                  ref.srcObject = participant.stream!;
+                }
+              }}
+              autoPlay
+              playsInline
+              muted={isLocal} // Local video should be muted to prevent feedback
+              className="w-full h-full object-cover transform scale-x-[-1]" // Mirror effect
+            />
+          ) : (
+            <div className="text-gray-500 text-sm">
+              {isLocal ? "나의 화면 (로딩중...)" : `${participant.name}의 화면`}
+            </div>
+          )}
         </div>
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-900 to-purple-900">

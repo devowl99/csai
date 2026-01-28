@@ -1283,6 +1283,99 @@ Context에서 불필요해진 멤버 데이터와 조회 함수를 제거하여 
 
 ---
 
+## 🎥 Phase 3.8: WebRTC 화상 면접 기능 구현 (Mock Signaling)
+
+### 개요
+백엔드 시그널링 서버 없이 프론트엔드에서 화상 면접 기능을 테스트하기 위해 **Mock Signaling(가짜 신호 처리)** 방식을 도입합니다.
+2명의 사용자가 접속했다고 가정하고, 로컬 비디오 스트림과 가짜 원격 스트림을 화면에 표시합니다.
+
+### 🎯 목표
+- `webrtcService` 구현 (Mock Signaling 포함)
+- `WebRTCContext` 전역 상태 관리
+- `InterviewRoomPage`에 실제 비디오 스트림 연동
+
+### 3.8.1 서비스 구현 (Mock Signaling)
+- [ ] `src/services/webrtcService.ts` 생성
+- [ ] `WebRTCService` 클래스 구조 설계
+- [ ] Mock 이벤트 구현 (`user-joined`, `offer`, `answer` 시뮬레이션)
+- [ ] `RTCPeerConnection` 및 `MediaStream` 관리 로직 추가
+
+### 3.8.2 Context 구현
+- [ ] `src/app/contexts/WebRTCContext.tsx` 생성
+- [ ] 로컬/원격 스트림 상태 관리
+- [ ] 오디오/비디오 토글 기능 구현
+
+### 3.8.3 UI 연동
+- [ ] `InterviewRoomPage.tsx` 수정: Context 연결
+- [ ] `VideoParticipant.tsx` 수정: `<video>` 태그에 스트림 바인딩
+- [ ] 입장/퇴장 및 미디어 제어 버튼 연결
+
+### 3.8.4 검증 계획
+- [x] `/interview-room` 접속 시 카메라 권한 요청 확인
+- [x] 로컬 비디오 화면 출력 확인
+- [x] Mock 상대방 입장 시 2번째 비디오 화면 출력 확인
+
+### 3.8.5 구현 완료 보고서 ✅
+
+#### ✅ 목표 달성
+- `WebRTCService`를 생성하여 BroadcastChannel API를 이용한 Mock Signaling을 구현했습니다.
+- `WebRTCContext`를 통해 로컬/원격 미디어 스트림을 전역 상태로 관리합니다.
+- `InterviewRoomPage` 및 `VideoParticipant` 컴포넌트에서 비디오 스트림을 렌더링하고, 마이크/카메라 제어 기능을 연결했습니다.
+
+#### 📁 주요 변경 사항
+- **Service**: `src/services/webrtcService.ts` (Mock Signaling 구현).
+- **Context**: `src/app/contexts/WebRTCContext.tsx` (스트림 관리).
+- **UI**: `InterviewRoomPage`에서 유저 ID 기반 스트림 매핑 로직 구현 (비동기 멤버 로딩 처리 완료).
+
+#### 🔍 검증 결과
+- [x] **로컬 화면**: 카메라 권한 허용 후 본인 화면 정상 출력.
+- [x] **원격 화면**: 브라우저 탭 간 Mock Signaling을 통해 상대방 화면 정상 출력.
+- [x] **제어**: 음소거/비디오 끄기 버튼 동작 확인.
+
+---
+
+## 💬 Phase 3.9: 화상 면접 채팅 동기화 구현 (Mock)
+
+### 개요
+화상 면접 중 사용자 간 실시간 채팅을 위해 `BroadcastChannel`을 활용한 Mock Messaging 시스템을 구축했습니다.
+비디오 스트림과 별개로 텍스트 메시지를 주고받을 수 있으며, 추후 WebSocket 도입 시 쉽게 전환 가능한 구조로 설계되었습니다.
+
+### 🎯 목표
+- `chat-message` 시그널링 타입 추가
+- `WebRTCContext`에 채팅 상태(`messages`) 및 전송 함수(`sendMessage`) 추가
+- `InterviewChat` 컴포넌트와 Context 연동 (Mock 데이터 제거)
+
+### 3.9.1 서비스 확장
+- [x] `webrtcService.ts`: `chat-message` 이벤트 핸들러 및 전송 로직 구현
+- [x] `user-joined` 시 시스템 메시지 처리
+
+### 3.9.2 Context 확장
+- [x] `messages` 배열 상태 관리
+- [x] `sendMessage` 함수 구현 (내 메시지 즉시 추가 + 상대방 전송)
+- [x] 방 퇴장 시 메시지 초기화 로직
+
+### 3.9.3 UI 연동
+- [x] `InterviewChat.tsx`: 로컬 State 제거하고 `useWebRTC` 훅 사용
+- [x] 메시지 수신 시 자동 스크롤 처리
+
+### 3.9.4 구현 완료 보고서 ✅
+
+#### ✅ 목표 달성
+- 별도의 백엔드 소켓 연결 없이 `BroadcastChannel`만으로 탭 간 채팅 동기화를 구현했습니다.
+- 시스템 메시지(입장 알림)와 사용자 메시지를 구분하여 처리했습니다.
+
+#### 📁 주요 변경 사항
+- **Service**: `src/services/webrtcService.ts` (`chat-message` 타입 추가).
+- **Context**: `src/app/contexts/WebRTCContext.tsx` (채팅 로직 통합).
+- **UI**: `src/app/components/InterviewChat.tsx` (실시간 데이터 바인딩).
+
+#### 🔍 검증 결과
+- [x] **메시지 동기화**: A탭에서 입력한 메시지가 B탭에 즉시 표시됨.
+- [x] **전송자 표시**: 보낸 사람 이름("나" vs 상대방 이름)이 구분되어 표시됨.
+- [x] **시스템 메시지**: "면접 세션이 시작되었습니다" 메시지 정상 출력.
+
+---
+
 ## 🧪 Phase 4: 테스트 (1시간)
 
 ### 4.1 백엔드 서버 실행 확인
