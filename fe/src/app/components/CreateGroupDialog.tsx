@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
+import { groupService } from "@/services/groupService";
+import { jobService, Job } from "@/services/jobService";
 import {
   Dialog,
   DialogContent,
@@ -24,12 +27,6 @@ import { Users, Plus, X, Filter } from "lucide-react";
 interface CreateGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreateGroup: (group: {
-    title: string;
-    description: string;
-    categories: string[];
-    maxMembers: number;
-  }) => void;
 }
 
 // NCS 기반 IT 직무 분류 체계
@@ -115,11 +112,18 @@ const NCS_HIERARCHY = {
   }
 };
 
-export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateGroupDialogProps) {
+export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [maxMembers, setMaxMembers] = useState(4);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Job selection state
+  const [selectedJobIds, setSelectedJobIds] = useState<number[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
 
   // 계층적 카테고리 선택 상태
   const [majorCategory, setMajorCategory] = useState<string>("");
@@ -130,19 +134,19 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
   // 카테고리 추가 핸들러
   const handleAddCategory = () => {
     if (!majorCategory || !middleCategory || !minorCategory || !detailCategory) {
-      alert("모든 분류를 선택해주세요.");
+      toast.error("모든 분류를 선택해주세요.");
       return;
     }
 
     const categoryPath = `${majorCategory}/${middleCategory}/${minorCategory}/${detailCategory}`;
-    
+
     if (selectedCategories.includes(categoryPath)) {
-      alert("이미 추가된 카테고리입니다.");
+      toast.error("이미 추가된 카테고리입니다.");
       return;
     }
 
     setSelectedCategories((prev) => [...prev, categoryPath]);
-    
+
     // 선택 초기화
     setMajorCategory("");
     setMiddleCategory("");
@@ -150,32 +154,83 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
     setDetailCategory("");
   };
 
+  // Load jobs when dialog opens
+  useEffect(() => {
+    const loadJobs = async () => {
+      if (!open) return;
+
+      setJobsLoading(true);
+      try {
+        const data = await jobService.getJobs();
+        setJobs(data);
+      } catch (error) {
+        console.error("Failed to load jobs:", error);
+        setError("직무 목록을 불러오는데 실패했습니다.");
+      } finally {
+        setJobsLoading(false);
+      }
+    };
+
+    loadJobs();
+  }, [open]);
+
+  // Reset state when dialog closes
+  useEffect(() => {
+    if (!open) {
+      setTitle("");
+      setDescription("");
+      setSelectedCategories([]);
+      setMaxMembers(4);
+      setSelectedJobIds([]);
+      setJobs([]);
+      setError("");
+    }
+  }, [open]);
+
   // 카테고리 제거 핸들러
   const handleRemoveCategory = (category: string) => {
     setSelectedCategories((prev) => prev.filter((c) => c !== category));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    setError("");
+
     if (selectedCategories.length === 0) {
-      alert("최소 1개 이상의 직무 카테고리를 선택해주세요.");
+      setError("최소 1개 이상의 직무 카테고리를 선택해주세요.");
       return;
     }
 
-    onCreateGroup({
-      title,
-      description,
-      categories: selectedCategories,
-      maxMembers,
-    });
+    // Job selection validation
+    if (selectedJobIds.length === 0) {
+      setError("최소 1개 이상의 면접 직무를 선택해주세요.");
+      return;
+    }
 
-    // Reset form
-    setTitle("");
-    setDescription("");
-    setSelectedCategories([]);
-    setMaxMembers(4);
-    onOpenChange(false);
+    setIsLoading(true);
+
+    try {
+      await groupService.createGroup({
+        title,
+        description,
+        maxMembers,
+        jobIds: selectedJobIds,
+      });
+
+      toast.success("그룹이 생성되었습니다!");
+
+      // Reset form
+      setTitle("");
+      setDescription("");
+      setSelectedCategories([]);
+      setSelectedJobIds([]);
+      setMaxMembers(4);
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "그룹 생성에 실패했습니다.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -188,6 +243,12 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
           </DialogDescription>
         </DialogHeader>
 
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* 그룹 제목 */}
           <div className="space-y-2">
@@ -199,6 +260,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
               placeholder="예) 네이버 백엔드 면접 스터디"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              disabled={isLoading}
               required
             />
           </div>
@@ -214,6 +276,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              disabled={isLoading}
               required
             />
           </div>
@@ -226,7 +289,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
             <p className="text-sm text-gray-500 mb-3">
               계층적으로 직무를 선택하여 추가할 수 있습니다. 선택한 카테고리: {selectedCategories.length}개
             </p>
-            
+
             {/* 계층적 선택 */}
             <div className="flex flex-wrap gap-2 mb-3">
               {/* 대분류 */}
@@ -250,8 +313,8 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
               </Select>
 
               {/* 중분류 */}
-              <Select 
-                value={middleCategory} 
+              <Select
+                value={middleCategory}
                 onValueChange={(value) => {
                   setMiddleCategory(value);
                   setMinorCategory("");
@@ -274,8 +337,8 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
               </Select>
 
               {/* 소분류 */}
-              <Select 
-                value={minorCategory} 
+              <Select
+                value={minorCategory}
                 onValueChange={(value) => {
                   setMinorCategory(value);
                   setDetailCategory("");
@@ -297,8 +360,8 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
               </Select>
 
               {/* 세분류 */}
-              <Select 
-                value={detailCategory} 
+              <Select
+                value={detailCategory}
                 onValueChange={setDetailCategory}
                 disabled={!minorCategory}
               >
@@ -322,7 +385,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
                 variant="outline"
                 size="sm"
                 onClick={handleAddCategory}
-                disabled={!majorCategory || !middleCategory || !minorCategory || !detailCategory}
+                disabled={!majorCategory || !middleCategory || !minorCategory || !detailCategory || isLoading}
               >
                 <Plus className="size-4 mr-1" />
                 추가
@@ -339,12 +402,90 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
                     className="bg-blue-600 hover:bg-blue-700 px-3 py-2 text-sm gap-2"
                   >
                     {category.split("/").join(" > ")}
-                    <X 
-                      className="size-3 cursor-pointer" 
+                    <X
+                      className="size-3 cursor-pointer"
                       onClick={() => handleRemoveCategory(category)}
                     />
                   </Badge>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* 면접 직무 선택 */}
+          <div className="space-y-2">
+            <Label htmlFor="jobs">
+              면접 직무 선택 <span className="text-red-500">*</span>
+            </Label>
+            <p className="text-sm text-gray-500">
+              면접을 준비할 직무를 선택하세요 (복수 선택 가능)
+            </p>
+
+            {jobsLoading ? (
+              <div className="text-sm text-gray-500">직무 목록 로딩 중...</div>
+            ) : (
+              <div className="border rounded-lg p-4 max-h-60 overflow-y-auto">
+                {/* 카테고리별로 그룹핑 */}
+                {Object.entries(
+                  jobs.reduce((acc, job) => {
+                    if (!acc[job.category]) acc[job.category] = [];
+                    acc[job.category].push(job);
+                    return acc;
+                  }, {} as Record<string, Job[]>)
+                ).map(([category, categoryJobs]) => (
+                  <div key={category} className="mb-4 last:mb-0">
+                    <h4 className="font-semibold text-sm text-gray-700 mb-2">
+                      {category}
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {categoryJobs.map((job) => (
+                        <label
+                          key={job.id}
+                          className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedJobIds.includes(job.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedJobIds([...selectedJobIds, job.id]);
+                              } else {
+                                setSelectedJobIds(
+                                  selectedJobIds.filter((id) => id !== job.id)
+                                );
+                              }
+                            }}
+                            className="size-4"
+                          />
+                          <span className="text-sm">{job.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 선택된 직무 표시 */}
+            {selectedJobIds.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {selectedJobIds.map((jobId) => {
+                  const job = jobs.find((j) => j.id === jobId);
+                  return job ? (
+                    <Badge key={jobId} variant="secondary" className="gap-1">
+                      {job.name}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedJobIds(selectedJobIds.filter((id) => id !== jobId))
+                        }
+                        className="ml-1 hover:text-red-600"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  ) : null;
+                })}
               </div>
             )}
           </div>
@@ -363,6 +504,7 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
                 value={maxMembers}
                 onChange={(e) => setMaxMembers(Number(e.target.value))}
                 className="w-24"
+                disabled={isLoading}
                 required
               />
               <span className="text-sm text-gray-500">
@@ -376,9 +518,9 @@ export function CreateGroupDialog({ open, onOpenChange, onCreateGroup }: CreateG
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               취소
             </Button>
-            <Button type="submit" className="gap-2">
+            <Button type="submit" className="gap-2" disabled={isLoading}>
               <Plus className="size-4" />
-              그룹 생성
+              {isLoading ? "그룹 생성 중..." : "그룹 생성"}
             </Button>
           </DialogFooter>
         </form>
