@@ -120,17 +120,16 @@
   - [x] 그룹 상세 -> 준비 페이지 연결
   - [x] 준비 페이지 -> 면접실 연결
 
-### 3.5 WebRTC 면접 기능 (1주)
-- [ ] 백엔드 시그널링 서버 확인
-  - [ ] WebRTC 시그널링 API 대기
-- [ ] WebRTC 연결 구현
-  - [ ] Peer Connection 설정
-  - [ ] 화상/음성 스트림
-  - [ ] 녹음 기능
-- [ ] UI 구현
-  - [ ] 비디오 화면
-  - [ ] 음성 컨트롤
-  - [ ] 녹화 상태 표시
+### 3.5 WebRTC 면접 기능 (1주) - Phase 3.8 완료 (Mock) ✅
+- [x] 백엔드 시그널링 서버 확인 (대기 중, Mock으로 대체)
+- [x] WebRTC 연결 구현 (Mock Signaling)
+  - [x] `BroadcastChannel`을 이용한 로컬 시그널링
+  - [x] Peer Connection 및 Stream 연동
+- [x] UI 구현
+  - [x] 비디오 화면 그리드 (`VideoParticipant`)
+  - [x] 음성/영상 토글 컨트롤
+  - [x] 채팅 동기화 구현 (Mock Sync)
+  - [ ] 녹화 상태 표시 (추후 구현)
 
 ### 3.6 AI 피드백 (백엔드 대기)
 - [ ] 백엔드 AI API 확인

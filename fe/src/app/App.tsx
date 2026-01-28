@@ -9,6 +9,7 @@ import { RecruitCalendarPage } from "@/app/components/RecruitCalendarPage";
 import { NavigationProvider, useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupProvider } from "@/app/contexts/GroupContext";
 import { AuthProvider, useAuth } from "@/app/contexts/AuthContext";
+import { WebRTCProvider } from "@/app/contexts/WebRTCContext";
 import { Header } from "@/app/components/Header";
 import { HomeBanner } from "@/app/components/HomeBanner";
 import { MyStudyCarousel } from "@/app/components/MyStudyCarousel";
@@ -78,11 +79,13 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <GroupProvider>
-        <NavigationProvider>
-          <AppContent />
-        </NavigationProvider>
-      </GroupProvider>
+      <WebRTCProvider>
+        <GroupProvider>
+          <NavigationProvider>
+            <AppContent />
+          </NavigationProvider>
+        </GroupProvider>
+      </WebRTCProvider>
     </AuthProvider>
   );
 }
