@@ -22,15 +22,6 @@ export function ImageWithFallback(props: React.ImgHTMLAttributes<HTMLImageElemen
       </div>
     </div>
   ) : (
-    <img
-      src={src}
-      alt={alt}
-      className={className}
-      style={style}
-      {...rest}
-      onError={handleError}
-      loading="lazy"
-      decoding="async"
-    />
+    <img src={src} alt={alt} className={className} style={style} {...rest} onError={handleError} />
   )
 }
