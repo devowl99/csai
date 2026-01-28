@@ -39,10 +39,17 @@ services:
       - "8080:8080"
     volumes:
       # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
-      - ~/app/config/application.yml:/app/resources/application.yml
+      - ./config/application.yml:/app/config/application.yml
+    entrypoint: [
+      "java", 
+      "-jar", 
+      "app.jar", 
+      "--spring.config.location=file:/app/config/application.yml"
+    ]
     environment:
       - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul
       - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=redis
 
   # 4. AI Server (FastAPI)
 #  ai:
