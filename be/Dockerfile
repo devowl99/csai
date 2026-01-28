@@ -11,7 +11,7 @@ COPY . .
 RUN ./gradlew clean build -x test
 
 # --- 실행 스테이지 ---
-FROM openjdk:17-slim
+FROM eclipse-temurin:17-jre
 WORKDIR /app
 
 # 빌드 스테이지에서 생성된 jar 파일만 가져오기
