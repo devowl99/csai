@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
 import { InterviewChat } from "@/app/components/InterviewChat";
 import { SessionEndDialog } from "@/app/components/SessionEndDialog";
@@ -24,7 +25,8 @@ import { cn } from "@/lib/utils";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useGroups } from "@/app/contexts/GroupContext";
 
-export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+export function InterviewRoomPage() {
+  const { isLoggedIn } = useAuth();
   const { navigateTo, selectedGroupId } = useNavigation();
   const { getGroup, getGroupMembers } = useGroups();
 
@@ -198,21 +200,20 @@ export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: b
         {/* Center - Video Grid */}
         <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
           <div
-            className={`grid h-full gap-4 ${
-              participants.length === 1
+            className={`grid h-full gap-4 ${participants.length === 1
                 ? "grid-cols-1"
                 : participants.length === 2
-                ? "grid-cols-2"
-                : participants.length <= 4
-                ? "grid-cols-2 grid-rows-2"
-                : "grid-cols-3 grid-rows-2"
-            }`}
+                  ? "grid-cols-2"
+                  : participants.length <= 4
+                    ? "grid-cols-2 grid-rows-2"
+                    : "grid-cols-3 grid-rows-2"
+              }`}
           >
             {participants.map((participant) => (
               <VideoParticipant
                 key={participant.id}
                 participant={participant}
-                onPin={() => {}}
+                onPin={() => { }}
                 isLocal={participant.id === "2"}
               />
             ))}
