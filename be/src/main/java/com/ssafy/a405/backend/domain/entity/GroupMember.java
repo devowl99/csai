@@ -30,17 +30,4 @@ public class GroupMember {
 
     @Column(name = "joined_at")
     private LocalDateTime joinedAt;
-
-    public static GroupMember create(StudyGroup group, User user, GroupRole role) {
-        GroupMember gm = new GroupMember();
-        gm.group = group;
-        gm.user = user;
-        gm.role = role;
-        return gm;
-    }
-
-    @PrePersist
-    protected void onJoin() {
-        this.joinedAt = LocalDateTime.now();
-    }
 }

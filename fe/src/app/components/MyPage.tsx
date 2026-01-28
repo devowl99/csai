@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { Card } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
@@ -79,8 +78,7 @@ const MOCK_REPORTS: Report[] = [
   },
 ];
 
-export function MyPage() {
-  const { isLoggedIn, logout } = useAuth();
+export function MyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(MOCK_USER);
@@ -108,16 +106,16 @@ export function MyPage() {
     navigateTo("group");
   };
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     if (confirm("로그아웃 하시겠습니까?")) {
-      await logout();
+      setIsLoggedIn(false);
       navigateTo("home");
     }
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
+      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
 
       <div className="container mx-auto px-4 py-8">
         <div className="grid lg:grid-cols-3 gap-8">
@@ -160,9 +158,9 @@ export function MyPage() {
               <Separator className="my-6" />
 
               {/* Logout Button */}
-              <Button
-                variant="outline"
-                className="w-full gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+              <Button 
+                variant="outline" 
+                className="w-full gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200" 
                 onClick={handleLogout}
               >
                 <LogOut className="size-4" />

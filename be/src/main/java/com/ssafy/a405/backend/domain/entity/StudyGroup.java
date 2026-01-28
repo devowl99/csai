@@ -35,28 +35,4 @@ public class StudyGroup {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
-
-    public static StudyGroup create(User leader, String title, String description, Integer maxMembers) {
-        StudyGroup g = new StudyGroup();
-        g.leader = leader;
-        g.title = title;
-        g.description = description;
-        g.maxMembers = maxMembers;
-        return g;
-    }
-
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = this.createdAt;
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public void softDelete() {
-        this.deletedAt = LocalDateTime.now();
-    }
 }

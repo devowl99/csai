@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupCard } from "@/app/components/GroupCard";
 import { useGroups } from "@/app/contexts/GroupContext";
+import { useState } from "react";
 import { LoginDialog } from "@/app/components/LoginDialog";
 
-export function StudyPreview() {
-  const { isLoggedIn } = useAuth();
+export function StudyPreview({ isLoggedIn, setIsLoggedIn }: { 
+  isLoggedIn: boolean; 
+  setIsLoggedIn: (value: boolean) => void;
+}) {
   const { navigateTo } = useNavigation();
   const { groups } = useGroups();
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
@@ -20,7 +21,7 @@ export function StudyPreview() {
   const recruitingGroups = groups.filter(g => g.status === "recruiting");
   const otherGroups = groups.filter(g => g.status !== "recruiting");
   const allGroups = [...recruitingGroups, ...otherGroups];
-
+  
   // 페이지네이션 계산
   const totalPages = Math.ceil(allGroups.length / ITEMS_PER_PAGE);
   const startIndex = currentPage * ITEMS_PER_PAGE;
@@ -44,6 +45,7 @@ export function StudyPreview() {
   };
 
   const handleLogin = () => {
+    setIsLoggedIn(true);
     setIsLoginDialogOpen(false);
   };
 
@@ -63,8 +65,8 @@ export function StudyPreview() {
                 다양한 IT 직무의 면접 스터디 그룹에 참여하세요
               </p>
             </div>
-
-            <Button
+            
+            <Button 
               className="gap-2"
               onClick={() => navigateTo("lobby")}
             >
@@ -78,7 +80,7 @@ export function StudyPreview() {
               <p className="text-gray-500 text-lg mb-4">
                 아직 생성된 스터디 그룹이 없습니다.
               </p>
-              <Button
+              <Button 
                 onClick={() => {
                   if (!isLoggedIn) {
                     alert("로그인이 필요합니다.");
@@ -143,7 +145,7 @@ export function StudyPreview() {
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
-
+        onLogin={handleLogin}
         onSignupClick={handleSignupClick}
       />
     </>
