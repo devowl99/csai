@@ -1,9 +1,7 @@
 import { useNavigation } from "@/app/contexts/NavigationContext";
-import { useAuth } from "@/app/contexts/AuthContext";
 import { useEffect } from "react";
 
-export function ReportDetailPage() {
-  const { isLoggedIn } = useAuth();
+export function ReportDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
   const { navigateTo } = useNavigation();
 
   // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
@@ -16,7 +14,7 @@ export function ReportDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
+      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
 
       {/* Page Header */}
       <div className="bg-white border-b">

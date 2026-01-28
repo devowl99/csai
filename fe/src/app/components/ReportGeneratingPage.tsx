@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@/app/contexts/AuthContext";
 import { Card } from "@/app/components/ui/card";
 import { Progress } from "@/app/components/ui/progress";
 import { Badge } from "@/app/components/ui/badge";
@@ -22,8 +21,7 @@ interface GenerationStep {
   status: "pending" | "processing" | "completed";
 }
 
-export function ReportGeneratingPage() {
-  const { isLoggedIn } = useAuth();
+export function ReportGeneratingPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
   const { navigateTo } = useNavigation();
   const [progress, setProgress] = useState(0);
   const [steps, setSteps] = useState<GenerationStep[]>([
@@ -152,21 +150,23 @@ export function ReportGeneratingPage() {
             return (
               <div
                 key={step.id}
-                className={`flex items-start gap-4 p-4 rounded-lg border-2 transition-all ${step.status === "completed"
+                className={`flex items-start gap-4 p-4 rounded-lg border-2 transition-all ${
+                  step.status === "completed"
                     ? "bg-green-50 border-green-300"
                     : step.status === "processing"
-                      ? "bg-blue-50 border-blue-300"
-                      : "bg-gray-50 border-gray-200"
-                  }`}
+                    ? "bg-blue-50 border-blue-300"
+                    : "bg-gray-50 border-gray-200"
+                }`}
               >
                 {/* Icon */}
                 <div
-                  className={`flex-shrink-0 size-10 rounded-full flex items-center justify-center ${step.status === "completed"
+                  className={`flex-shrink-0 size-10 rounded-full flex items-center justify-center ${
+                    step.status === "completed"
                       ? "bg-green-500"
                       : step.status === "processing"
-                        ? "bg-blue-500"
-                        : "bg-gray-300"
-                    }`}
+                      ? "bg-blue-500"
+                      : "bg-gray-300"
+                  }`}
                 >
                   {step.status === "completed" ? (
                     <CheckCircle className="size-6 text-white" />
