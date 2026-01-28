@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import {
   Dialog,
@@ -34,6 +35,7 @@ export function LoginDialog({ open, onOpenChange, onSignupClick }: LoginDialogPr
 
     try {
       await login({ email: loginEmail, password: loginPassword });
+      toast.success("로그인되었습니다.");
       onOpenChange(false);
       // 폼 초기화
       setLoginEmail("");

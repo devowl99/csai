@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -43,10 +44,12 @@ export function SignupPage() {
         nickname: signupName,
       });
 
-      alert("회원가입이 완료되었습니다!");
+      toast.success("회원가입이 완료되었습니다!");
       navigateTo("home");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "회원가입에 실패했습니다.");
+      const message = err instanceof Error ? err.message : "회원가입에 실패했습니다.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

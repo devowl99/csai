@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, X, Filter } from "lucide-react";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
@@ -99,6 +100,8 @@ const NCS_HIERARCHY = {
     }
   }
 };
+
+// ... imports
 
 export function LobbyPage() {
   const { isLoggedIn } = useAuth();
@@ -340,12 +343,32 @@ export function LobbyPage() {
       {/* Group List */}
       <div className="container mx-auto px-4 py-8">
         <div className="mb-4 text-sm text-gray-600">
-          총 {filteredGroups.length}개의 그룹
+          <span>총 {filteredGroups.length}개의 그룹</span>
         </div>
 
         {isLoading ? (
-          <div className="flex justify-center items-center py-32">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="bg-white rounded-lg shadow border p-6 space-y-4">
+                <div className="flex items-start justify-between">
+                  <Skeleton className="h-6 w-3/4" />
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+                <div className="flex gap-2 pt-4">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-5 w-16" />
+                </div>
+                <div className="border-t pt-4 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <Skeleton className="h-9 w-24 rounded-md" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filteredGroups.length === 0 ? (
           <div className="text-center py-16">

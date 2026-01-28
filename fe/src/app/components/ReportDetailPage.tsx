@@ -1,6 +1,7 @@
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useEffect } from "react";
+import { toast } from "sonner";
 
 export function ReportDetailPage() {
   const { isLoggedIn } = useAuth();
@@ -9,7 +10,7 @@ export function ReportDetailPage() {
   // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
   useEffect(() => {
     if (!isLoggedIn) {
-      alert("로그인이 필요합니다.");
+      toast.error("로그인이 필요합니다.");
       navigateTo("home");
     }
   }, [isLoggedIn, navigateTo]);
