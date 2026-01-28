@@ -14,7 +14,11 @@ from typing import Optional, Dict, Any, Literal
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 
-from stt.stt_process import stt_processing_thread  # 너 파일명이 stt.py면 이렇게. stt_process.py면 바꿔줘.
+from stt.stt_process import stt_processing_thread  
+from llm.openai_client import get_ai_client, NCS_data
+from llm.openai_client import QUESTION_SCHEMA, QUESTION_SYSTEM_PROMPT, QUESTION_USER_PROMPT
+from llm.openai_client import TOPIC_SCHEMA, TOPIC_SYSTEM_PROMPT, TOPIC_USER_PROMPT
+
 
 # -----------------------------
 # Settings
@@ -397,3 +401,185 @@ def _summarize_room_sync(room_id: str) -> dict:
         "transcript_preview": full_text[:2000],  # 너무 길어지면 잘라서
         # TODO: 여기서 LLM 요약 결과를 "summary"로 넣으면 됨
     }
+
+
+########################################################################################
+########################################################################################
+######################                                            ######################
+######################           OpenAI API 호출 EndPoint          ###################### 
+######################                                            ######################
+########################################################################################
+########################################################################################
+
+
+
+class InterviewQuestionsRequest(BaseModel):
+    room_id: Optional[str] = None
+    text: Optional[str] = None
+
+    # 직무/레벨/개수 등
+    job_keyword: Optional[str] = None  # 예: "백엔드", "데이터 분석", "AI 엔지니어"
+    level: Literal["junior", "mid", "senior"] = "junior"
+    count: int = 10
+
+    # 옵션: 기술스택/포맷 등
+    tech_stack: Optional[list[str]] = None
+    include_followups: bool = True
+
+
+class StudyTopicsRequest(BaseModel):
+    room_id: Optional[str] = None
+    text: Optional[str] = None
+
+    job_keyword: Optional[str] = None  # 그룹 스터디 직무/테마
+    count: int = 8
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    style: Literal["discussion", "case", "debate"] = "discussion"  # 토의/케이스/찬반
+
+
+class AIListItem(BaseModel):
+    title: str
+    description: str
+    tags: list[str] = []
+
+
+class InterviewQuestionsResponse(BaseModel):
+    items: list[dict]  # {"question": ..., "followups": [...], "category": ...}
+    meta: dict
+
+
+class StudyTopicsResponse(BaseModel):
+    items: list[AIListItem]
+    meta: dict
+
+
+
+
+
+
+def _load_room_transcript_text(room_id: str, max_chars: int = 12000) -> str:
+    room_dir = LOG_DIR / room_id
+    files = sorted(room_dir.glob("*.jsonl"))
+    if not files:
+        raise HTTPException(status_code=404, detail="No transcripts found for this room_id.")
+
+    all_lines = []
+    for fp in files:
+        pid = fp.stem
+        with open(fp, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                ts = obj.get("ts") or ""
+                text = (obj.get("text") or "").strip()
+                if not text:
+                    continue
+                all_lines.append((ts, pid, text))
+
+    all_lines.sort(key=lambda x: x[0])
+    combined = "\n".join([f"[{ts}]({pid}) {txt}" for ts, pid, txt in all_lines])
+
+    # 너무 길면 뒤/앞을 적당히 자르거나 최신 N chars만 사용
+    if len(combined) > max_chars:
+        combined = combined[-max_chars:]
+    return combined
+
+
+
+def _safe_json_load(s: str) -> dict:
+    # 모델이 가끔 ```json ...``` 으로 감싸서 줄 때 제거
+    s = s.strip()
+    s = re.sub(r"^```json\s*", "", s)
+    s = re.sub(r"^```\s*", "", s)
+    s = re.sub(r"\s*```$", "", s)
+    return json.loads(s)
+
+
+
+
+
+@app.post("/api/ai/interview-questions", response_model=InterviewQuestionsResponse)
+async def generate_interview_questions(req: InterviewQuestionsRequest):
+    if not req.room_id and not req.text:
+        raise HTTPException(status_code=400, detail="Provide either room_id or text.")
+
+    context_text = req.text
+    if req.room_id:
+        room_id = _validate_id(req.room_id, ROOM_ID_RE, "room_id")
+        context_text = _load_room_transcript_text(room_id)
+
+    # (옵션) 직무 데이터 참고 (없으면 빈 dict)
+    job_hint = ""
+    if req.job_keyword and NCS_data:
+        # 너의 NCS json 구조를 모르니, 일단 keyword 포함된 key/값 일부만 추출하는 형태
+        # 추후 구조 확정되면 “직무별 핵심역량/지식/스킬”로 더 정교하게 넣으면 됨
+        kw = req.job_keyword.lower()
+        matched_keys = [k for k in NCS_data.keys() if kw in str(k).lower()]
+        if matched_keys[:5]:
+            job_hint = f"참고 직무키워드 매칭: {matched_keys[:5]}"
+
+    client = get_ai_client()
+
+    system = (
+        "You are an expert interview coach. "
+        "Return ONLY valid JSON. Do not include markdown."
+    )
+
+    user = {
+        "task": "generate_interview_questions",
+        "job_keyword": req.job_keyword,
+        "level": req.level,
+        "count": req.count,
+        "tech_stack": req.tech_stack or [],
+        "include_followups": req.include_followups,
+        "job_hint": job_hint,
+        "context_transcript": context_text,
+        "output_schema": {
+            "items": [
+                {
+                    "question": "string",
+                    "category": "string (e.g., CS, project, behavior, system_design, ML, data)",
+                    "followups": ["string", "..."],
+                    "evaluation_points": ["string", "..."]
+                }
+            ]
+        }
+    }
+
+    try:
+        resp = await asyncio.to_thread(
+            lambda: client.chat.completions.create(
+                model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
+                ],
+                temperature=0.4,
+            )
+        )
+        content = resp.choices[0].message.content
+        data = _safe_json_load(content)
+
+        # 간단 검증
+        items = data.get("items", [])
+        if not isinstance(items, list):
+            raise ValueError("Invalid JSON schema: items must be list")
+
+        return InterviewQuestionsResponse(
+            items=items,
+            meta={
+                "source": "room_id" if req.room_id else "text",
+                "room_id": req.room_id,
+                "job_keyword": req.job_keyword,
+                "level": req.level,
+                "count": req.count,
+            },
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LLM generation failed: {repr(e)}")
