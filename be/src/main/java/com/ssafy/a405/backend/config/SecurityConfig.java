@@ -36,7 +36,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
-                .requestMatchers("/api/swagger-ui.html/**", "/api/v3/api-docs/**").permitAll() // Swagger UI 허용
+                .requestMatchers("/api/swagger-ui/**", "/api/swagger-ui.html", "/api/v3/api-docs/**").permitAll() // Swagger UI 허용
                 .anyRequest().authenticated() // 나머지는 인증 필요
             );
         
