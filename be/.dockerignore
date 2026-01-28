@@ -1,7 +1,7 @@
 # 빌드 결과물 및 설정 파일 제외
 build/
 out/
-
+.gradle/
 src/main/resources/application.yml
 src/main/resources/application-*.yml
 .git
