@@ -1,11 +1,13 @@
 package com.ssafy.a405.backend.domain.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Getter
+@Setter
+@AllArgsConstructor
 @NoArgsConstructor
+@Builder
 @Entity
 @Table(name = "group_job_mapping")
 public class GroupJobMapping {
