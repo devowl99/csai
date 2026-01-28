@@ -1,4 +1,3 @@
-import { memo } from "react";
 import { Card } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -24,7 +23,7 @@ interface GroupCardProps {
   onLoginRequired?: () => void;
 }
 
-export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
+export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
   const { navigateTo, setSelectedGroupId } = useNavigation();
 
   const getStatusBadge = () => {
@@ -50,7 +49,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
   const handleJoinClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-
+    
     // 로그인 체크
     if (!isLoggedIn) {
       alert("로그인이 필요합니다.");
@@ -59,24 +58,24 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       }
       return;
     }
-
+    
     // 모집 완료 체크
     if (isFull) {
       alert("모집이 완료된 그룹입니다.");
       return;
     }
-
+    
     // 진행 중 체크
     if (isInProgress) {
       alert("이미 진행 중인 그룹입니다.");
       return;
     }
-
+    
     onJoinRequest(group.id);
   };
 
   return (
-    <Card
+    <Card 
       className="p-6 hover:shadow-lg transition-all cursor-pointer flex flex-col"
       onClick={handleCardClick}
     >
@@ -126,4 +125,4 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       </div>
     </Card>
   );
-});
+}
