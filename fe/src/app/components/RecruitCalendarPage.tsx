@@ -1,13 +1,12 @@
+import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { Footer } from "@/app/components/Footer";
 import { RecruitCalendar } from "@/app/components/RecruitCalendar";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useEffect } from "react";
 
-export function RecruitCalendarPage({ isLoggedIn, setIsLoggedIn }: { 
-  isLoggedIn: boolean; 
-  setIsLoggedIn: (value: boolean) => void;
-}) {
+export function RecruitCalendarPage() {
+  const { isLoggedIn } = useAuth();
   const { navigateTo } = useNavigation();
 
   // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
@@ -20,7 +19,7 @@ export function RecruitCalendarPage({ isLoggedIn, setIsLoggedIn }: {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
+      <Header />
       <main>
         <RecruitCalendar />
       </main>

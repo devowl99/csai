@@ -1,23 +1,28 @@
 import { useState, useEffect } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-import { useGroups, CURRENT_USER_ID } from "@/app/contexts/GroupContext";
+import { CURRENT_USER_ID } from "@/app/contexts/GroupContext";
+import { groupService } from "@/services/groupService";
+import { GroupDetail } from "@/types/api";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { Button } from "@/app/components/ui/button";
 import { Card } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Separator } from "@/app/components/ui/separator";
-import { ArrowLeft, Lock, Video, Users, User, Clock, Crown, Radio } from "lucide-react";
+import { ArrowLeft, Lock, Video, Users, User, Clock, Crown, Radio, Loader2, LogIn, LogOut } from "lucide-react";
 import { GroupNotes } from "@/app/components/GroupNotes";
 
-export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+export function GroupDetailPage() {
+  const { isLoggedIn } = useAuth();
   const { navigateTo, selectedGroupId } = useNavigation();
-  const { getGroup, getGroupMembers } = useGroups();
+
+  const [group, setGroup] = useState<GroupDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
 
   const handleLogin = () => {
-    setIsLoggedIn(true);
     setIsLoginDialogOpen(false);
   };
 
@@ -26,45 +31,102 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
     navigateTo("signup");
   };
 
-  // Get group data from context
-  const group = selectedGroupId ? getGroup(selectedGroupId) : undefined;
-  const members = selectedGroupId ? getGroupMembers(selectedGroupId) : [];
-
-  // Check if current user is a member of this group (only if logged in)
-  const isMember = isLoggedIn && members.some((member) => member.id === CURRENT_USER_ID);
-
-  // Show alert and redirect if not logged in or not a member
-  useEffect(() => {
-    if (!group) {
-      alert("그룹을 찾을 수 없습니다");
+  const loadGroupDetail = async () => {
+    if (!selectedGroupId) return;
+    setIsLoading(true);
+    try {
+      const data = await groupService.getGroupDetail(selectedGroupId);
+      setGroup(data);
+    } catch (error) {
+      console.error("Failed to load group detail:", error);
+      alert("그룹 정보를 불러올 수 없습니다.");
       navigateTo("lobby");
-      return;
+    } finally {
+      setIsLoading(false);
     }
-    
-    if (!isLoggedIn) {
-      alert("로그인이 필요합니다");
-      setIsLoginDialogOpen(true);
-      navigateTo("lobby");
-      return;
-    }
-    
-    if (!isMember) {
-      alert("스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다");
-      navigateTo("lobby");
-    }
-  }, [group, isMember, isLoggedIn, navigateTo]);
-
-  const handleStartSession = () => {
-    navigateTo("interview");
   };
 
-  // If not a member, show access denied
+  // Fetch group data
+  useEffect(() => {
+    if (!selectedGroupId) {
+      navigateTo("lobby");
+      return;
+    }
+    loadGroupDetail();
+  }, [selectedGroupId, navigateTo]);
+
+  // Check if current user is a member
+  const members = group?.members || [];
+  const isMember = isLoggedIn && members.some((member) => member.id === CURRENT_USER_ID);
+
+  // Show access denied alert if loaded but denied
+  useEffect(() => {
+    if (isLoading || !group) return;
+
+    if (!isLoggedIn) {
+      // Don't alert here, let UI show access denied card
+      return;
+    }
+
+    if (!isMember) {
+      // Don't alert here either, UI handles it
+    }
+  }, [isLoading, group, isMember, isLoggedIn]);
+
+  const handleStartSession = () => {
+    navigateTo("interview-prep");
+  };
+
+  const handleJoinGroup = async () => {
+    if (!group) return;
+    if (confirm(`'${group.title}' 그룹에 참여하시겠습니까?`)) {
+      setIsLoading(true);
+      try {
+        await groupService.joinGroup(group.id);
+        await loadGroupDetail(); // Reload data
+        alert("그룹에 참여하였습니다.");
+      } catch (error) {
+        alert("그룹 참여에 실패했습니다: " + (error as Error).message);
+        setIsLoading(false); // loadGroupDetail failed or skipped
+      }
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!group) return;
+    if (confirm("정말로 이 그룹을 나가시겠습니까?")) {
+      setIsLoading(true);
+      try {
+        await groupService.leaveGroup(group.id);
+        await loadGroupDetail(); // Reload data
+        alert("그룹에서 나갔습니다.");
+      } catch (error) {
+        alert("그룹 나가기에 실패했습니다.");
+        setIsLoading(false);
+      }
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <Header />
+        <div className="flex justify-center items-center h-[calc(100vh-64px)]">
+          <Loader2 className="h-12 w-12 animate-spin text-blue-500" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!group) return null;
+
+  // If not a member, show access denied with Join button
   if (!isMember) {
     return (
       <>
         <div className="min-h-screen bg-gray-50">
-          <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-          
+          <Header />
+
           <div className="container mx-auto px-4 py-8">
             <div className="max-w-2xl mx-auto">
               <Button
@@ -78,36 +140,47 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
 
               <Card className="p-12 text-center">
                 <div className="flex justify-center mb-6">
-                  <div className="size-20 rounded-full bg-red-100 flex items-center justify-center">
-                    <Lock className="size-10 text-red-600" />
+                  <div className="size-20 rounded-full bg-gray-100 flex items-center justify-center">
+                    <Lock className="size-10 text-gray-500" />
                   </div>
                 </div>
-                
+
                 <h1 className="text-2xl font-bold text-gray-900 mb-3">
-                  접근 권한이 없습니다
+                  비공개 그룹입니다
                 </h1>
-                
-                <p className="text-gray-600 mb-6">
-                  이 스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다.
+
+                <p className="text-gray-600 mb-8">
+                  이 스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다.<br />
+                  스터디에 참여하여 함께 준비해보세요!
                 </p>
 
-                <Button 
-                  size="lg" 
-                  onClick={() => {
-                    setIsLoginDialogOpen(true);
-                  }}
-                >
-                  로그인
-                </Button>
+                {isLoggedIn ? (
+                  <Button
+                    size="lg"
+                    className="gap-2 w-full max-w-xs"
+                    onClick={handleJoinGroup}
+                  >
+                    <LogIn className="size-4" />
+                    그룹 참여하기
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    className="gap-2 w-full max-w-xs"
+                    onClick={() => setIsLoginDialogOpen(true)}
+                  >
+                    <LogIn className="size-4" />
+                    로그인하고 참여하기
+                  </Button>
+                )}
               </Card>
             </div>
           </div>
         </div>
-        
-        <LoginDialog 
-          open={isLoginDialogOpen} 
-          onOpenChange={setIsLoginDialogOpen} 
-          onLogin={handleLogin} 
+
+        <LoginDialog
+          open={isLoginDialogOpen}
+          onOpenChange={setIsLoginDialogOpen}
           onSignupClick={handleSignupClick}
         />
       </>
@@ -116,8 +189,8 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-      
+      <Header />
+
       {/* Header */}
       <div className="bg-white border-b">
         <div className="container mx-auto px-4 py-6">
@@ -134,18 +207,18 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-3xl font-bold text-gray-900">
-                  {group?.title}
+                  {group.title}
                 </h1>
-                {group?.hasActiveSession && (
+                {group.hasActiveSession && (
                   <Badge className="bg-green-100 text-green-700 border-green-300 gap-1 px-2 py-1">
                     <Radio className="size-3 animate-pulse" />
                     세션 진행 중
                   </Badge>
                 )}
               </div>
-              <p className="text-gray-600 mb-3">{group?.description}</p>
+              <p className="text-gray-600 mb-3">{group.description}</p>
               <div className="flex flex-wrap gap-2">
-                {group?.categories.map((category) => (
+                {group.categories.map((category) => (
                   <Badge key={category} variant="outline">
                     {category}
                   </Badge>
@@ -154,11 +227,11 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
             </div>
 
             <div className="flex flex-col gap-2">
-              {group?.hasActiveSession ? (
+              {group.hasActiveSession ? (
                 <>
-                  <Button 
-                    size="lg" 
-                    className="gap-2 bg-green-600 hover:bg-green-700" 
+                  <Button
+                    size="lg"
+                    className="gap-2 bg-green-600 hover:bg-green-700"
                     onClick={handleStartSession}
                   >
                     <Video className="size-5" />
@@ -187,7 +260,7 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
               <div className="flex items-center gap-2 mb-4">
                 <Users className="size-5 text-blue-600" />
                 <h3 className="font-bold text-lg">
-                  멤버 ({members.length}/{group?.maxMembers})
+                  멤버 ({members.length}/{group.maxMembers})
                 </h3>
               </div>
 
@@ -221,21 +294,27 @@ export function GroupDetailPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boo
                   <User className="size-4 text-gray-400 mt-0.5" />
                   <div>
                     <p className="text-gray-500">그룹장</p>
-                    <p className="font-medium">{group?.createdBy}</p>
+                    <p className="font-medium">{group.createdBy}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2">
                   <Clock className="size-4 text-gray-400 mt-0.5" />
                   <div>
                     <p className="text-gray-500">생성일</p>
-                    <p className="font-medium">{group?.createdAt}</p>
+                    <p className="font-medium">{group.createdAt}</p>
                   </div>
                 </div>
               </div>
 
               <Separator className="my-4" />
 
-              <Button variant="destructive" className="w-full" size="sm">
+              <Button
+                variant="destructive"
+                className="w-full gap-2"
+                size="sm"
+                onClick={handleLeaveGroup}
+              >
+                <LogOut className="size-4" />
                 그룹 나가기
               </Button>
             </Card>
