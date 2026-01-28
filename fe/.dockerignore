@@ -1,0 +1,10 @@
+node_modules
+# Vite 빌드 결과물
+dist
+# CRA 빌드 결과물
+build
+.git
+.env
+.env.local
+Dockerfile
+nginx.conf

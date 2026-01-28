@@ -1,0 +1,342 @@
+import { useState, useEffect } from "react";
+import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
+import { InterviewChat } from "@/app/components/InterviewChat";
+import { SessionEndDialog } from "@/app/components/SessionEndDialog";
+import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import {
+  Clock,
+  Wifi,
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  Circle,
+  Square,
+  PhoneOff,
+  MessageSquare,
+  Settings,
+  X,
+  Sparkles,
+  HelpCircle,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useNavigation } from "@/app/contexts/NavigationContext";
+import { useGroups } from "@/app/contexts/GroupContext";
+
+export function InterviewRoomPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
+  const { navigateTo, selectedGroupId } = useNavigation();
+  const { getGroup, getGroupMembers } = useGroups();
+
+  // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
+  useEffect(() => {
+    if (!isLoggedIn) {
+      alert("로그인이 필요합니다.");
+      navigateTo("home");
+    }
+  }, [isLoggedIn, navigateTo]);
+
+  // Get group and members data
+  const group = selectedGroupId ? getGroup(selectedGroupId) : undefined;
+  const members = selectedGroupId ? getGroupMembers(selectedGroupId) : [];
+
+  // Convert members to participants
+  const initialParticipants: Participant[] = members.map((member, index) => ({
+    id: member.id,
+    name: member.name,
+    role: index % 2 === 0 ? "interviewer" : "interviewee",
+    isMuted: false,
+    isVideoOn: true,
+    isSpeaking: false,
+  }));
+
+  const [participants, setParticipants] = useState<Participant[]>(initialParticipants);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isVideoOn, setIsVideoOn] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [sessionTime, setSessionTime] = useState("23:45");
+  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
+
+  // 주제/질문 상태
+  const [currentTopic, setCurrentTopic] = useState<string>("");
+  const [currentQuestion, setCurrentQuestion] = useState<string>("");
+
+  // 사용자가 방장인지 여부 (임시로 true 설정)
+  const isHost = true;
+
+  const handleToggleMic = () => {
+    setIsMuted(!isMuted);
+    // Update local participant's muted state
+    setParticipants((prev) =>
+      prev.map((p) => (p.id === "2" ? { ...p, isMuted: !isMuted } : p))
+    );
+  };
+
+  const handleToggleVideo = () => {
+    setIsVideoOn(!isVideoOn);
+    // Update local participant's video state
+    setParticipants((prev) =>
+      prev.map((p) => (p.id === "2" ? { ...p, isVideoOn: !isVideoOn } : p))
+    );
+  };
+
+  const handleToggleRecording = () => setIsRecording(!isRecording);
+  const handleToggleChat = () => setIsChatOpen(!isChatOpen);
+
+  const handleLeave = () => {
+    setIsEndDialogOpen(true);
+  };
+
+  const handleConfirmEnd = () => {
+    setIsEndDialogOpen(false);
+    navigateTo("mypage");
+  };
+
+  const handleGenerateTopic = () => {
+    // AI를 통한 주제 생성 (임시 로직)
+    const topics = [
+      "자료구조 - 해시테이블의 충돌 해결",
+      "운영체제 - 프로세스와 스레드",
+      "네트워크 - HTTP/HTTPS 프로토콜",
+      "알고리즘 - 정렬 알고리즘 비교",
+      "데이터베이스 - 인덱스 최적화",
+    ];
+    const randomTopic = topics[Math.floor(Math.random() * topics.length)];
+    setCurrentTopic(randomTopic);
+  };
+
+  const handleGenerateQuestion = () => {
+    // AI를 통한 질문 생성 (임시 로직)
+    const questions = [
+      "해시 충돌을 해결하는 방법에는 어떤 것들이 있나요?",
+      "프로세스와 스레드의 차이점을 설명해주세요.",
+      "HTTP와 HTTPS의 차이점은 무엇인가요?",
+      "퀵소트와 머지소트의 시간복잡도를 비교해주세요.",
+      "데이터베이스 인덱스의 장단점은 무엇인가요?",
+    ];
+    const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
+    setCurrentQuestion(randomQuestion);
+  };
+
+  return (
+    <div className="h-screen flex flex-col bg-gray-900 relative">
+      {/* 주제 반투명 창 */}
+      {currentTopic && (
+        <div className={cn(
+          "absolute top-4 left-4 z-20 transition-all duration-300",
+          isChatOpen ? "w-[calc((100%-20rem-2rem)/2)]" : "w-[calc(50%-2rem)]"
+        )}>
+          <div className="bg-red-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
+              <div>
+                <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 주제</p>
+                <p className="text-lg font-bold drop-shadow-md">{currentTopic}</p>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/20"
+              onClick={() => setCurrentTopic("")}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* 질문 반투명 창 */}
+      {currentQuestion && (
+        <div className={cn(
+          "absolute top-4 z-20 transition-all duration-300",
+          isChatOpen ? "right-[21rem] w-[calc((100%-20rem-2rem)/2)]" : "right-4 w-[calc(50%-2rem)]"
+        )}>
+          <div className="bg-blue-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
+              <div>
+                <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 질문</p>
+                <p className="text-lg font-bold drop-shadow-md">{currentQuestion}</p>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/20"
+              onClick={() => setCurrentQuestion("")}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Right Sidebar - Chat (absolute to cover header too) */}
+      {isChatOpen && (
+        <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
+          <InterviewChat onClose={handleToggleChat} participants={participants} />
+        </div>
+      )}
+
+      {/* Top Bar */}
+      <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
+        <div className="flex items-center gap-4">
+          <h1 className="text-lg font-bold text-white">
+            {group?.title || "면접 스터디"}
+          </h1>
+          <Badge className="bg-red-600">
+            <span className="size-2 bg-white rounded-full animate-pulse mr-2" />
+            LIVE
+          </Badge>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Center - Video Grid */}
+        <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
+          <div
+            className={`grid h-full gap-4 ${
+              participants.length === 1
+                ? "grid-cols-1"
+                : participants.length === 2
+                ? "grid-cols-2"
+                : participants.length <= 4
+                ? "grid-cols-2 grid-rows-2"
+                : "grid-cols-3 grid-rows-2"
+            }`}
+          >
+            {participants.map((participant) => (
+              <VideoParticipant
+                key={participant.id}
+                participant={participant}
+                onPin={() => {}}
+                isLocal={participant.id === "2"}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 주제/질문 생성 버튼 (방장만 표시) */}
+      {isHost && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
+          <Button
+            onClick={handleGenerateTopic}
+            className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg"
+          >
+            <Sparkles className="size-4" />
+            주제 생성
+          </Button>
+          <Button
+            onClick={handleGenerateQuestion}
+            className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg"
+          >
+            <HelpCircle className="size-4" />
+            질문 생성
+          </Button>
+        </div>
+      )}
+
+      {/* Bottom Controls */}
+      <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
+        {/* 중앙 컨트롤 */}
+        <div className="flex items-center gap-3">
+          {/* 음소거 */}
+          <Button
+            size="icon"
+            variant={isMuted ? "destructive" : "secondary"}
+            className={cn(
+              "size-12 rounded-full",
+              !isMuted && "bg-gray-700 hover:bg-gray-600 text-white"
+            )}
+            onClick={handleToggleMic}
+          >
+            {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+          </Button>
+
+          {/* 비디오 끄기 */}
+          <Button
+            size="icon"
+            variant={!isVideoOn ? "destructive" : "secondary"}
+            className={cn(
+              "size-12 rounded-full",
+              isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white"
+            )}
+            onClick={handleToggleVideo}
+          >
+            {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+          </Button>
+
+          {/* 녹음/정지 */}
+          <Button
+            size="icon"
+            variant="secondary"
+            className={cn(
+              "size-12 rounded-full",
+              isRecording
+                ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
+                : "bg-gray-700 hover:bg-gray-600 text-white"
+            )}
+            onClick={handleToggleRecording}
+          >
+            {isRecording ? (
+              <Square className="size-5 fill-current" />
+            ) : (
+              <Circle className="size-6 fill-red-600 text-red-600" />
+            )}
+          </Button>
+
+          {/* 나가기 */}
+          <Button
+            size="icon"
+            variant="destructive"
+            className="size-12 rounded-full"
+            onClick={handleLeave}
+          >
+            <PhoneOff className="size-5" />
+          </Button>
+        </div>
+
+        {/* 오른쪽 하단 - 채팅, 설정 */}
+        <div className="absolute right-4 bottom-4 flex gap-2">
+          {/* 채팅 */}
+          <Button
+            size="icon"
+            variant="secondary"
+            className={cn(
+              "size-11 rounded-full",
+              isChatOpen
+                ? "bg-blue-600 hover:bg-blue-700 text-white"
+                : "bg-gray-700 hover:bg-gray-600 text-white"
+            )}
+            onClick={handleToggleChat}
+          >
+            <MessageSquare className="size-5" />
+          </Button>
+
+          {/* 설정 */}
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-11 rounded-full bg-gray-700 hover:bg-gray-600 text-white"
+          >
+            <Settings className="size-5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Session End Dialog */}
+      <SessionEndDialog
+        open={isEndDialogOpen}
+        onOpenChange={setIsEndDialogOpen}
+        onConfirm={handleConfirmEnd}
+        sessionDuration="23분 45초"
+        participantCount={participants.length}
+        questionCount={6}
+      />
+    </div>
+  );
+}
