@@ -14,7 +14,7 @@ from typing import Optional, Dict, Any, Literal
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 
-from stt_process import stt_processing_thread  # 너 파일명이 stt.py면 이렇게. stt_process.py면 바꿔줘.
+from stt.stt_process import stt_processing_thread  # 너 파일명이 stt.py면 이렇게. stt_process.py면 바꿔줘.
 
 # -----------------------------
 # Settings
