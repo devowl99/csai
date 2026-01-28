@@ -13,7 +13,7 @@ public interface GroupJobMappingRepository
     List<GroupJobMapping> findByGroupId(Long groupId); // 그룹의 직업 매핑 정보 찾기
     // 그룹에 매핑된 직무 ID 목록 조회(그룹 생성 직후 확인용, AI 서버 연동 시 jobId 전달용)
     @Query("""
-        select gjm.job.id
+        select gjm.job.jobId
         from GroupJobMapping gjm
         where gjm.group.id = :groupId
     """)
@@ -25,12 +25,12 @@ public interface GroupJobMappingRepository
         from GroupJobMapping gjm
         join gjm.job j
         where gjm.group.id = :groupId
-        order by j.id asc
+        order by j.jobId asc
     """)
     List<String> findJobNamesByGroupId(@Param("groupId") Long groupId);
 
     // 특정 그룹-직무 매핑 존재 여부 확인(중복 매핑 방지용)
-    boolean existsByGroup_IdAndJob_Id(Long groupId, Long jobId);
+    boolean existsByGroup_IdAndJob_JobId(Long groupId, Long jobId);
 
     // 그룹 삭제 시 매핑 정리 용도
     void deleteByGroup_Id(Long groupId);
