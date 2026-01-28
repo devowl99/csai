@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { groupService } from "@/services/groupService";
 import { jobService, Job } from "@/services/jobService";
 import {
@@ -133,14 +134,14 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
   // 카테고리 추가 핸들러
   const handleAddCategory = () => {
     if (!majorCategory || !middleCategory || !minorCategory || !detailCategory) {
-      alert("모든 분류를 선택해주세요.");
+      toast.error("모든 분류를 선택해주세요.");
       return;
     }
 
     const categoryPath = `${majorCategory}/${middleCategory}/${minorCategory}/${detailCategory}`;
 
     if (selectedCategories.includes(categoryPath)) {
-      alert("이미 추가된 카테고리입니다.");
+      toast.error("이미 추가된 카테고리입니다.");
       return;
     }
 
@@ -216,7 +217,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
         jobIds: selectedJobIds,
       });
 
-      alert("그룹이 생성되었습니다!");
+      toast.success("그룹이 생성되었습니다!");
 
       // Reset form
       setTitle("");

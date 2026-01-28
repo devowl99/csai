@@ -98,130 +98,131 @@ export class WebRTCService {
     }
 
     // Toggle Video
-    if(this.localStream) {
-        this.localStream.getVideoTracks().forEach(track => {
-            track.enabled = enabled;
-        });
+    public toggleVideo(enabled: boolean): void {
+        if (this.localStream) {
+            this.localStream.getVideoTracks().forEach(track => {
+                track.enabled = enabled;
+            });
+        }
     }
-}
 
     // Send Chat Message
     public sendChatMessage(message: string): void {
-    this.sendSignal('chat-message', { message, timestamp: new Date().toISOString() });
-}
+        this.sendSignal('chat-message', { message, timestamp: new Date().toISOString() });
+    }
 
     // --- Signaling Logic (Mock) ---
 
-    private sendSignal(type: SignalType, payload: any, targetId ?: string): void {
-    if(!this.mockChannel) return;
+    private sendSignal(type: SignalType, payload: any, targetId?: string): void {
+        if (!this.mockChannel) return;
 
-    // Simulate network delay
-    setTimeout(() => {
-    this.mockChannel?.postMessage({
-        type,
-        payload,
-        senderId: this.userId,
-        senderName: this.userName,
-        targetId
-    } as SignalMessage);
-}, 100);
+        // Simulate network delay
+        setTimeout(() => {
+            this.mockChannel?.postMessage({
+                type,
+                payload,
+                senderId: this.userId,
+                senderName: this.userName,
+                targetId
+            } as SignalMessage);
+        }, 100);
     }
 
-    private async handleSignalingMessage(event: MessageEvent<SignalMessage>): Promise < void> {
-    const { type, payload, senderId, targetId } = event.data;
+    private async handleSignalingMessage(event: MessageEvent<SignalMessage>): Promise<void> {
+        const { type, payload, senderId, targetId } = event.data;
 
-    // Ignore own messages
-    if(senderId === this.userId) return;
+        // Ignore own messages
+        if (senderId === this.userId) return;
 
-// Ignore messages meant for others
-if (targetId && targetId !== this.userId) return;
+        // Ignore messages meant for others
+        if (targetId && targetId !== this.userId) return;
 
-console.log(`[WebRTC] Received signal: ${type} from ${senderId}`);
+        console.log(`[WebRTC] Received signal: ${type} from ${senderId}`);
 
-switch (type) {
-    case 'user-joined':
-        await this.createPeerConnection(senderId!);
-        const offer = await this.peerConnection!.createOffer();
-        await this.peerConnection!.setLocalDescription(offer);
-        this.sendSignal('offer', offer, senderId);
-        break;
+        switch (type) {
+            case 'user-joined':
+                await this.createPeerConnection(senderId!);
+                const offer = await this.peerConnection!.createOffer();
+                await this.peerConnection!.setLocalDescription(offer);
+                this.sendSignal('offer', offer, senderId);
+                break;
 
-    case 'offer':
-        await this.createPeerConnection(senderId!);
-        await this.peerConnection!.setRemoteDescription(new RTCSessionDescription(payload));
-        const answer = await this.peerConnection!.createAnswer();
-        await this.peerConnection!.setLocalDescription(answer);
-        this.sendSignal('answer', answer, senderId);
-        break;
+            case 'offer':
+                await this.createPeerConnection(senderId!);
+                await this.peerConnection!.setRemoteDescription(new RTCSessionDescription(payload));
+                const answer = await this.peerConnection!.createAnswer();
+                await this.peerConnection!.setLocalDescription(answer);
+                this.sendSignal('answer', answer, senderId);
+                break;
 
-    case 'answer':
-        if (this.peerConnection) {
-            await this.peerConnection.setRemoteDescription(new RTCSessionDescription(payload));
+            case 'answer':
+                if (this.peerConnection) {
+                    await this.peerConnection.setRemoteDescription(new RTCSessionDescription(payload));
+                }
+                break;
+
+            case 'ice-candidate':
+                if (this.peerConnection && payload) {
+                    await this.peerConnection.addIceCandidate(new RTCIceCandidate(payload));
+                }
+                break;
+
+            case 'chat-message':
+                if (this.onMessageCallback) {
+                    this.onMessageCallback({
+                        senderId,
+                        senderName: event.data.senderName,
+                        ...payload
+                    });
+                }
+                break;
+
+            case 'user-left':
+                this.cleanup(); // Simple cleanup for mock
+                // TODO: Notify UI to remove video
+                if (this.onTrackCallback && this.localStream) {
+                    // Revert to only local stream or empty
+                    // For now just logging
+                    console.log("User left, cleaning up remote stream");
+                }
+                break;
         }
-        break;
+    }
 
-    case 'ice-candidate':
-        if (this.peerConnection && payload) {
-            await this.peerConnection.addIceCandidate(new RTCIceCandidate(payload));
-        }
-        break;
+    private async createPeerConnection(targetUserId: string): Promise<void> {
+        if (this.peerConnection) return; // Already connected
 
-    case 'chat-message':
-        if (this.onMessageCallback) {
-            this.onMessageCallback({
-                senderId,
-                senderName: event.data.senderName,
-                ...payload
+        console.log(`[WebRTC] Creating PeerConnection for ${targetUserId}`);
+        this.peerConnection = new RTCPeerConnection(RTC_CONFIG);
+
+        // Add local tracks
+        if (this.localStream) {
+            this.localStream.getTracks().forEach(track => {
+                this.peerConnection!.addTrack(track, this.localStream!);
             });
         }
-        break;
 
-    case 'user-left':
-        this.cleanup(); // Simple cleanup for mock
-        // TODO: Notify UI to remove video
-        if (this.onTrackCallback && this.localStream) {
-            // Revert to only local stream or empty
-            // For now just logging
-            console.log("User left, cleaning up remote stream");
-        }
-        break;
-}
-    }
+        // Handle remote tracks
+        this.peerConnection.ontrack = (event) => {
+            console.log('[WebRTC] Remote track received');
+            const stream = event.streams[0];
+            this.remoteStream = stream;
+            if (this.onTrackCallback) {
+                this.onTrackCallback(stream);
+            }
+        };
 
-    private async createPeerConnection(targetUserId: string): Promise < void> {
-    if(this.peerConnection) return; // Already connected
+        // Handle ICE candidates
+        this.peerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+                this.sendSignal('ice-candidate', event.candidate, targetUserId);
+            }
+        };
 
-    console.log(`[WebRTC] Creating PeerConnection for ${targetUserId}`);
-    this.peerConnection = new RTCPeerConnection(RTC_CONFIG);
-
-    // Add local tracks
-    if(this.localStream) {
-    this.localStream.getTracks().forEach(track => {
-        this.peerConnection!.addTrack(track, this.localStream!);
-    });
-}
-
-// Handle remote tracks
-this.peerConnection.ontrack = (event) => {
-    console.log('[WebRTC] Remote track received');
-    const stream = event.streams[0];
-    this.remoteStream = stream;
-    if (this.onTrackCallback) {
-        this.onTrackCallback(stream);
-    }
-};
-
-// Handle ICE candidates
-this.peerConnection.onicecandidate = (event) => {
-    if (event.candidate) {
-        this.sendSignal('ice-candidate', event.candidate, targetUserId);
-    }
-};
-
-// Connection state changes
-this.peerConnection.onconnectionstatechange = () => {
-    console.log(`[WebRTC] Connection state: ${this.peerConnection?.connectionState}`);
-};
+        // Connection state changes
+        this.peerConnection.onconnectionstatechange = () => {
+            console.log(`[WebRTC] Connection state: ${this.peerConnection?.connectionState}`);
+        };
     }
 }
 

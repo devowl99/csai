@@ -6,6 +6,14 @@ import { LoginDialog } from "@/app/components/LoginDialog";
 import { NotificationDropdown } from "@/app/components/NotificationDropdown";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { Logo } from "@/app/components/Logo";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/app/components/ui/sheet";
+import { Menu } from "lucide-react";
 
 export function Header() {
   const { isLoggedIn, user, logout } = useAuth();
@@ -78,6 +86,49 @@ export function Header() {
               마이페이지
             </button>
           </nav>
+
+          {/* Mobile Menu */}
+          <div className="md:hidden">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="size-6" />
+                  <span className="sr-only">메뉴 열기</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right">
+                <SheetHeader>
+                  <SheetTitle>메뉴</SheetTitle>
+                </SheetHeader>
+                <div className="flex flex-col gap-4 mt-8">
+                  <button
+                    onClick={() => navigateTo("home")}
+                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
+                  >
+                    홈
+                  </button>
+                  <button
+                    onClick={() => navigateTo("lobby")}
+                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
+                  >
+                    스터디 찾기
+                  </button>
+                  <button
+                    onClick={handleRecruitCalendarClick}
+                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
+                  >
+                    채용달력
+                  </button>
+                  <button
+                    onClick={handleMyPageClick}
+                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
+                  >
+                    마이페이지
+                  </button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
 
           <div className="flex items-center gap-3">
             {isLoggedIn && (

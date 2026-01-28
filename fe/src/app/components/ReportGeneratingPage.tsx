@@ -11,6 +11,7 @@ import {
   CheckCircle,
   Loader2,
 } from "lucide-react";
+import { LoadingSpinner } from "@/app/components/ui/loading-spinner";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import logo from "figma:asset/3adfa4407f37a99bb33b7cb14553f7d2098728a9.png";
 
@@ -153,25 +154,25 @@ export function ReportGeneratingPage() {
               <div
                 key={step.id}
                 className={`flex items-start gap-4 p-4 rounded-lg border-2 transition-all ${step.status === "completed"
-                    ? "bg-green-50 border-green-300"
-                    : step.status === "processing"
-                      ? "bg-blue-50 border-blue-300"
-                      : "bg-gray-50 border-gray-200"
+                  ? "bg-green-50 border-green-300"
+                  : step.status === "processing"
+                    ? "bg-blue-50 border-blue-300"
+                    : "bg-gray-50 border-gray-200"
                   }`}
               >
                 {/* Icon */}
                 <div
                   className={`flex-shrink-0 size-10 rounded-full flex items-center justify-center ${step.status === "completed"
-                      ? "bg-green-500"
-                      : step.status === "processing"
-                        ? "bg-blue-500"
-                        : "bg-gray-300"
+                    ? "bg-green-500"
+                    : step.status === "processing"
+                      ? "bg-blue-500"
+                      : "bg-gray-300"
                     }`}
                 >
                   {step.status === "completed" ? (
                     <CheckCircle className="size-6 text-white" />
                   ) : step.status === "processing" ? (
-                    <Loader2 className="size-6 text-white animate-spin" />
+                    <LoadingSpinner className="size-6 text-white" />
                   ) : (
                     <Icon className="size-5 text-white" />
                   )}

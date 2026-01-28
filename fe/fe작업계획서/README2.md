@@ -179,10 +179,10 @@
   - [ ] `LoadingContext.tsx`
   - [ ] 전역 로딩 상태 관리
 
-### 4.3 에러 처리 개선 (2일)
+### 4.3 에러 처리 개선 (2일) - Phase 4.8 진행 중
 - [ ] Toast 알림 추가
-  - [ ] Toast 라이브러리 설치 (react-hot-toast 등)
-  - [ ] 성공/에러 Toast 컴포넌트
+  - [x] Toast 라이브러리 확인 (`sonner` 사용)
+  - [ ] 성공/에러 Toast 컴포넌트 적용 (`App.tsx`, `AuthContext` 등)
   - [ ] API 에러 자동 Toast 표시
 - [ ] 에러 바운더리 추가
   - [ ] `ErrorBoundary.tsx` 컴포넌트

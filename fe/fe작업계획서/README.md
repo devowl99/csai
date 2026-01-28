@@ -1475,7 +1475,103 @@ npm run dev
 - [ ] `/api/auth/me` 자동 호출 확인
 - [ ] 사용자 정보 표시 확인
 
+- [ ] 사용자 정보 표시 확인
+
 ---
+
+### 4.8 UX/UI 개선 (Toast 알림 도입)
+
+#### 개요
+기존의 `alert()` 경고창은 사용자 경험을 저해하므로, `sonner` 라이브러리를 활용한 모던한 Toast 알림으로 전면 교체합니다.
+
+#### 🎯 목표
+- `sonner`의 `<Toaster />` 컴포넌트 전역 설정
+- 인증(로그인, 회원가입) 및 그룹 생성 등 주요 액션의 피드백을 Toast로 변경
+
+#### 작업 계획
+- [ ] `App.tsx`: `<Toaster />` 배치
+- [ ] `AuthContext.tsx`: 에러 메시지 처리 방식 변경 (`alert` -> `toast.error`)
+- [ ] `CreateGroupDialog.tsx`: 완료/실패 메시지 변경 (`alert` -> `toast`)
+
+- [x] `CreateGroupDialog.tsx`: 완료/실패 메시지 변경 (`alert` -> `toast`)
+
+---
+
+### 4.9 로딩 상태 개선 (Skeleton UI & Spinner)
+
+#### 개요
+데이터 로딩 중 빈 화면이나 단순 텍스트 대신, 스켈레톤 UI와 스피너를 제공하여 인지된 성능을 향상시키고 시각적 완성도를 높입니다.
+
+#### 🎯 목표
+- 범용 `LoadingSpinner` 컴포넌트 구현
+- 데이터 로딩 시 깜빡임 방지를 위한 `Skeleton` UI 적용
+- `react-spinners` 등 라이브러리 활용 (또는 `lucide-react` 아이콘 애니메이션)
+
+#### 작업 계획
+- [ ] `src/app/components/ui/loading-spinner.tsx`: 스피너 컴포넌트 생성
+- [ ] `src/app/components/ui/skeleton.tsx`: 스켈레톤 기본 컴포넌트 생성 (Tailwind `animate-pulse` 활용)
+- [x] `src/app/components/ui/skeleton.tsx`: 스켈레톤 기본 컴포넌트 생성 (Tailwind `animate-pulse` 활용)
+- [x] `LobbyPage.tsx`: 그룹 목록 로딩 시 스켈레톤 적용
+- [x] `ReportGeneratingPage.tsx`: 리포트 생성 중 스피너/프로그레스 UI 개선
+
+---
+
+### 4.10 전역 에러 처리 (Error Boundary)
+
+#### 개요
+런타임 에러 발생 시 앱이 크래시되어 빈 화면이 뜨는 것을 방지하고, 사용자에게 친절한 에러 화면과 복구 옵션(새로고침, 홈으로 이동)을 제공합니다.
+
+#### 🎯 목표
+- `react-error-boundary` 라이브러리 도입
+- 전역 `GlobalErrorFallback` 컴포넌트 구현
+- `App.tsx` 최상위 및 주요 섹션에 `ErrorBoundary` 적용
+
+#### 작업 계획
+- [x] `react-error-boundary` 설치
+- [x] `src/app/components/GlobalErrorFallback.tsx`: 에러 발생 시 보여줄 UI 구현
+- [x] `App.tsx`: `<ErrorBoundary>`로 앱 감싸기
+- [x] 테스트: 고의로 에러를 발생시키는 버튼으로 동작 확인 (완료 후 삭제됨)
+
+---
+
+### 4.11 반응형 레이아웃 개선 (Phase 4.4 연계)
+
+#### 개요
+모바일 및 태블릿 환경에서도 최적의 사용자 경험을 제공하기 위해 반응형 디자인을 강화합니다.
+
+#### 🎯 목표
+- Tailwind CSS의 breakpoint(`sm`, `md`, `lg`, `xl`)를 활용한 레이아웃 조정
+- 모바일 전용 햄버거 메뉴 구현
+- 터치 친화적 UI 요소 적용
+
+#### 작업 계획
+- [ ] `Sidebar`: 모바일에서 Drawer 형태로 변경
+- [ ] `LobbyPage`: 그룹 카드 그리드 레이아웃 조정 (1열/2열/3열)
+- [ ] `InterviewRoomPage`: 비디오 그리드 반응형 처리
+
+---
+
+## ⚪ Phase 5: 최적화 및 안정성 강화
+
+### 5.1 성능 최적화 (Performance)
+
+#### 개요
+초기 로딩 속도를 개선하고 불필요한 리렌더링을 방지하여 앱의 반응성을 극대화합니다.
+
+#### 작업 계획
+- [ ] **Code Splitting**: 페이지별 동적 `import` 적용 (`React.lazy`, `Suspense`)
+- [ ] **이미지 최적화**: WebP 포맷 사용 및 지연 로딩 (`loading="lazy"`)
+- [ ] **Render Optimization**: `React.memo`, `useMemo`, `useCallback` 적재적소 활용
+
+### 5.2 테스트 코드 도입 (Testing)
+
+#### 개요
+주요 비즈니스 로직과 UI 컴포넌트의 신뢰성을 보장하기 위해 테스트 코드를 작성합니다.
+
+#### 작업 계획
+- [ ] `Vitest` 및 `React Testing Library` 설정
+- [ ] 유틸리티 함수(날짜 변환 등) 단위 테스트
+- [ ] 핵심 컴포넌트(`AuthContext`, `GroupDialog`) 렌더링 테스트
 
 ## 🚨 알려진 이슈 및 해결 방법
 
