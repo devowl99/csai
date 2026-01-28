@@ -60,7 +60,7 @@ services:
     container_name: vue_fe
     restart: always
     ports:
-      - "80:80"
+      - "3000:80"
 
 volumes:
   mysql-data:
