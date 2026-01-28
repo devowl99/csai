@@ -1,5 +1,5 @@
-import { apiPost } from '@/lib/api';
-import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember } from '@/types/api';
+import { apiPost, apiGet } from '@/lib/api';
+import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse } from '@/types/api';
 
 const MOCK_GROUPS: Group[] = [
     {
@@ -106,20 +106,37 @@ export const groupService = {
     },
 
     /**
-     * 그룹 상세 조회 (Mock)
+     * 그룹 상세 조회
+     * GET /api/groups/{groupId}
      */
     async getGroupDetail(id: string): Promise<GroupDetail> {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                const group = MOCK_GROUPS.find(g => g.id === id);
-                if (!group) {
-                    reject(new Error("Group not found"));
-                    return;
-                }
-                const members = MOCK_MEMBERS_DATA[id] || [];
-                resolve({ ...group, members });
-            }, 500);
-        });
+        // 실제 API 호출 (백엔드 GroupPageResponse)
+        const response = await apiGet<GroupDetailResponse>(`/api/groups/${id}`);
+
+        // 프론트엔드 GroupDetail 타입으로 변환 (UI 호환성 유지)
+        return {
+            id: String(response.groupId),
+            title: response.title,
+            description: response.description,
+            categories: response.jobTags, // jobTags -> categories 매핑
+            currentMembers: response.currentMemberCount,
+            maxMembers: response.maxMembers,
+            createdBy: response.leader.nickname,
+            createdAt: response.createdAt,
+            status: response.recruiting ? "recruiting" : "full",
+            hasActiveSession: false, // 백엔드 미구현
+
+            // Member 변환
+            members: response.members.map(m => ({
+                id: String(m.userId),
+                name: m.nickname,
+                role: m.role.toLowerCase() as "leader" | "member",
+                joinedAt: m.joinedAt
+            })),
+
+            // 추가 정보 (UI에서 활용 가능하도록 확장 필요 시)
+            // recentMemos: response.recentMemos 
+        };
     },
 
     /**

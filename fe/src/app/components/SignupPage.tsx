@@ -57,7 +57,7 @@ export function SignupPage() {
 
   const handleSocialSignup = (provider: string) => {
     // TODO: 소셜 회원가입 API 호출 (백엔드 미구현)
-    setError(`${provider} 회원가입은 아직 지원되지 않습니다.`);
+    toast.info(`${provider} 회원가입은 준비 중입니다.`);
   };
 
   return (
