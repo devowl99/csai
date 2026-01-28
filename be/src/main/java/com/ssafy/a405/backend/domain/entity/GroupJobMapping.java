@@ -24,4 +24,11 @@ public class GroupJobMapping {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "job_id")
     private Job job;
+
+    public static GroupJobMapping create(StudyGroup group, Job job) {
+        GroupJobMapping m = new GroupJobMapping();
+        m.group = group;
+        m.job = job;
+        return m;
+    }
 }
