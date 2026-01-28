@@ -120,17 +120,16 @@
   - [x] 그룹 상세 -> 준비 페이지 연결
   - [x] 준비 페이지 -> 면접실 연결
 
-### 3.5 WebRTC 면접 기능 (1주)
-- [ ] 백엔드 시그널링 서버 확인
-  - [ ] WebRTC 시그널링 API 대기
-- [ ] WebRTC 연결 구현
-  - [ ] Peer Connection 설정
-  - [ ] 화상/음성 스트림
-  - [ ] 녹음 기능
-- [ ] UI 구현
-  - [ ] 비디오 화면
-  - [ ] 음성 컨트롤
-  - [ ] 녹화 상태 표시
+### 3.5 WebRTC 면접 기능 (1주) - Phase 3.8 완료 (Mock) ✅
+- [x] 백엔드 시그널링 서버 확인 (대기 중, Mock으로 대체)
+- [x] WebRTC 연결 구현 (Mock Signaling)
+  - [x] `BroadcastChannel`을 이용한 로컬 시그널링
+  - [x] Peer Connection 및 Stream 연동
+- [x] UI 구현
+  - [x] 비디오 화면 그리드 (`VideoParticipant`)
+  - [x] 음성/영상 토글 컨트롤
+  - [x] 채팅 동기화 구현 (Mock Sync)
+  - [ ] 녹화 상태 표시 (추후 구현)
 
 ### 3.6 AI 피드백 (백엔드 대기)
 - [ ] 백엔드 AI API 확인
@@ -180,10 +179,10 @@
   - [ ] `LoadingContext.tsx`
   - [ ] 전역 로딩 상태 관리
 
-### 4.3 에러 처리 개선 (2일)
+### 4.3 에러 처리 개선 (2일) - Phase 4.8 진행 중
 - [ ] Toast 알림 추가
-  - [ ] Toast 라이브러리 설치 (react-hot-toast 등)
-  - [ ] 성공/에러 Toast 컴포넌트
+  - [x] Toast 라이브러리 확인 (`sonner` 사용)
+  - [ ] 성공/에러 Toast 컴포넌트 적용 (`App.tsx`, `AuthContext` 등)
   - [ ] API 에러 자동 Toast 표시
 - [ ] 에러 바운더리 추가
   - [ ] `ErrorBoundary.tsx` 컴포넌트
