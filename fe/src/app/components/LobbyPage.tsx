@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Plus, X, Filter } from "lucide-react";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
@@ -156,7 +156,7 @@ export function LobbyPage() {
   };
 
   // 필터링 로직
-  const filteredGroups = groups.filter((group) => {
+  const filteredGroups = useMemo(() => groups.filter((group) => {
     // 모집 완료된 그룹은 제외
     if (group.status === "full") {
       return false;
@@ -180,7 +180,7 @@ export function LobbyPage() {
       });
 
     return matchesCategory;
-  });
+  }), [groups, majorCategory, middleCategory, minorCategory, detailCategory]);
 
   return (
     <div className="min-h-screen bg-gray-50">
