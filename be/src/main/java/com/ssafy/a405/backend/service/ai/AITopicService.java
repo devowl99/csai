@@ -27,9 +27,7 @@ public class AITopicService {
     public void generateTopics(Long groupId) {
 
         // 멱등성 체크
-        if (aiTopicRepository.existsByGroupId(groupId)) {
-            return;
-        }
+        if (aiTopicRepository.existsByGroupId(groupId)) return;
 
         // 그룹이 선택한 Job 엔티티 목록 조회
         List<AITopicGenerateRequest.JobPayload> jobs =
