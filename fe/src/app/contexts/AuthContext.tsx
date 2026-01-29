@@ -72,7 +72,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const login = async (data: LoginRequest) => {
         try {
             const response = await authService.login(data);
-            setUser(response.data.user);
+            setUser(response.user);
         } catch (error) {
             if (error instanceof ApiError) {
                 throw new Error(error.message);
