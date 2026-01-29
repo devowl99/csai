@@ -4,6 +4,7 @@ import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { CURRENT_USER_ID } from "@/app/contexts/GroupContext";
 import { groupService } from "@/services/groupService";
+import { aiService } from "@/services/aiService";
 import { GroupDetail } from "@/types/api";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { Button } from "@/app/components/ui/button";
@@ -15,16 +16,12 @@ import { ArrowLeft, Lock, Video, Users, User, Clock, Crown, Radio, Loader2, LogI
 import { GroupNotes } from "@/app/components/GroupNotes";
 
 export function GroupDetailPage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
   const { navigateTo, selectedGroupId } = useNavigation();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
-
-  const handleLogin = () => {
-    setIsLoginDialogOpen(false);
-  };
 
   const handleSignupClick = () => {
     setIsLoginDialogOpen(false);
@@ -72,6 +69,21 @@ export function GroupDetailPage() {
       // Don't alert here either, UI handles it
     }
   }, [isLoading, group, isMember, isLoggedIn]);
+
+  const handleGenerateTopics = async () => {
+    if (!group) return;
+
+    // Optimistic UI or simple alert
+    if (confirm("AI 면접 주제를 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+      try {
+        await aiService.generateTopics(Number(group.id));
+        alert("AI 주제 생성 요청이 접수되었습니다.\n잠시 후 주제가 업데이트됩니다.");
+      } catch (error) {
+        console.error("Failed to generate topics:", error);
+        alert("주제 생성 요청에 실패했습니다.");
+      }
+    }
+  };
 
   const handleStartSession = () => {
     navigateTo("interview-prep");
@@ -242,10 +254,24 @@ export function GroupDetailPage() {
                   </div>
                 </>
               ) : (
-                <Button size="lg" className="gap-2" onClick={handleStartSession}>
-                  <Video className="size-5" />
-                  면접 세션 시작
-                </Button>
+                <>
+                  <Button size="lg" className="gap-2" onClick={handleStartSession}>
+                    <Video className="size-5" />
+                    면접 세션 시작
+                  </Button>
+
+                  {isMember && group.createdBy === user?.nickname && (
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="gap-2 border-purple-500 text-purple-600 hover:bg-purple-50"
+                      onClick={handleGenerateTopics}
+                    >
+                      <Crown className="size-5" />
+                      AI 주제 생성 요청
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -324,7 +350,7 @@ export function GroupDetailPage() {
 
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
-          <GroupNotes groupId={selectedGroupId} />
+          <GroupNotes groupId={selectedGroupId!} />
         </div>
       </div>
     </div>

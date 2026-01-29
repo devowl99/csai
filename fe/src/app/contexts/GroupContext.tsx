@@ -14,6 +14,15 @@ const GroupContext = createContext<GroupContextType | undefined>(undefined);
 // Current logged in user ID - in real app, this would come from auth context
 export const CURRENT_USER_ID = "1";
 
+/**
+ * Provider component for group data.
+ * Fetches and manages the list of study groups.
+ * 
+ * @example
+ * <GroupProvider>
+ *   <App />
+ * </GroupProvider>
+ */
 export function GroupProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,6 +57,12 @@ export function GroupProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Hook to access group data.
+ * Must be used within a `GroupProvider`.
+ * 
+ * @returns Group context value including list of groups and helper methods.
+ */
 export function useGroups() {
   const context = useContext(GroupContext);
   if (context === undefined) {
@@ -56,7 +71,7 @@ export function useGroups() {
       groups: [],
       isLoading: false,
       addGroup: () => { },
-      getGroup: (id: string) => undefined,
+      getGroup: (_id: string) => undefined,
     };
   }
   return context;

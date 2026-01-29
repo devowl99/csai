@@ -15,7 +15,7 @@ export function InterviewPrepPage() {
 
     const [questions, setQuestions] = useState<Question[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [isCreatingSession, setIsCreatingSession] = useState(false);
 
     useEffect(() => {
@@ -34,15 +34,15 @@ export function InterviewPrepPage() {
         loadQuestions();
     }, []);
 
-    const handleToggle = (id: number) => {
+    const handleToggle = (id: string) => {
         setSelectedIds((prev) =>
             prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
         );
     };
 
-    const handleSelectAll = (category?: string) => {
-        const targets = category
-            ? questions.filter(q => q.category === category)
+    const handleSelectAll = (topic?: string) => {
+        const targets = topic
+            ? questions.filter(q => q.topic === topic)
             : questions;
 
         const targetIds = targets.map(q => q.id);
@@ -66,10 +66,8 @@ export function InterviewPrepPage() {
 
         setIsCreatingSession(true);
         try {
-            await interviewService.createSession({
-                groupId: selectedGroupId || "1", // Fallback
-                questionIds: selectedIds
-            });
+            // Use startSession instead of createSession
+            await interviewService.startSession(selectedGroupId || "1");
             // Navigate to interview room
             navigateTo("interview");
         } catch (error) {
@@ -87,11 +85,14 @@ export function InterviewPrepPage() {
 
     const filteredQuestions = (category: string) => {
         if (category === "all") return questions;
-        return questions.filter(q => q.category === category);
-    };
-
-    const getCategoryLabel = (cat: string) => {
-        return categories.find(c => c.id === cat)?.label || cat;
+        // Map category IDs to topic values
+        const topicMap: Record<string, string> = {
+            'common': 'Common',
+            'tech': 'Network', // or 'Database', 'Algorithm' depending on your data
+            'project': 'Project'
+        };
+        const targetTopic = topicMap[category];
+        return targetTopic ? questions.filter(q => q.topic === targetTopic || q.topic.includes(category)) : questions;
     };
 
     if (isLoading) {
@@ -175,10 +176,10 @@ export function InterviewPrepPage() {
                                                     <div className="flex-1">
                                                         <div className="flex items-center gap-2 mb-1">
                                                             <Badge variant="secondary" className="text-xs">
-                                                                {getCategoryLabel(q.category)}
+                                                                {q.topic}
                                                             </Badge>
                                                         </div>
-                                                        <p className="text-gray-900 font-medium">{q.content}</p>
+                                                        <p className="text-gray-900 font-medium">{q.question}</p>
                                                     </div>
                                                 </div>
                                             ))}
@@ -206,15 +207,15 @@ export function InterviewPrepPage() {
                                 <div className="space-y-3 mb-6">
                                     <div className="flex justify-between text-sm">
                                         <span className="text-gray-600">인성/공통</span>
-                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.category === 'common').length}</span>
+                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.topic === 'Common').length}</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
                                         <span className="text-gray-600">기술(CS)</span>
-                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.category === 'tech').length}</span>
+                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.topic.includes('Network') || questions.find(q => q.id === id)?.topic.includes('Database') || questions.find(q => q.id === id)?.topic.includes('Algorithm')).length}</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
                                         <span className="text-gray-600">프로젝트</span>
-                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.category === 'project').length}</span>
+                                        <span className="font-medium">{selectedIds.filter(id => questions.find(q => q.id === id)?.topic === 'Project').length}</span>
                                     </div>
                                     <Separator />
                                     <div className="flex justify-between text-sm font-bold">

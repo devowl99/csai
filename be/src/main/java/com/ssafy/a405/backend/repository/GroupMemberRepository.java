@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> {
-    // 유저가 그룹 멤버인지 확인
+    // 유저가 그룹 멤버인지 확인 (기존)
     boolean existsByGroup_IdAndUser_Id(Long groupId, Long userId);
 
     // 유저의 추가 정보(역할, 가입일 등) 확인
@@ -16,14 +16,14 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 
     // 멤버 목록 조회(리더/구성원 표시용)
     @Query("""
-        select gm
-        from GroupMember gm
-        join fetch gm.user u
-        where gm.group.id = :groupId
-        order by
-          case when gm.role = 'LEADER' then 0 else 1 end,
-          gm.joinedAt asc
-    """)
+                select gm
+                from GroupMember gm
+                join fetch gm.user u
+                where gm.group.id = :groupId
+                order by
+                  case when gm.role = 'LEADER' then 0 else 1 end,
+                  gm.joinedAt asc
+            """)
     List<GroupMember> findAllByGroupIdWithUserOrderByRoleAndJoinedAt(Long groupId);
 
     // 현재 멤버 수(카운트)

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authService } from '@/services/authService';
 import { User, LoginRequest, SignupRequest } from '@/types/api';
 import { ApiError } from '@/types/api';
@@ -27,6 +27,15 @@ interface AuthProviderProps {
     children: ReactNode;
 }
 
+/**
+ * Provider component for authentication context.
+ * Manages user state, login, signup, and logout functionality.
+ * 
+ * @example
+ * <AuthProvider>
+ *   <App />
+ * </AuthProvider>
+ */
 export function AuthProvider({ children }: AuthProviderProps) {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -125,6 +134,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 // Custom Hook
 // ============================================
 
+/**
+ * Hook to access the authentication context.
+ * Must be used within an `AuthProvider`.
+ * 
+ * @returns The authentication context value (user, login, logout, etc.)
+ * @throws Error if used outside of `AuthProvider`
+ */
 export function useAuth() {
     const context = useContext(AuthContext);
     if (context === undefined) {
