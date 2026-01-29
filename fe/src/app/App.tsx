@@ -3,6 +3,7 @@ import { NavigationProvider, useNavigation } from "@/app/contexts/NavigationCont
 import { GroupProvider } from "@/app/contexts/GroupContext";
 import { AuthProvider, useAuth } from "@/app/contexts/AuthContext";
 import { WebRTCProvider } from "@/app/contexts/WebRTCContext";
+import { ChatProvider } from "@/app/contexts/ChatContext";
 import { Header } from "@/app/components/Header";
 import { HomeBanner } from "@/app/components/HomeBanner";
 import { MyStudyCarousel } from "@/app/components/MyStudyCarousel";
@@ -74,11 +75,13 @@ export default function App() {
     <ErrorBoundary FallbackComponent={GlobalErrorFallback}>
       <AuthProvider>
         <WebRTCProvider>
-          <GroupProvider>
-            <NavigationProvider>
-              <AppContent />
-            </NavigationProvider>
-          </GroupProvider>
+          <ChatProvider>
+            <GroupProvider>
+              <NavigationProvider>
+                <AppContent />
+              </NavigationProvider>
+            </GroupProvider>
+          </ChatProvider>
         </WebRTCProvider>
       </AuthProvider>
     </ErrorBoundary>

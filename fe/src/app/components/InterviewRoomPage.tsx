@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
-import { InterviewChat } from "@/app/components/InterviewChat";
+import { StompChat } from "@/app/components/StompChat";
 import { SessionEndDialog } from "@/app/components/SessionEndDialog";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -256,7 +256,7 @@ export function InterviewRoomPage() {
       {/* Right Sidebar - Chat (absolute to cover header too) */}
       {isChatOpen && (
         <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
-          <InterviewChat onClose={handleToggleChat} participants={participants} />
+          <StompChat sessionId={Number(selectedGroupId) || 1} onClose={handleToggleChat} />
         </div>
       )}
 
