@@ -24,8 +24,7 @@ public class GroupController {
     @PostMapping
     public ResponseEntity<CreateGroupResponse> createGroup(
             @Valid @RequestBody CreateGroupRequest request,
-            HttpSession session
-    ) {
+            HttpSession session) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String email = auth.getName(); // 보통 username/email
 
@@ -39,8 +38,7 @@ public class GroupController {
 
     @GetMapping("/{groupId}")
     public ResponseEntity<GroupPageResponse> getGroupDetail(
-            @PathVariable Long groupId
-    ) {
+            @PathVariable Long groupId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String email = auth.getName();
 
@@ -49,6 +47,19 @@ public class GroupController {
                 .getId();
 
         return ResponseEntity.ok(groupService.getGroupPage(groupId, userId));
+    }
+
+    @DeleteMapping("/{groupId}")
+    public ResponseEntity<Void> deleteGroup(@PathVariable Long groupId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String email = auth.getName();
+
+        Long userId = userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."))
+                .getId();
+
+        groupService.deleteGroup(groupId, userId);
+        return ResponseEntity.ok().build();
     }
 
     @Getter

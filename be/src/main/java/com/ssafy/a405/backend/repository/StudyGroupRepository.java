@@ -10,10 +10,13 @@ public interface StudyGroupRepository extends JpaRepository<StudyGroup, Long> {
 
     // 삭제되지 않은 그룹과 리더 함께 조회
     @Query("""
-        select g
-        from StudyGroup g
-        join fetch g.leader
-        where g.id = :groupId and g.deletedAt is null
-    """)
+                select g
+                from StudyGroup g
+                join fetch g.leader
+                where g.id = :groupId and g.deletedAt is null
+            """)
     Optional<StudyGroup> findActiveByIdWithLeader(Long groupId);
+
+    // 그룹이 존재하고 삭제되지 않았는지 확인
+    boolean existsByIdAndDeletedAtIsNull(Long groupId);
 }
