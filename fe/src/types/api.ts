@@ -31,11 +31,18 @@ export interface LoginRequest {
     password: string;
 }
 
+// 백엔드 통신용 사용자 정보 (userId 사용)
+export interface BackendUser {
+    userId: number;
+    email: string;
+    nickname: string;
+    profileUrl?: string;
+}
+
 export interface LoginResponse {
     success: true;
-    data: {
-        user: User;
-    };
+    message: string;
+    user: BackendUser;
 }
 
 export interface SignupRequest {

@@ -42,7 +42,9 @@ export const jobService = {
      * @throws {ApiError} 조회 실패 시
      */
     async getJobs(): Promise<Job[]> {
-        if (config.features.useMockData) {
+        // 백엔드 구현 전까지 강제로 Mock 데이터 사용
+        const useMock = true;
+        if (useMock || config.features.useMockData) {
             await new Promise(resolve => setTimeout(resolve, 100));
             return MOCK_JOBS;
         }
