@@ -8,15 +8,9 @@ import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Separator } from "@/app/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
 import {
-  User,
   Edit,
   Mail,
-  Calendar,
-  Award,
   Users,
-  FileText,
-  TrendingUp,
-  Target,
   Clock,
   LogOut,
   Radio,
@@ -93,13 +87,11 @@ export function MyPage() {
     }
   }, [isLoggedIn, navigateTo]);
 
-  const handleSaveProfile = (profile: {
-    name: string;
-  }) => {
+  const handleSaveProfile = (profile: { name: string }) => {
     setUserProfile({ ...userProfile, ...profile });
   };
 
-  const handleViewReport = (reportId: string) => {
+  const handleViewReport = () => {
     navigateTo("report");
   };
 

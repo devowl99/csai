@@ -1,5 +1,10 @@
-import { apiPost } from '@/lib/api';
-import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember } from '@/types/api';
+import { apiPost, apiGet } from '@/lib/api';
+import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse } from '@/types/api';
+import { config } from '@/config';
+
+// ============================================
+// Mock 데이터
+// ============================================
 
 const MOCK_GROUPS: Group[] = [
     {
@@ -96,100 +101,140 @@ export const groupService = {
     },
 
     /**
-     * 그룹 목록 조회 (Mock)
+     * 그룹 목록 조회
+     * Mock 모드: 로컬 Mock 데이터 반환
+     * @returns 그룹 목록
+     * @throws {ApiError} 조회 실패 시
      */
     async getGroups(): Promise<Group[]> {
-        // Mock 데이터 반환 (딜레이 시뮬레이션)
-        return new Promise((resolve) => {
-            setTimeout(() => resolve(MOCK_GROUPS), 500);
-        });
+        if (config.features.useMockData) {
+            // Mock 데이터 반환 (딜레이 시뮬레이션)
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(MOCK_GROUPS), 500);
+            });
+        }
+
+        return apiGet<Group[]>('/api/groups');
     },
 
     /**
-     * 그룹 상세 조회 (Mock)
+     * 그룹 상세 조회
+     * GET /api/groups/{groupId}
      */
     async getGroupDetail(id: string): Promise<GroupDetail> {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                const group = MOCK_GROUPS.find(g => g.id === id);
-                if (!group) {
-                    reject(new Error("Group not found"));
-                    return;
-                }
-                const members = MOCK_MEMBERS_DATA[id] || [];
-                resolve({ ...group, members });
-            }, 500);
-        });
+        // 실제 API 호출 (백엔드 GroupPageResponse)
+        const response = await apiGet<GroupDetailResponse>(`/api/groups/${id}`);
+
+        // 프론트엔드 GroupDetail 타입으로 변환 (UI 호환성 유지)
+        return {
+            id: String(response.groupId),
+            title: response.title,
+            description: response.description,
+            categories: response.jobTags, // jobTags -> categories 매핑
+            currentMembers: response.currentMemberCount,
+            maxMembers: response.maxMembers,
+            createdBy: response.leader.nickname,
+            createdAt: response.createdAt,
+            status: response.recruiting ? "recruiting" : "full",
+            hasActiveSession: false, // 백엔드 미구현
+
+            // Member 변환
+            members: response.members.map(m => ({
+                id: String(m.userId),
+                name: m.nickname,
+                role: m.role.toLowerCase() as "leader" | "member",
+                joinedAt: m.joinedAt
+            })),
+
+            // 추가 정보 (UI에서 활용 가능하도록 확장 필요 시)
+            // recentMemos: response.recentMemos 
+        };
     },
 
     /**
-     * 그룹 참여 (Mock)
+     * 그룹 참가 요청
+     * Mock 모드: 로컬 데이터에 멤버 추가
+     * @param groupId - 참가할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {Error} 그룹을 찾을 수 없거나 인원이 초과된 경우
      */
     async joinGroup(groupId: string): Promise<void> {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                const group = MOCK_GROUPS.find(g => g.id === groupId);
-                if (!group) {
-                    reject(new Error("Group not found"));
-                    return;
-                }
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const group = MOCK_GROUPS.find(g => g.id === groupId);
+                    if (!group) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
 
-                const members = MOCK_MEMBERS_DATA[groupId] || [];
-                // Check if already member (User ID "1" is assumed for current user)
-                const isMember = members.some(m => m.id === "1");
+                    const members = MOCK_MEMBERS_DATA[groupId] || [];
+                    // Check if already member (User ID "1" is assumed for current user)
+                    const isMember = members.some(m => m.id === "1");
 
-                if (isMember) {
+                    if (isMember) {
+                        resolve();
+                        return;
+                    }
+
+                    if (group.currentMembers >= group.maxMembers) {
+                        reject(new Error("Group is full"));
+                        return;
+                    }
+
+                    // Add member
+                    if (!MOCK_MEMBERS_DATA[groupId]) MOCK_MEMBERS_DATA[groupId] = [];
+
+                    MOCK_MEMBERS_DATA[groupId].push({
+                        id: "1", // Current User ID
+                        name: "나",
+                        role: "member",
+                        joinedAt: new Date().toISOString().split('T')[0]
+                    });
+
+                    group.currentMembers += 1;
                     resolve();
-                    return;
-                }
+                }, 500);
+            });
+        }
 
-                if (group.currentMembers >= group.maxMembers) {
-                    reject(new Error("Group is full"));
-                    return;
-                }
-
-                // Add member
-                if (!MOCK_MEMBERS_DATA[groupId]) MOCK_MEMBERS_DATA[groupId] = [];
-
-                MOCK_MEMBERS_DATA[groupId].push({
-                    id: "1", // Current User ID
-                    name: "나",
-                    role: "member",
-                    joinedAt: new Date().toISOString().split('T')[0]
-                });
-
-                group.currentMembers += 1;
-                resolve();
-            }, 500);
-        });
+        return apiPost<void>(`/api/groups/${groupId}/join`);
     },
 
     /**
-     * 그룹 나가기 (Mock)
+     * 그룹 탈퇴
+     * Mock 모드: 로컬 데이터에서 멤버 제거
+     * @param groupId - 탈퇴할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {Error} 그룹을 찾을 수 없는 경우
      */
     async leaveGroup(groupId: string): Promise<void> {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                const group = MOCK_GROUPS.find(g => g.id === groupId);
-                if (!group) {
-                    reject(new Error("Group not found"));
-                    return;
-                }
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const group = MOCK_GROUPS.find(g => g.id === groupId);
+                    if (!group) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
 
-                const members = MOCK_MEMBERS_DATA[groupId] || [];
-                const memberIndex = members.findIndex(m => m.id === "1");
+                    const members = MOCK_MEMBERS_DATA[groupId] || [];
+                    const memberIndex = members.findIndex(m => m.id === "1");
 
-                if (memberIndex === -1) {
-                    resolve(); // Not a member, do nothing
-                    return;
-                }
+                    if (memberIndex === -1) {
+                        resolve(); // Not a member, do nothing
+                        return;
+                    }
 
-                // Remove member
-                members.splice(memberIndex, 1);
-                group.currentMembers = Math.max(0, group.currentMembers - 1);
+                    // Remove member
+                    members.splice(memberIndex, 1);
+                    group.currentMembers = Math.max(0, group.currentMembers - 1);
 
-                resolve();
-            }, 500);
-        });
+                    resolve();
+                }, 500);
+            });
+        }
+
+        return apiPost<void>(`/api/groups/${groupId}/leave`);
     }
 };

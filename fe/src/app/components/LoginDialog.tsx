@@ -41,7 +41,9 @@ export function LoginDialog({ open, onOpenChange, onSignupClick }: LoginDialogPr
       setLoginEmail("");
       setLoginPassword("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "로그인에 실패했습니다.");
+      const message = err instanceof Error ? err.message : "로그인에 실패했습니다.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -49,7 +51,7 @@ export function LoginDialog({ open, onOpenChange, onSignupClick }: LoginDialogPr
 
   const handleSocialLogin = (provider: string) => {
     // TODO: 소셜 로그인 API 호출 (백엔드 미구현)
-    setError(`${provider} 로그인은 아직 지원되지 않습니다.`);
+    toast.info(`${provider} 로그인은 준비 중입니다.`);
   };
 
   return (

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Card } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -23,7 +24,7 @@ interface GroupCardProps {
   onLoginRequired?: () => void;
 }
 
-export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
+export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
   const { navigateTo, setSelectedGroupId } = useNavigation();
 
   const getStatusBadge = () => {
@@ -49,7 +50,7 @@ export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }:
 
   const handleJoinClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    
+
     // 로그인 체크
     if (!isLoggedIn) {
       alert("로그인이 필요합니다.");
@@ -58,30 +59,31 @@ export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }:
       }
       return;
     }
-    
+
     // 모집 완료 체크
     if (isFull) {
       alert("모집이 완료된 그룹입니다.");
       return;
     }
-    
+
     // 진행 중 체크
     if (isInProgress) {
       alert("이미 진행 중인 그룹입니다.");
       return;
     }
-    
+
     onJoinRequest(group.id);
   };
 
   return (
-    <Card 
-      className="p-6 hover:shadow-lg transition-all cursor-pointer flex flex-col"
+    <Card
+      data-card
+      className="p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col group"
       onClick={handleCardClick}
     >
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex-1 min-w-0">
-          <h3 className="text-xl font-bold text-gray-900 mb-2 break-words">{group.title}</h3>
+          <h3 className="font-bold text-lg mb-2 group-hover:text-blue-600 transition-colors">{group.title}</h3>
           <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
         </div>
         <div className="flex-shrink-0">
@@ -117,7 +119,7 @@ export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }:
           size="sm"
           disabled={isFull || isInProgress}
           onClick={handleJoinClick}
-          className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto"
+          className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto hover:scale-105 active:scale-95 transition-transform"
         >
           <UserPlus className="size-4" />
           {isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
@@ -125,4 +127,4 @@ export function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }:
       </div>
     </Card>
   );
-}
+});
