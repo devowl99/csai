@@ -22,7 +22,8 @@ export const config = {
      * 기능 플래그
      */
     features: {
-        useMockData: getEnvBoolean(import.meta.env.VITE_USE_MOCK_DATA, true),
+        // useMockData: getEnvBoolean(import.meta.env.VITE_USE_MOCK_DATA, true),
+        useMockData: false, // 강제로 Real API 사용
         enableAIFeedback: getEnvBoolean(import.meta.env.VITE_ENABLE_AI_FEEDBACK, false),
         enableVideoRecording: getEnvBoolean(import.meta.env.VITE_ENABLE_VIDEO_RECORDING, false),
     },

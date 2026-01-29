@@ -5,6 +5,7 @@ import {
     SignupRequest,
     SignupResponse,
     User,
+    BackendUser,
 } from '@/types/api';
 import { config } from '@/config';
 
@@ -50,7 +51,7 @@ export const authService = {
      * @returns 사용자 정보 및 세션 ID
      * @throws {ApiError} 인증 실패 시
      */
-    async login(data: LoginRequest): Promise<LoginResponse> {
+    async login(data: LoginRequest): Promise<Omit<LoginResponse, 'user'> & { user: User }> {
         if (config.features.useMockData) {
             // Mock: 간단한 검증
             await new Promise(resolve => setTimeout(resolve, 500));
@@ -59,13 +60,21 @@ export const authService = {
             }
             return {
                 success: true,
-                data: {
-                    user: MOCK_USER,
-                },
+                message: '로그인 성공',
+                user: MOCK_USER,
             };
         }
 
-        return apiPost<LoginResponse>('/api/auth/login', data);
+        const response = await apiPost<LoginResponse>('/api/auth/login', data);
+
+        // Backend(userId) -> Frontend(id) 매핑
+        return {
+            ...response,
+            user: {
+                ...response.user,
+                id: response.user.userId, // 매핑
+            }
+        };
     },
 
     /**
@@ -96,7 +105,11 @@ export const authService = {
             return MOCK_USER;
         }
 
-        return apiGet<User>('/api/auth/me');
+        const response = await apiGet<BackendUser>('/api/auth/me');
+        return {
+            ...response,
+            id: response.userId
+        };
     },
 };
 
