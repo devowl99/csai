@@ -15,7 +15,6 @@ import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
@@ -56,8 +55,11 @@ public class ChatController {
             
             // 인증 정보 가져오기 (WebSocket 세션에서)
             Authentication authentication = (Authentication) headerAccessor.getUser();
+            
             if (authentication == null || !authentication.isAuthenticated()) {
                 log.warn("인증되지 않은 사용자의 WebSocket 구독 시도");
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
                 return;
             }
 
@@ -66,6 +68,8 @@ public class ChatController {
             
             if (userOptional.isEmpty()) {
                 log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
                 return;
             }
 
@@ -74,7 +78,23 @@ public class ChatController {
             // 세션 속성에 sessionId 저장 (퇴장 시 사용)
             headerAccessor.getSessionAttributes().put("sessionId", sessionIdStr);
             
-            // 입장 처리 (DB 저장 + 참가자 목록 반환)
+            // 1. 이미 같은 방에 참여 중이면 무시 (재구독)
+            if (chatRoomService.isParticipating(sessionIdLong, user.getId())) {
+                return;
+            }
+            
+            // 2. 다른 방에 참여 중이면 자동 퇴장
+            Long currentSessionId = chatRoomService.getCurrentSessionId(user.getId());
+            if (currentSessionId != null && !currentSessionId.equals(sessionIdLong)) {
+                // 이전 방에서 퇴장
+                List<Long> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
+                SystemMessage leaveMessage = SystemMessage.leave(
+                    currentSessionId, user.getId(), user.getNickname(), participants
+                );
+                messagingTemplate.convertAndSend("/topic/room/" + currentSessionId, leaveMessage);
+            }
+            
+            // 3. 새 방 입장 처리 (DB 저장 + 참가자 목록 반환)
             List<Long> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
             
             // 입장 메시지 브로드캐스트
@@ -86,14 +106,28 @@ public class ChatController {
             );
             
             messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, enterMessage);
-            log.info("사용자 {} (ID: {})가 세션 {}에 입장했습니다.", user.getNickname(), user.getId(), sessionIdLong);
             
         } catch (NumberFormatException e) {
             log.error("잘못된 sessionId 형식: {}", sessionIdStr);
+            try {
+                Long sessionIdLong = Long.parseLong(sessionIdStr);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "잘못된 세션 ID 형식입니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
         } catch (IllegalArgumentException e) {
             log.error("입장 처리 실패: {}", e.getMessage());
+            try {
+                Long sessionIdLong = Long.parseLong(sessionIdStr);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, e.getMessage());
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
         } catch (Exception e) {
             log.error("WebSocket 구독 처리 중 오류 발생", e);
+            try {
+                Long sessionIdLong = Long.parseLong(sessionIdStr);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "입장 처리 중 오류가 발생했습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -119,8 +153,9 @@ public class ChatController {
         try {
             Long sessionIdLong = Long.parseLong(sessionId);
             
-            // 현재 인증된 사용자 정보 가져오기
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            // 인증 정보 가져오기 (WebSocket 세션에서만)
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
             if (authentication == null || !authentication.isAuthenticated()) {
                 log.warn("인증되지 않은 사용자의 WebSocket 해제 시도");
                 return;
@@ -148,7 +183,6 @@ public class ChatController {
             );
             
             messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, leaveMessage);
-            log.info("사용자 {} (ID: {})가 세션 {}에서 퇴장했습니다.", user.getNickname(), user.getId(), sessionIdLong);
             
         } catch (NumberFormatException e) {
             log.error("잘못된 sessionId 형식: {}", sessionId);
@@ -161,36 +195,50 @@ public class ChatController {
     // 클라이언트가 /app/chat.send 로 메시지를 보내면 호출됨
     @MessageMapping("/chat.send")
     public void sendMessage(@Payload ChatMessage message, SimpMessageHeaderAccessor headerAccessor) {
-        // 인증 정보 가져오기
-        Authentication authentication = (Authentication) headerAccessor.getUser();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            // WebSocket 세션에서 가져오기 실패 시 SecurityContextHolder 시도
-            authentication = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            // 인증 정보 가져오기 (WebSocket 세션에서만)
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
             if (authentication == null || !authentication.isAuthenticated()) {
                 log.warn("인증되지 않은 사용자의 메시지 전송 시도");
+                SystemMessage errorMessage = SystemMessage.error(message.getSessionId(), "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), errorMessage);
                 return;
             }
-        }
 
-        String email = authentication.getName();
-        Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
-        
-        if (userOptional.isEmpty()) {
-            log.warn("사용자를 찾을 수 없습니다: {}", email);
-            return;
-        }
+            String email = authentication.getName();
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
+            
+            if (userOptional.isEmpty()) {
+                log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(message.getSessionId(), "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), errorMessage);
+                return;
+            }
 
-        User user = userOptional.get();
-        
-        // 메시지에 사용자 정보 설정 (클라이언트가 보낸 정보를 덮어씀)
-        message.setUserId(user.getId());
-        message.setNickname(user.getNickname());
-        message.setTimestamp(java.time.LocalDateTime.now());
-        
-        log.info("사용자 {} (ID: {})가 세션 {}에 메시지 전송: {}", 
-            user.getNickname(), user.getId(), message.getSessionId(), message.getContent());
-        
-        // 브로드캐스트 (SimpMessagingTemplate 사용)
-        messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), message);
+            User user = userOptional.get();
+            
+            // 세션 참여 여부 검증 (보안)
+            if (!chatRoomService.isParticipating(message.getSessionId(), user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}에 참여하지 않았습니다.", 
+                    user.getNickname(), user.getId(), message.getSessionId());
+                SystemMessage errorMessage = SystemMessage.error(message.getSessionId(), "세션에 참여하지 않았습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), errorMessage);
+                return;
+            }
+            
+            // 메시지에 사용자 정보 설정 (클라이언트가 보낸 정보를 덮어씀)
+            message.setUserId(user.getId());
+            message.setNickname(user.getNickname());
+            message.setTimestamp(java.time.LocalDateTime.now());
+            
+            // 브로드캐스트 (SimpMessagingTemplate 사용)
+            messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), message);
+            
+        } catch (Exception e) {
+            log.error("메시지 전송 처리 중 오류 발생", e);
+            SystemMessage errorMessage = SystemMessage.error(message.getSessionId(), "메시지 전송 중 오류가 발생했습니다.");
+            messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), errorMessage);
+        }
     }
 }

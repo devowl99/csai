@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -85,5 +86,19 @@ public class ChatRoomService {
         return participants.stream()
                 .map(p -> p.getUser().getId())
                 .collect(Collectors.toList());
+    }
+
+    // 현재 사용자가 참여 중인 세션 ID 반환
+    @Transactional(readOnly = true)
+    public Long getCurrentSessionId(Long userId) {
+        Optional<SessionParticipantStatus> participant = 
+                participantStatusRepository.findByUser_Id(userId);
+        return participant.map(p -> p.getSession().getId()).orElse(null);
+    }
+
+    // 특정 세션에 특정 사용자가 참여 중인지 확인
+    @Transactional(readOnly = true)
+    public boolean isParticipating(Long sessionId, Long userId) {
+        return participantStatusRepository.existsBySession_IdAndUser_Id(sessionId, userId);
     }
 }

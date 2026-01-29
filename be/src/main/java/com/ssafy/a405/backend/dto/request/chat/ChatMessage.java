@@ -15,7 +15,6 @@ public class ChatMessage {
     
     // 채팅 메세지
     
-    private Long messageId;          // 메시지 ID
     private Long sessionId;          // 세션 방 ID
     private Long userId;             // 발신자 ID
     private String nickname;         // 발신자 닉네임

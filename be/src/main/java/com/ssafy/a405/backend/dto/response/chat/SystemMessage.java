@@ -23,7 +23,8 @@ public class SystemMessage {
 
     public enum MessageType {
         ENTER,  // 입장
-        LEAVE   // 퇴장
+        LEAVE,  // 퇴장
+        ERROR   // 에러
     }
 
     // 입장 메시지 생성
@@ -46,6 +47,18 @@ public class SystemMessage {
             userId,
             nickname,
             participants,
+            LocalDateTime.now()
+        );
+    }
+
+    // 에러 메시지 생성 (nickname에 에러 메시지 포함)
+    public static SystemMessage error(Long sessionId, String errorMessage) {
+        return new SystemMessage(
+            MessageType.ERROR,
+            sessionId,
+            null,
+            errorMessage, // 에러 메시지를 nickname 필드에 저장
+            null,
             LocalDateTime.now()
         );
     }

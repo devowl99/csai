@@ -32,4 +32,8 @@ public interface SessionParticipantStatusRepository extends JpaRepository<Sessio
     // 특정 세션의 모든 참가자 삭제
     // 세션 종료 시 정리용
     void deleteBySession_Id(Long sessionId);
+
+    // 특정 사용자가 참여 중인 세션 조회
+    // 다른 방 자동 퇴장 처리용
+    Optional<SessionParticipantStatus> findByUser_Id(Long userId);
 }
