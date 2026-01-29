@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { webrtcService } from '@/services/webrtcService';
 import { useAuth } from '@/app/contexts/AuthContext';
 
@@ -24,13 +24,20 @@ interface WebRTCContextType {
     sendMessage: (content: string) => void;
 }
 
-const WebRTCContext = createContext<WebRTCContextType | null>(null);
+const WebRTCContext = createContext<WebRTCContextType | undefined>(undefined);
 
-interface WebRTCProviderProps {
-    children: ReactNode;
-}
 
-export function WebRTCProvider({ children }: WebRTCProviderProps) {
+
+/**
+ * WebRTC 연결 및 미디어 스트림을 관리하는 Provider
+ * 화상 면접 시 카메라/마이크 제어, P2P 연결 관리
+ * 
+ * @example
+ * <WebRTCProvider>
+ *   <InterviewRoom />
+ * </WebRTCProvider>
+ */
+export function WebRTCProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
     const [localStream, setLocalStream] = useState<MediaStream | null>(null);
     const [remoteStreams, setRemoteStreams] = useState<MediaStream[]>([]);
@@ -151,6 +158,13 @@ export function WebRTCProvider({ children }: WebRTCProviderProps) {
     );
 }
 
+/**
+ * WebRTC 기능에 접근하기 위한 Hook
+ * WebRTCProvider 내에서만 사용 가능
+ * 
+ * @returns WebRTC context (localStream, remoteStream, 연결 함수 등)
+ * @throws Error - Provider 외부에서 사용 시
+ */
 export function useWebRTC() {
     const context = useContext(WebRTCContext);
     if (!context) {
