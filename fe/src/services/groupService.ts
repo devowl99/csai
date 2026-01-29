@@ -1,0 +1,240 @@
+import { apiPost, apiGet } from '@/lib/api';
+import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse } from '@/types/api';
+import { config } from '@/config';
+
+// ============================================
+// Mock 데이터
+// ============================================
+
+const MOCK_GROUPS: Group[] = [
+    {
+        id: "1",
+        title: "네이버 백엔드 면접 스터디",
+        description: "네이버 백엔드 개발자 직무를 준비하는 스터디입니다. Spring Boot, JPA, 알고리즘 중심으로 진행합니다.",
+        categories: ["백엔드 개발"],
+        currentMembers: 3,
+        maxMembers: 4,
+        createdBy: "김철수",
+        createdAt: "2시간 전",
+        status: "recruiting",
+        hasActiveSession: true,
+        sessionStartedAt: "14:30",
+        activeParticipants: 2,
+    },
+    {
+        id: "2",
+        title: "카카오 프론트엔드 준비반",
+        description: "React, TypeScript, 웹 성능 최적화를 중심으로 면접 준비를 합니다.",
+        categories: ["프론트엔드 개발"],
+        currentMembers: 3,
+        maxMembers: 4,
+        createdBy: "이영희",
+        createdAt: "5시간 전",
+        status: "recruiting",
+        hasActiveSession: false,
+    },
+    {
+        id: "3",
+        title: "AI 엔지니어 모의 면접",
+        description: "머신러닝, 딥러닝 알고리즘 및 실무 프로젝트 경험을 공유하고 면접 연습을 합니다.",
+        categories: ["AI/ML 엔지니어", "데이터 엔지니어"],
+        currentMembers: 4,
+        maxMembers: 4,
+        createdBy: "박민수",
+        createdAt: "1일 전",
+        status: "full",
+        hasActiveSession: false,
+    },
+    {
+        id: "4",
+        title: "삼성전자 SW 직군 대비",
+        description: "삼성전자 소프트웨어 직군 면접을 준비합니다. 자료구조, 알고리즘, CS 기본기 중심입니다.",
+        categories: ["백엔드 개발", "프론트엔드 개발"],
+        currentMembers: 3,
+        maxMembers: 4,
+        createdBy: "최지훈",
+        createdAt: "3시간 전",
+        status: "recruiting",
+        hasActiveSession: false,
+    },
+    {
+        id: "5",
+        title: "DevOps 엔지니어 스터디",
+        description: "쿠버네티스, Docker, CI/CD 파이프라인 등 DevOps 관련 면접 질문을 연습합니다.",
+        categories: ["DevOps 엔지니어", "클라우드 엔지니어"],
+        currentMembers: 2,
+        maxMembers: 3,
+        createdBy: "정수진",
+        createdAt: "6시간 전",
+        status: "recruiting",
+        hasActiveSession: false,
+    },
+    {
+        id: "6",
+        title: "풀스택 개발자 모의 면접",
+        description: "프론트엔드부터 백엔드, 인프라까지 전 영역을 다루는 풀스택 개발자 면접 준비 스터디입니다.",
+        categories: ["풀스택 개발"],
+        currentMembers: 1,
+        maxMembers: 4,
+        createdBy: "강민지",
+        createdAt: "1시간 전",
+        status: "recruiting",
+        hasActiveSession: false,
+    }
+];
+
+const MOCK_MEMBERS_DATA: Record<string, GroupMember[]> = {
+    "1": [
+        { id: "1", name: "김철수", role: "leader", joinedAt: "2026-01-20" },
+        { id: "2", name: "이영희", role: "member", joinedAt: "2026-01-21" },
+        { id: "3", name: "박민수", role: "member", joinedAt: "2026-01-21" },
+        { id: "4", name: "최지훈", role: "member", joinedAt: "2026-01-21" },
+    ],
+};
+
+export const groupService = {
+    /**
+     * 그룹 생성
+     */
+    async createGroup(data: CreateGroupRequest): Promise<CreateGroupResponse> {
+        return apiPost<CreateGroupResponse>('/api/groups', data);
+    },
+
+    /**
+     * 그룹 목록 조회
+     * Mock 모드: 로컬 Mock 데이터 반환
+     * @returns 그룹 목록
+     * @throws {ApiError} 조회 실패 시
+     */
+    async getGroups(): Promise<Group[]> {
+        if (config.features.useMockData) {
+            // Mock 데이터 반환 (딜레이 시뮬레이션)
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(MOCK_GROUPS), 500);
+            });
+        }
+
+        return apiGet<Group[]>('/api/groups');
+    },
+
+    /**
+     * 그룹 상세 조회
+     * GET /api/groups/{groupId}
+     */
+    async getGroupDetail(id: string): Promise<GroupDetail> {
+        // 실제 API 호출 (백엔드 GroupPageResponse)
+        const response = await apiGet<GroupDetailResponse>(`/api/groups/${id}`);
+
+        // 프론트엔드 GroupDetail 타입으로 변환 (UI 호환성 유지)
+        return {
+            id: String(response.groupId),
+            title: response.title,
+            description: response.description,
+            categories: response.jobTags, // jobTags -> categories 매핑
+            currentMembers: response.currentMemberCount,
+            maxMembers: response.maxMembers,
+            createdBy: response.leader.nickname,
+            createdAt: response.createdAt,
+            status: response.recruiting ? "recruiting" : "full",
+            hasActiveSession: false, // 백엔드 미구현
+
+            // Member 변환
+            members: response.members.map(m => ({
+                id: String(m.userId),
+                name: m.nickname,
+                role: m.role.toLowerCase() as "leader" | "member",
+                joinedAt: m.joinedAt
+            })),
+
+            // 추가 정보 (UI에서 활용 가능하도록 확장 필요 시)
+            // recentMemos: response.recentMemos 
+        };
+    },
+
+    /**
+     * 그룹 참가 요청
+     * Mock 모드: 로컬 데이터에 멤버 추가
+     * @param groupId - 참가할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {Error} 그룹을 찾을 수 없거나 인원이 초과된 경우
+     */
+    async joinGroup(groupId: string): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const group = MOCK_GROUPS.find(g => g.id === groupId);
+                    if (!group) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
+
+                    const members = MOCK_MEMBERS_DATA[groupId] || [];
+                    // Check if already member (User ID "1" is assumed for current user)
+                    const isMember = members.some(m => m.id === "1");
+
+                    if (isMember) {
+                        resolve();
+                        return;
+                    }
+
+                    if (group.currentMembers >= group.maxMembers) {
+                        reject(new Error("Group is full"));
+                        return;
+                    }
+
+                    // Add member
+                    if (!MOCK_MEMBERS_DATA[groupId]) MOCK_MEMBERS_DATA[groupId] = [];
+
+                    MOCK_MEMBERS_DATA[groupId].push({
+                        id: "1", // Current User ID
+                        name: "나",
+                        role: "member",
+                        joinedAt: new Date().toISOString().split('T')[0]
+                    });
+
+                    group.currentMembers += 1;
+                    resolve();
+                }, 500);
+            });
+        }
+
+        return apiPost<void>(`/api/groups/${groupId}/join`);
+    },
+
+    /**
+     * 그룹 탈퇴
+     * Mock 모드: 로컬 데이터에서 멤버 제거
+     * @param groupId - 탈퇴할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {Error} 그룹을 찾을 수 없는 경우
+     */
+    async leaveGroup(groupId: string): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const group = MOCK_GROUPS.find(g => g.id === groupId);
+                    if (!group) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
+
+                    const members = MOCK_MEMBERS_DATA[groupId] || [];
+                    const memberIndex = members.findIndex(m => m.id === "1");
+
+                    if (memberIndex === -1) {
+                        resolve(); // Not a member, do nothing
+                        return;
+                    }
+
+                    // Remove member
+                    members.splice(memberIndex, 1);
+                    group.currentMembers = Math.max(0, group.currentMembers - 1);
+
+                    resolve();
+                }, 500);
+            });
+        }
+
+        return apiPost<void>(`/api/groups/${groupId}/leave`);
+    }
+};

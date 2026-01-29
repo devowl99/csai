@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -8,29 +10,54 @@ import { Logo } from "@/app/components/Logo";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 
 export function SignupPage() {
+  const { signup } = useAuth();
   const { navigateTo } = useNavigation();
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupPasswordConfirm, setSignupPasswordConfirm] = useState("");
   const [signupName, setSignupName] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: 실제 회원가입 API 호출
+    setError("");
+
+    // 비밀번호 확인 검증
     if (signupPassword !== signupPasswordConfirm) {
-      alert("비밀번호가 일치하지 않습니다.");
+      setError("비밀번호가 일치하지 않습니다.");
       return;
     }
-    console.log("Signup:", { email: signupEmail, password: signupPassword, name: signupName });
-    alert("회원가입이 완료되었습니다! 로그인 페이지로 이동합니다.");
-    navigateTo("home");
+
+    // 비밀번호 길이 검증
+    if (signupPassword.length < 6) {
+      setError("비밀번호는 최소 6자 이상이어야 합니다.");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await signup({
+        email: signupEmail,
+        password: signupPassword,
+        nickname: signupName,
+      });
+
+      toast.success("회원가입이 완료되었습니다!");
+      navigateTo("home");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "회원가입에 실패했습니다.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleSocialSignup = (provider: string) => {
-    // TODO: 실제 소셜 회원가입 API 호출
-    console.log(`Social signup with ${provider}`);
-    alert("회원가입이 완료되었습니다!");
-    navigateTo("home");
+    // TODO: 소셜 회원가입 API 호출 (백엔드 미구현)
+    toast.info(`${provider} 회원가입은 준비 중입니다.`);
   };
 
   return (
@@ -53,18 +80,25 @@ export function SignupPage() {
           CS-AI와 함께 면접 스터디를 시작하세요
         </p>
 
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm mb-4">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSignup} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="signup-name">이름</Label>
+            <Label htmlFor="signup-name">닉네임</Label>
             <div className="relative">
               <User className="absolute left-3 top-3 size-4 text-gray-400" />
               <Input
                 id="signup-name"
                 type="text"
-                placeholder="이름을 입력하세요"
+                placeholder="닉네임을 입력하세요"
                 className="pl-10"
                 value={signupName}
                 onChange={(e) => setSignupName(e.target.value)}
+                disabled={isLoading}
                 required
               />
             </div>
@@ -81,6 +115,7 @@ export function SignupPage() {
                 className="pl-10"
                 value={signupEmail}
                 onChange={(e) => setSignupEmail(e.target.value)}
+                disabled={isLoading}
                 required
               />
             </div>
@@ -93,11 +128,12 @@ export function SignupPage() {
               <Input
                 id="signup-password"
                 type="password"
-                placeholder="비밀번호를 입력하세요 (8자 이상)"
+                placeholder="비밀번호를 입력하세요 (6자 이상)"
                 className="pl-10"
                 value={signupPassword}
                 onChange={(e) => setSignupPassword(e.target.value)}
-                minLength={8}
+                minLength={6}
+                disabled={isLoading}
                 required
               />
             </div>
@@ -114,15 +150,16 @@ export function SignupPage() {
                 className="pl-10"
                 value={signupPasswordConfirm}
                 onChange={(e) => setSignupPasswordConfirm(e.target.value)}
-                minLength={8}
+                minLength={6}
+                disabled={isLoading}
                 required
               />
             </div>
           </div>
 
-          <Button type="submit" className="w-full gap-2">
+          <Button type="submit" className="w-full gap-2" disabled={isLoading}>
             <User className="size-4" />
-            회원가입
+            {isLoading ? "회원가입 중..." : "회원가입"}
           </Button>
 
           <p className="text-xs text-gray-500 text-center">
@@ -152,6 +189,7 @@ export function SignupPage() {
             variant="outline"
             className="w-full gap-2 bg-[#FEE500] hover:bg-[#FEE500]/90 text-gray-900 border-0"
             onClick={() => handleSocialSignup("kakao")}
+            disabled={isLoading}
           >
             <svg className="size-5" viewBox="0 0 24 24" fill="none">
               <path
@@ -167,6 +205,7 @@ export function SignupPage() {
             variant="outline"
             className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white border-0"
             onClick={() => handleSocialSignup("ssafy")}
+            disabled={isLoading}
           >
             <span className="font-bold">SSAFY</span>
             SSAFY 계정으로 시작하기

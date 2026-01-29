@@ -33,4 +33,27 @@ public class GroupMemo {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public static GroupMemo create(StudyGroup group, User author, String content) {
+        GroupMemo memo = new GroupMemo();
+        memo.group = group;
+        memo.author = author;
+        memo.content = content;
+        return memo;
+    }
+
+    public void updateContent(String content) {
+        this.content = content;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }

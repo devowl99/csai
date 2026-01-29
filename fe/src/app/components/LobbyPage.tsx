@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Plus, X, Filter } from "lucide-react";
+import { GroupCardSkeletonGrid } from "@/app/components/ui/skeleton";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
 import { GroupCard, Group } from "@/app/components/GroupCard";
@@ -99,17 +101,20 @@ const NCS_HIERARCHY = {
   }
 };
 
-export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; setIsLoggedIn: (value: boolean) => void }) {
-  const { groups, addGroup } = useGroups();
+// ... imports
+
+export function LobbyPage() {
+  const { isLoggedIn } = useAuth();
+  const { groups, addGroup, isLoading } = useGroups();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
-  
+
   // 계층적 필터 상태
   const [majorCategory, setMajorCategory] = useState<string>("");
   const [middleCategory, setMiddleCategory] = useState<string>("");
   const [minorCategory, setMinorCategory] = useState<string>("");
   const [detailCategory, setDetailCategory] = useState<string>("");
-  
+
   const { navigateTo } = useNavigation();
 
   const handleCreateGroup = (newGroup: {
@@ -142,7 +147,6 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
   };
 
   const handleLogin = () => {
-    setIsLoggedIn(true);
     setIsLoginDialogOpen(false);
   };
 
@@ -152,7 +156,7 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
   };
 
   // 필터링 로직
-  const filteredGroups = groups.filter((group) => {
+  const filteredGroups = useMemo(() => groups.filter((group) => {
     // 모집 완료된 그룹은 제외
     if (group.status === "full") {
       return false;
@@ -176,12 +180,12 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
       });
 
     return matchesCategory;
-  });
+  }), [groups, majorCategory, middleCategory, minorCategory, detailCategory]);
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-      
+      <Header />
+
       {/* Header */}
       <div className="bg-white border-b">
         <div className="container mx-auto px-4 py-8">
@@ -192,9 +196,9 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
                 원하는 직무의 스터디 그룹을 찾거나, 새로운 그룹을 만들어보세요.
               </p>
             </div>
-            <Button 
-              size="lg" 
-              className="gap-2" 
+            <Button
+              size="lg"
+              className="gap-2"
               onClick={() => {
                 if (!isLoggedIn) {
                   alert("로그인이 필요합니다.");
@@ -339,10 +343,12 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
       {/* Group List */}
       <div className="container mx-auto px-4 py-8">
         <div className="mb-4 text-sm text-gray-600">
-          총 {filteredGroups.length}개의 그룹
+          <span>총 {filteredGroups.length}개의 그룹</span>
         </div>
 
-        {filteredGroups.length === 0 ? (
+        {isLoading ? (
+          <GroupCardSkeletonGrid count={6} />
+        ) : filteredGroups.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-gray-500 text-lg mb-4">검색 결과가 없습니다.</p>
             <Button variant="outline" onClick={() => setIsCreateDialogOpen(true)}>
@@ -368,14 +374,14 @@ export function LobbyPage({ isLoggedIn, setIsLoggedIn }: { isLoggedIn: boolean; 
       <CreateGroupDialog
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
-        onCreateGroup={handleCreateGroup}
+
       />
 
       {/* Login Dialog */}
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
-        onLogin={handleLogin}
+
         onSignupClick={handleSignupClick}
       />
     </div>

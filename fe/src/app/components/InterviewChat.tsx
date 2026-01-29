@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -7,63 +7,28 @@ import { ScrollArea } from "@/app/components/ui/scroll-area";
 import { Badge } from "@/app/components/ui/badge";
 import { Send, X, Bot, Sparkles, Users as UsersIcon, Crown } from "lucide-react";
 import { Participant } from "@/app/components/VideoParticipant";
-
-interface ChatMessage {
-  id: string;
-  sender: string;
-  message: string;
-  timestamp: string;
-  isSystem?: boolean;
-  isAI?: boolean;
-  topics?: string[];
-  questions?: string[];
-}
+import { useWebRTC } from "@/app/contexts/WebRTCContext";
 
 interface InterviewChatProps {
   onClose: () => void;
   participants: Participant[];
 }
 
-const MOCK_MESSAGES: ChatMessage[] = [
-  {
-    id: "1",
-    sender: "시스템",
-    message: "면접 세션이 시작되었습니다.",
-    timestamp: "14:00",
-    isSystem: true,
-  },
-  {
-    id: "3",
-    sender: "김철수",
-    message: "안녕하세요! 잘 부탁드립니다.",
-    timestamp: "14:01",
-  },
-  {
-    id: "4",
-    sender: "이영희",
-    message: "네, 반갑습니다!",
-    timestamp: "14:01",
-  },
-];
-
 export function InterviewChat({ onClose, participants }: InterviewChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(MOCK_MESSAGES);
+  const { messages: rtcMessages, sendMessage } = useWebRTC();
   const [newMessage, setNewMessage] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Auto scroll to bottom
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [rtcMessages]);
 
   const handleSendMessage = () => {
     if (!newMessage.trim()) return;
-
-    const message: ChatMessage = {
-      id: Date.now().toString(),
-      sender: "나",
-      message: newMessage,
-      timestamp: new Date().toLocaleTimeString("ko-KR", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
-
-    setMessages([...messages, message]);
+    sendMessage(newMessage);
     setNewMessage("");
   };
 
@@ -112,9 +77,9 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
 
       {/* Messages */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        <ScrollArea className="h-full">
+        <ScrollArea className="h-full" ref={scrollRef}>
           <div className="p-4 space-y-4">
-            {messages.map((msg) => (
+            {rtcMessages.map((msg: any) => (
               <div key={msg.id}>
                 {msg.isSystem ? (
                   <div className="text-center">
@@ -138,7 +103,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                           {msg.timestamp}
                         </span>
                       </div>
-                      
+
                       {/* AI Message */}
                       <div className="px-4 py-3 rounded-lg bg-gradient-to-br from-purple-900/30 to-blue-900/30 border border-purple-700/50">
                         <p className="text-sm text-gray-200 mb-3">
@@ -155,7 +120,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                              {msg.topics.map((topic, idx) => (
+                              {msg.topics.map((topic: string, idx: number) => (
                                 <span
                                   key={idx}
                                   className="text-xs px-2 py-1 bg-gray-700 border border-purple-600/50 text-purple-300 rounded-md"
@@ -177,7 +142,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                               </span>
                             </div>
                             <ul className="space-y-1.5">
-                              {msg.questions.map((question, idx) => (
+                              {msg.questions.map((question: string, idx: number) => (
                                 <li
                                   key={idx}
                                   className="text-xs text-gray-300 flex items-start gap-2"
@@ -197,9 +162,8 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                 ) : (
                   // Regular User Message
                   <div
-                    className={`flex gap-2 ${
-                      msg.sender === "나" ? "flex-row-reverse" : ""
-                    }`}
+                    className={`flex gap-2 ${msg.sender === "나" ? "flex-row-reverse" : ""
+                      }`}
                   >
                     <Avatar className="size-8 flex-shrink-0">
                       <AvatarFallback className="text-xs">
@@ -207,9 +171,8 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                       </AvatarFallback>
                     </Avatar>
                     <div
-                      className={`flex flex-col ${
-                        msg.sender === "나" ? "items-end" : "items-start"
-                      }`}
+                      className={`flex flex-col ${msg.sender === "나" ? "items-end" : "items-start"
+                        }`}
                     >
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-medium text-gray-300">
@@ -220,11 +183,10 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                         </span>
                       </div>
                       <div
-                        className={`px-3 py-2 rounded-lg max-w-xs ${
-                          msg.sender === "나"
-                            ? "bg-blue-600 text-white"
-                            : "bg-gray-700 text-gray-100"
-                        }`}
+                        className={`px-3 py-2 rounded-lg max-w-xs ${msg.sender === "나"
+                          ? "bg-blue-600 text-white"
+                          : "bg-gray-700 text-gray-100"
+                          }`}
                       >
                         <p className="text-sm whitespace-pre-wrap break-words">
                           {msg.message}

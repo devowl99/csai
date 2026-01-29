@@ -1,75 +1,86 @@
-import { LobbyPage } from "@/app/components/LobbyPage";
-import { GroupDetailPage } from "@/app/components/GroupDetailPage";
-import { MyPage } from "@/app/components/MyPage";
-import { InterviewRoomPage } from "@/app/components/InterviewRoomPage";
-import { ReportGeneratingPage } from "@/app/components/ReportGeneratingPage";
-import { SignupPage } from "@/app/components/SignupPage";
-import { ReportDetailPage } from "@/app/components/ReportDetailPage";
-import { RecruitCalendarPage } from "@/app/components/RecruitCalendarPage";
+import { Suspense, lazy } from "react";
 import { NavigationProvider, useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupProvider } from "@/app/contexts/GroupContext";
-import { useState } from "react";
+import { AuthProvider, useAuth } from "@/app/contexts/AuthContext";
+import { WebRTCProvider } from "@/app/contexts/WebRTCContext";
 import { Header } from "@/app/components/Header";
 import { HomeBanner } from "@/app/components/HomeBanner";
 import { MyStudyCarousel } from "@/app/components/MyStudyCarousel";
 import { StudyPreview } from "@/app/components/StudyPreview";
 import { Footer } from "@/app/components/Footer";
+import { Toaster } from "sonner";
+import { ErrorBoundary } from "react-error-boundary";
+import { GlobalErrorFallback } from "@/app/components/GlobalErrorFallback";
+import { LoadingSpinner } from "@/app/components/ui/loading-spinner";
+
+const LobbyPage = lazy(() => import("@/app/components/LobbyPage").then(module => ({ default: module.LobbyPage })));
+const GroupDetailPage = lazy(() => import("@/app/components/GroupDetailPage").then(module => ({ default: module.GroupDetailPage })));
+const MyPage = lazy(() => import("@/app/components/MyPage").then(module => ({ default: module.MyPage })));
+const InterviewRoomPage = lazy(() => import("@/app/components/InterviewRoomPage").then(module => ({ default: module.InterviewRoomPage })));
+const ReportGeneratingPage = lazy(() => import("@/app/components/ReportGeneratingPage").then(module => ({ default: module.ReportGeneratingPage })));
+const SignupPage = lazy(() => import("@/app/components/SignupPage").then(module => ({ default: module.SignupPage })));
+const ReportDetailPage = lazy(() => import("@/app/components/ReportDetailPage").then(module => ({ default: module.ReportDetailPage })));
+const RecruitCalendarPage = lazy(() => import("@/app/components/RecruitCalendarPage").then(module => ({ default: module.RecruitCalendarPage })));
+const InterviewPrepPage = lazy(() => import("@/app/components/InterviewPrepPage").then(module => ({ default: module.InterviewPrepPage })));
 
 function AppContent() {
   const { currentPage } = useNavigation();
-  const [isLoggedIn, setIsLoggedIn] = useState(false); // 로그인하지 않은 상태로 시작
+  const { isLoggedIn, isLoading } = useAuth();
 
-  if (currentPage === "lobby") {
-    return <LobbyPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "group") {
-    return <GroupDetailPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "mypage") {
-    return <MyPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "interview") {
-    return <InterviewRoomPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "generating") {
-    return <ReportGeneratingPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "report") {
-    return <ReportDetailPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "recruit-calendar") {
-    return <RecruitCalendarPage isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />;
-  }
-
-  if (currentPage === "signup") {
-    return <SignupPage />;
+  // 로딩 중일 때
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner className="size-10" />
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-      <main>
-        <HomeBanner />
-        {isLoggedIn && <MyStudyCarousel />}
-        <StudyPreview isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} />
-      </main>
-      <Footer />
-    </div>
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner className="size-10 text-primary" />
+      </div>
+    }>
+      {currentPage === "lobby" && <LobbyPage />}
+      {currentPage === "group" && <GroupDetailPage />}
+      {currentPage === "mypage" && <MyPage />}
+      {currentPage === "interview-prep" && <InterviewPrepPage />}
+      {currentPage === "interview" && <InterviewRoomPage />}
+      {currentPage === "generating" && <ReportGeneratingPage />}
+      {currentPage === "report" && <ReportDetailPage />}
+      {currentPage === "recruit-calendar" && <RecruitCalendarPage />}
+      {currentPage === "signup" && <SignupPage />}
+      {currentPage === "home" && (
+        <div className="min-h-screen bg-white">
+          <Header />
+          <main>
+            <HomeBanner />
+            {isLoggedIn && <MyStudyCarousel />}
+            <StudyPreview />
+          </main>
+          <Footer />
+          <Toaster position="top-center" richColors />
+        </div>
+      )}
+    </Suspense>
   );
 }
 
+
+
 export default function App() {
   return (
-    <GroupProvider>
-      <NavigationProvider>
-        <AppContent />
-      </NavigationProvider>
-    </GroupProvider>
+    <ErrorBoundary FallbackComponent={GlobalErrorFallback}>
+      <AuthProvider>
+        <WebRTCProvider>
+          <GroupProvider>
+            <NavigationProvider>
+              <AppContent />
+            </NavigationProvider>
+          </GroupProvider>
+        </WebRTCProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
