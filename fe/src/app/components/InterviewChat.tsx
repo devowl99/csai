@@ -9,17 +9,6 @@ import { Send, X, Bot, Sparkles, Users as UsersIcon, Crown } from "lucide-react"
 import { Participant } from "@/app/components/VideoParticipant";
 import { useWebRTC } from "@/app/contexts/WebRTCContext";
 
-interface ChatMessage {
-  id: string;
-  sender: string;
-  message: string;
-  timestamp: string;
-  isSystem?: boolean;
-  isAI?: boolean;
-  topics?: string[];
-  questions?: string[];
-}
-
 interface InterviewChatProps {
   onClose: () => void;
   participants: Participant[];
@@ -131,7 +120,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                              {msg.topics.map((topic, idx) => (
+                              {msg.topics.map((topic: string, idx: number) => (
                                 <span
                                   key={idx}
                                   className="text-xs px-2 py-1 bg-gray-700 border border-purple-600/50 text-purple-300 rounded-md"
@@ -153,7 +142,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                               </span>
                             </div>
                             <ul className="space-y-1.5">
-                              {msg.questions.map((question, idx) => (
+                              {msg.questions.map((question: string, idx: number) => (
                                 <li
                                   key={idx}
                                   className="text-xs text-gray-300 flex items-start gap-2"

@@ -1,4 +1,4 @@
-import { apiPost } from '@/lib/api';
+// WebRTC Service - Mock implementation using BroadcastChannel
 
 // Mock types for signaling
 type SignalType = 'user-joined' | 'offer' | 'answer' | 'ice-candidate' | 'user-left' | 'chat-message';
@@ -22,7 +22,7 @@ const RTC_CONFIG: RTCConfiguration = {
 export class WebRTCService {
     private peerConnection: RTCPeerConnection | null = null;
     private localStream: MediaStream | null = null;
-    private remoteStream: MediaStream | null = null;
+    // remoteStream is managed via remoteStreams array in WebRTCContext
     private onTrackCallback: ((stream: MediaStream) => void) | null = null;
     private onMessageCallback: ((message: any) => void) | null = null;
     private mockChannel: BroadcastChannel | null = null;
@@ -35,23 +35,38 @@ export class WebRTCService {
         this.userId = `user-${Math.random().toString(36).substr(2, 9)}`;
     }
 
-    // Initialize service with local stream
+    /**
+     * WebRTC 서비스 초기화
+     * @param localStream - 로컬 미디어 스트림 (카메라/마이크)
+     * @param userName - 사용자 이름 (기본값: "User")
+     */
     public async initialize(localStream: MediaStream, userName: string = "User"): Promise<void> {
         this.localStream = localStream;
         this.userName = userName;
     }
 
-    // Set callback for when remote track is received
+    /**
+     * 원격 참가자의 미디어 트랙 수신 시 호출될 콜백 설정
+     * @param callback - 원격 스트림 수신 시 실행될 함수
+     */
     public onRemoteTrack(callback: (stream: MediaStream) => void): void {
         this.onTrackCallback = callback;
     }
 
-    // Set callback for chat messages
+    /**
+     * 채팅 메시지 수신 시 호출될 콜백 설정
+     * @param callback - 메시지 수신 시 실행될 함수
+     */
     public onChatMessage(callback: (message: any) => void): void {
         this.onMessageCallback = callback;
     }
 
-    // Join a room (Mock implementation)
+    /**
+     * 면접 룸 참여
+     * Mock 모드: BroadcastChannel을 사용해 브라우저 탭 간 통신
+     * 실제 모드: WebSocket 시그널링 서버 연결
+     * @param roomId - 참여할 룸 ID
+     */
     public async joinRoom(roomId: string): Promise<void> {
         this.roomId = roomId;
         console.log(`[WebRTC] Joining room: ${roomId} as ${this.userId}`);
@@ -66,7 +81,10 @@ export class WebRTCService {
         this.sendSignal('user-joined', { userId: this.userId });
     }
 
-    // Leave current room
+    /**
+     * 현재 룸에서 나가기
+     * 모든 연결 정리 및 다른 참가자에게 알림
+     */
     public leaveRoom(): void {
         if (this.roomId) {
             this.sendSignal('user-left', { userId: this.userId });
@@ -85,10 +103,13 @@ export class WebRTCService {
             this.mockChannel = null;
         }
         this.roomId = null;
-        this.remoteStream = null;
+        // Remote stream is managed in WebRTCContext
     }
 
-    // Toggle Audio
+    /**
+     * 오디오(마이크) 켜기/끄기
+     * @param enabled - true: 오디오 활성화, false: 음소거
+     */
     public toggleAudio(enabled: boolean): void {
         if (this.localStream) {
             this.localStream.getAudioTracks().forEach(track => {
@@ -97,7 +118,10 @@ export class WebRTCService {
         }
     }
 
-    // Toggle Video
+    /**
+     * 비디오(카메라) 켜기/끄기
+     * @param enabled - true: 비디오 활성화, false: 카메라 끄기
+     */
     public toggleVideo(enabled: boolean): void {
         if (this.localStream) {
             this.localStream.getVideoTracks().forEach(track => {
@@ -106,7 +130,10 @@ export class WebRTCService {
         }
     }
 
-    // Send Chat Message
+    /**
+     * 채팅 메시지 전송
+     * @param message - 전송할 메시지 내용
+     */
     public sendChatMessage(message: string): void {
         this.sendSignal('chat-message', { message, timestamp: new Date().toISOString() });
     }
@@ -206,7 +233,7 @@ export class WebRTCService {
         this.peerConnection.ontrack = (event) => {
             console.log('[WebRTC] Remote track received');
             const stream = event.streams[0];
-            this.remoteStream = stream;
+            // Remote stream is managed in WebRTCContext via callback
             if (this.onTrackCallback) {
                 this.onTrackCallback(stream);
             }
