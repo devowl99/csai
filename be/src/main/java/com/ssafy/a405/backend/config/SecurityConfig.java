@@ -44,7 +44,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
-    
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -58,6 +58,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll() // Swagger UI 허용
                 .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                 .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
+                .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
                 .anyRequest().authenticated() // 나머지는 인증 필요
             );
         
