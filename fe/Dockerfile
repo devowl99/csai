@@ -1,31 +1,19 @@
-# Stage 1: Build the React application
-FROM node:20-alpine AS builder
-
-# Set working directory
+# 1단계: 빌드 (Node.js)
+FROM node:18-alpine AS build-stage
 WORKDIR /app
-
-# Copy package files
-COPY package.json package-lock.json ./
-
-# Install dependencies (ci ensures exact versions from lock file)
-RUN npm ci
-
-# Copy source code
+COPY package*.json ./
+RUN npm install
 COPY . .
-# React 빌드 명령어 실행
 RUN npm run build
 
 # 2단계: 실행 (Nginx)
 FROM nginx:stable-alpine
-# Vite 기반 React라면 dist, CRA 기반이라면 build 폴더를 복사합니다.
-# 최근 트렌드인 Vite를 기준으로 dist를 사용하겠습니다.
-COPY --from=build-stage /app/dist /usr/share/nginx/html
 
-# SPA 라우팅을 위한 Nginx 설정 파일 주입 (아래 2번에서 설명)
+# 위에서 만든 nginx.conf를 Nginx 기본 설정 위치에 덮어씌웁니다.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Expose port 80
-EXPOSE 80
+# 빌드 결과물을 복사합니다 (Vite 기준 dist, CRA 기준 build)
+COPY --from=build-stage /app/dist /usr/share/nginx/html
 
-# Start Nginx
+EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
