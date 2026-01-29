@@ -37,9 +37,9 @@ services:
       - redis
     ports:
       - "8080:8080"
-    volumes:
-      # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
-      - /var/jenkins_home/workspace/CS-AI-Deploy/config/application.yml:/app/config/application.yml
+#    volumes:
+#      # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
+#      - /var/jenkins_home/workspace/CS-AI-Deploy/config/application.yml:/app/config/application.yml
     entrypoint: [
       "java", 
       "-jar", 
