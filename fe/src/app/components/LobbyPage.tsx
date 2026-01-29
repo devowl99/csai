@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Plus, X, Filter } from "lucide-react";
-import { Skeleton } from "@/app/components/ui/skeleton";
+import { GroupCardSkeletonGrid } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
@@ -156,7 +156,7 @@ export function LobbyPage() {
   };
 
   // 필터링 로직
-  const filteredGroups = groups.filter((group) => {
+  const filteredGroups = useMemo(() => groups.filter((group) => {
     // 모집 완료된 그룹은 제외
     if (group.status === "full") {
       return false;
@@ -180,7 +180,7 @@ export function LobbyPage() {
       });
 
     return matchesCategory;
-  });
+  }), [groups, majorCategory, middleCategory, minorCategory, detailCategory]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -347,29 +347,7 @@ export function LobbyPage() {
         </div>
 
         {isLoading ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow border p-6 space-y-4">
-                <div className="flex items-start justify-between">
-                  <Skeleton className="h-6 w-3/4" />
-                  <Skeleton className="h-6 w-16 rounded-full" />
-                </div>
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-                <div className="flex gap-2 pt-4">
-                  <Skeleton className="h-5 w-16" />
-                  <Skeleton className="h-5 w-16" />
-                </div>
-                <div className="border-t pt-4 flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-8 w-8 rounded-full" />
-                    <Skeleton className="h-4 w-20" />
-                  </div>
-                  <Skeleton className="h-9 w-24 rounded-md" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <GroupCardSkeletonGrid count={6} />
         ) : filteredGroups.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-gray-500 text-lg mb-4">검색 결과가 없습니다.</p>

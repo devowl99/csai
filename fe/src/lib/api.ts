@@ -1,14 +1,17 @@
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { ApiError, ApiErrorResponse } from '@/types/api';
+import { config } from '@/config';
 
-// Axios 인스턴스 생성
+/**
+ * Axios 인스턴스 - 모든 API 호출에 사용
+ */
 export const apiClient = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL,
-    timeout: 10000,
+    baseURL: config.api.baseUrl,
+    timeout: config.api.timeout,
     headers: {
         'Content-Type': 'application/json',
     },
-    withCredentials: true,  // 🔥 중요! 세션 쿠키 자동 전송
+    withCredentials: true,  // 🔥 세션 쿠키 자동 전송 (Session 기반 인증)
 });
 
 // 요청 인터셉터 (선택사항 - 로깅용)

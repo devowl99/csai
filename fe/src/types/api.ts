@@ -96,6 +96,48 @@ export interface GroupDetail extends Group {
 }
 
 // ============================================
+// 그룹 상세 (백엔드 연동용)
+// ============================================
+
+export interface GroupDetailResponse {
+    groupId: number;
+    title: string;
+    description: string;
+    jobTags: string[];
+    maxMembers: number;
+    currentMemberCount: number;
+    recruiting: boolean;
+    isLeader: boolean;
+    isMember: boolean;
+    createdAt: string;
+
+    leader: {
+        userId: number;
+        nickname: string;
+    };
+
+    members: {
+        userId: number;
+        nickname: string;
+        role: 'LEADER' | 'MEMBER';
+        joinedAt: string;
+    }[];
+
+    recentMemos: {
+        memoId: number;
+        authorId: number;
+        authorNickname: string;
+        content: string;
+        createdAt: string;
+        editable: boolean;
+    }[];
+
+    recentMemoCount: number;
+    canCreateMemo: boolean;
+    canLeaveGroup: boolean;
+}
+
+// ============================================
 // 에러 타입
 // ============================================
 

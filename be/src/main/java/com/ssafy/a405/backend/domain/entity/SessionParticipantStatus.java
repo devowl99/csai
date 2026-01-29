@@ -4,11 +4,21 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
+@Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "session_participant_status")
+@Table(
+    name = "session_participant_status",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "unique_session_user",
+            columnNames = {"session_id", "user_id"}
+        )
+    }
+)
 public class SessionParticipantStatus {
 
     @Id

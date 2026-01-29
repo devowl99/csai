@@ -15,7 +15,7 @@ export function GlobalErrorFallback({ error, resetErrorBoundary }: FallbackProps
                 </h2>
 
                 <p className="text-gray-600 mb-6 break-words">
-                    {error.message || "알 수 없는 오류가 발생했습니다."}
+                    {error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다."}
                 </p>
 
                 <div className="space-y-3">

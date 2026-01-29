@@ -112,6 +112,12 @@ const NCS_HIERARCHY = {
   }
 };
 
+// Type for NCS hierarchy access - use Record to allow string indexing
+type NCSHierarchy = typeof NCS_HIERARCHY;
+type MajorCategory = keyof NCSHierarchy;
+type MiddleCategories = Record<string, Record<string, string[]>>;
+type MinorCategories = Record<string, string[]>;
+
 export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -328,7 +334,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
                 </SelectTrigger>
                 <SelectContent>
                   {majorCategory &&
-                    Object.keys(NCS_HIERARCHY[majorCategory]).map((middle) => (
+                    Object.keys(NCS_HIERARCHY[majorCategory as MajorCategory]).map((middle) => (
                       <SelectItem key={middle} value={middle}>
                         {middle}
                       </SelectItem>
@@ -351,7 +357,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
                 </SelectTrigger>
                 <SelectContent>
                   {majorCategory && middleCategory &&
-                    Object.keys(NCS_HIERARCHY[majorCategory][middleCategory]).map((minor) => (
+                    Object.keys((NCS_HIERARCHY[majorCategory as MajorCategory] as MiddleCategories)[middleCategory]).map((minor) => (
                       <SelectItem key={minor} value={minor}>
                         {minor}
                       </SelectItem>
@@ -371,7 +377,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
                 </SelectTrigger>
                 <SelectContent>
                   {majorCategory && middleCategory && minorCategory &&
-                    NCS_HIERARCHY[majorCategory][middleCategory][minorCategory].map((detail) => (
+                    ((NCS_HIERARCHY[majorCategory as MajorCategory] as MiddleCategories)[middleCategory] as MinorCategories)[minorCategory].map((detail: string) => (
                       <SelectItem key={detail} value={detail}>
                         {detail}
                       </SelectItem>
