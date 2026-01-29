@@ -3,6 +3,7 @@ package com.ssafy.a405.backend.repository;
 import com.ssafy.a405.backend.domain.entity.GroupMember;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +29,8 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 
     // 현재 멤버 수(카운트)
     long countByGroup_id(Long groupId);
+
+    // 여러 그룹의 멤버 수를 한 번에 조회 (N+1 방지)
+    @Query("select gm.group.id, count(gm) from GroupMember gm where gm.group.id in :groupIds group by gm.group.id")
+    List<Object[]> countByGroupIds(@Param("groupIds") List<Long> groupIds);
 }

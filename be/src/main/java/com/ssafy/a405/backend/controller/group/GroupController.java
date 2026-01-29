@@ -2,9 +2,11 @@ package com.ssafy.a405.backend.controller.group;
 
 import com.ssafy.a405.backend.dto.request.group.CreateGroupRequest;
 import com.ssafy.a405.backend.dto.response.group.GroupPageResponse;
+import com.ssafy.a405.backend.dto.response.group.GroupSummaryResponse;
 import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.service.group.GroupService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -14,18 +16,41 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/groups")
-@Tag(name = "그룹", description = "그룹 생성, 상세 조회, 삭제 API")
+@Tag(name = "그룹", description = "그룹 생성, 목록 조회, 상세 조회, 삭제 API")
 public class GroupController {
     private final GroupService groupService;
     private final UserRepository userRepository;
+
+    @GetMapping("/preview")
+    @Operation(summary = "메인 페이지 그룹 미리보기", description = "최신 생성된 그룹 6개를 조회합니다. 비로그인도 접근 가능합니다.")
+    public ResponseEntity<List<GroupSummaryResponse>> getGroupPreview() {
+        return ResponseEntity.ok(groupService.getGroupPreview());
+    }
+
+    @GetMapping
+    @Operation(summary = "그룹 목록 조회(로비)", description = "필터링 및 페이징을 지원하는 그룹 목록 조회 API입니다. 비로그인도 접근 가능합니다.")
+    public ResponseEntity<Page<GroupSummaryResponse>> getGroupList(
+            @Parameter(description = "대분류") @RequestParam(required = false) String high,
+            @Parameter(description = "중분류") @RequestParam(required = false) String mid,
+            @Parameter(description = "소분류") @RequestParam(required = false) String low,
+            @Parameter(description = "직무 식별자(jobId)") @RequestParam(required = false) Long jobId,
+            @ParameterObject @PageableDefault(size = 6) Pageable pageable) {
+        return ResponseEntity.ok(groupService.getGroupList(high, mid, low, jobId, pageable));
+    }
 
     @PostMapping
     @Operation(summary = "그룹 생성", description = "새로운 스터디 그룹을 생성하고 생성한 유저를 리더로 등록합니다.")
