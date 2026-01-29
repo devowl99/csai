@@ -9,10 +9,11 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any, Literal
+from typing import Optional, Dict, Any, List, Literal
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
-from pydantic import BaseModel
+import httpx
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Header
+from pydantic import BaseModel, Field
 
 from stt.stt_process import stt_processing_thread  
 from llm.openai_client import get_ai_client, NCS_data
@@ -403,60 +404,6 @@ def _summarize_room_sync(room_id: str) -> dict:
     }
 
 
-########################################################################################
-########################################################################################
-######################                                            ######################
-######################           OpenAI API 호출 EndPoint          ###################### 
-######################                                            ######################
-########################################################################################
-########################################################################################
-
-
-
-class InterviewQuestionsRequest(BaseModel):
-    room_id: Optional[str] = None
-    text: Optional[str] = None
-
-    # 직무/레벨/개수 등
-    job_keyword: Optional[str] = None  # 예: "백엔드", "데이터 분석", "AI 엔지니어"
-    level: Literal["junior", "mid", "senior"] = "junior"
-    count: int = 10
-
-    # 옵션: 기술스택/포맷 등
-    tech_stack: Optional[list[str]] = None
-    include_followups: bool = True
-
-
-class StudyTopicsRequest(BaseModel):
-    room_id: Optional[str] = None
-    text: Optional[str] = None
-
-    job_keyword: Optional[str] = None  # 그룹 스터디 직무/테마
-    count: int = 8
-    difficulty: Literal["easy", "medium", "hard"] = "medium"
-    style: Literal["discussion", "case", "debate"] = "discussion"  # 토의/케이스/찬반
-
-
-class AIListItem(BaseModel):
-    title: str
-    description: str
-    tags: list[str] = []
-
-
-class InterviewQuestionsResponse(BaseModel):
-    items: list[dict]  # {"question": ..., "followups": [...], "category": ...}
-    meta: dict
-
-
-class StudyTopicsResponse(BaseModel):
-    items: list[AIListItem]
-    meta: dict
-
-
-
-
-
-
 def _load_room_transcript_text(room_id: str, max_chars: int = 12000) -> str:
     room_dir = LOG_DIR / room_id
     files = sorted(room_dir.glob("*.jsonl"))
@@ -489,6 +436,117 @@ def _load_room_transcript_text(room_id: str, max_chars: int = 12000) -> str:
         combined = combined[-max_chars:]
     return combined
 
+########################################################################################
+########################################################################################
+######################                                            ######################
+######################           OpenAI API 호출 EndPoint          ###################### 
+######################                                            ######################
+########################################################################################
+########################################################################################
+
+# =============================
+# Internal Token 검증
+# =============================
+INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "test-internal-token")
+
+def _check_internal_token(x_internal_token: Optional[str]) -> None:
+    if not x_internal_token or x_internal_token != INTERNAL_TOKEN:
+        raise HTTPException(status_code=401, detail="Invalid X-Internal-Token")
+    
+def make_user_prompt(prompt:str, req:list) -> str:
+    
+    for i, job in enumerate(req):
+        jobdo = NCS_data[job["highLevel"]][job["midLevel"]][job["lowLevel"]][job["jobName"]]
+        req[i]["desc"] = list()
+        for key in jobdo.keys():
+            if key in ["hard_skill","soft_skill"]:
+                req[i][key] = jobdo[key]
+            else:
+                if isinstance(jobdo[key],dict):
+                    req[i]["desc"].append(jobdo[key]["desc"])
+
+    payload_user = prompt.format(
+        jobdos=req
+        )
+
+    return payload_user
+    
+
+# =============================
+# Spring 요청 스펙에 맞춘 모델
+# =============================
+class JobInfo(BaseModel):
+    jobId: int
+    highLevel: str
+    midLevel: str
+    lowLevel: str
+    jobName: str
+    competencies: list
+
+
+class TopicsGenerateRequest(BaseModel):
+    groupId: int
+    topicCount: int = 50
+    jobs: list[JobInfo]
+    callbackUrl: str
+    requestId: str  # Spring에서 UUID 넣어줌
+
+class QuestionsGenerateRequest(BaseModel):
+    groupId: int
+    questionCount: int = 50
+    jobs: list[JobInfo]
+    callbackUrl: str
+    requestId: str  # Spring에서 UUID 넣어줌
+
+class GenerateAck(BaseModel):
+    groupId: int
+    requestId: str
+    status: Literal["QUEUED"] = "QUEUED"
+    jobId: str
+
+
+class TopicsCallbackBody(BaseModel):
+    groupId: int
+    requestId: str
+    status: Literal["SUCCESS", "FAIL"]
+    topics: list[str]
+
+class QuestionsCallbackBody(BaseModel):
+    groupId: int
+    requestId: str
+    status: Literal["SUCCESS", "FAIL"]
+    questions: list[str]
+
+
+# =============================
+# Job 레지스트리
+# =============================
+
+@dataclass
+class Job:
+    job_id: str
+    group_id: int
+    request_id: str
+    status: JobStatus
+    created_at: str
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    result: Optional[dict] = None
+    error: Optional[str] = None
+
+jobs_lock = asyncio.Lock()
+jobs: dict[str, Job] = {}
+
+
+# =============================
+# callback 전송 함수
+# =============================
+async def post_callback(callback_url: str, payload: dict) -> None:
+    timeout = httpx.Timeout(10.0, connect=5.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        r = await client.post(callback_url, json=payload)
+        r.raise_for_status()
+
 
 
 def _safe_json_load(s: str) -> dict:
@@ -497,89 +555,219 @@ def _safe_json_load(s: str) -> dict:
     s = re.sub(r"^```json\s*", "", s)
     s = re.sub(r"^```\s*", "", s)
     s = re.sub(r"\s*```$", "", s)
-    return json.loads(s)
+    return s
 
 
 
+########################################################################################
+######################         Questions 생성 Rest api 호출        ###################### 
+########################################################################################
 
 
-@app.post("/api/ai/interview-questions", response_model=InterviewQuestionsResponse)
-async def generate_interview_questions(req: InterviewQuestionsRequest):
-    if not req.room_id and not req.text:
-        raise HTTPException(status_code=400, detail="Provide either room_id or text.")
+@app.post("/ai/topics/generate", response_model=GenerateAck)
+async def generate_topics(
+    req: QuestionsGenerateRequest,
+    x_internal_token: Optional[str] = Header(default=None, alias="X-Internal-Token"),
+):
+    _check_internal_token(x_internal_token)
 
-    context_text = req.text
-    if req.room_id:
-        room_id = _validate_id(req.room_id, ROOM_ID_RE, "room_id")
-        context_text = _load_room_transcript_text(room_id)
-
-    # (옵션) 직무 데이터 참고 (없으면 빈 dict)
-    job_hint = ""
-    if req.job_keyword and NCS_data:
-        # 너의 NCS json 구조를 모르니, 일단 keyword 포함된 key/값 일부만 추출하는 형태
-        # 추후 구조 확정되면 “직무별 핵심역량/지식/스킬”로 더 정교하게 넣으면 됨
-        kw = req.job_keyword.lower()
-        matched_keys = [k for k in NCS_data.keys() if kw in str(k).lower()]
-        if matched_keys[:5]:
-            job_hint = f"참고 직무키워드 매칭: {matched_keys[:5]}"
-
-    client = get_ai_client()
-
-    system = (
-        "You are an expert interview coach. "
-        "Return ONLY valid JSON. Do not include markdown."
+    job_id = str(uuid.uuid4())
+    job = Job(
+        job_id=job_id,
+        group_id=req.groupId,
+        request_id=req.requestId,
+        status="queued",
+        created_at=_now_iso(),
     )
 
-    user = {
-        "task": "generate_interview_questions",
-        "job_keyword": req.job_keyword,
-        "level": req.level,
-        "count": req.count,
-        "tech_stack": req.tech_stack or [],
-        "include_followups": req.include_followups,
-        "job_hint": job_hint,
-        "context_transcript": context_text,
-        "output_schema": {
-            "items": [
-                {
-                    "question": "string",
-                    "category": "string (e.g., CS, project, behavior, system_design, ML, data)",
-                    "followups": ["string", "..."],
-                    "evaluation_points": ["string", "..."]
-                }
-            ]
-        }
-    }
+    async with jobs_lock:
+        jobs[job_id] = job
+
+    # 비동기 작업 시작
+    asyncio.create_task(_run_topics_job(job_id, req))
+
+    return GenerateAck(
+        groupId=req.groupId,
+        requestId=req.requestId,
+        status="QUEUED",
+        jobId=job_id,
+    )
+
+
+async def _run_topics_job(job_id: str, req: QuestionsGenerateRequest):
+    async with jobs_lock:
+        jobs[job_id].status = "running"
+        jobs[job_id].started_at = _now_iso()
 
     try:
+        client = get_ai_client()
+        user_payload = make_user_prompt(QUESTION_USER_PROMPT, req.jobs)
+
+        # OpenAI 호출은 blocking일 수 있어서 thread로
         resp = await asyncio.to_thread(
-            lambda: client.chat.completions.create(
-                model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
-                ],
-                temperature=0.4,
-            )
+            lambda: client.responses.create(
+                        model="gpt-5-mini",
+                        input=[
+                            {"role": "system", "content": QUESTION_SYSTEM_PROMPT},
+                            {"role": "user", "content": user_payload},
+                        ],
+                        text={
+                            "format": {
+                                "type": "json_schema",
+                                "name": "question_generator",
+                                "strict": True,
+                                "schema": QUESTION_SCHEMA
+                            }
+                        },
+                    )
         )
-        content = resp.choices[0].message.content
-        data = _safe_json_load(content)
+        decoder = json.JSONDecoder()
+        json_text = _safe_json_load(resp.output_text)
+        raw = json_text.strip()
+        json_data, _ = decoder.raw_decode(raw)  # json_data: 첫 JSON, _: JSON이 끝난 위치
 
-        # 간단 검증
-        items = data.get("items", [])
-        if not isinstance(items, list):
-            raise ValueError("Invalid JSON schema: items must be list")
+        # questionCount만큼 자르기
+        questions = json_data["questions"][: req.questionCount]
 
-        return InterviewQuestionsResponse(
-            items=items,
-            meta={
-                "source": "room_id" if req.room_id else "text",
-                "room_id": req.room_id,
-                "job_keyword": req.job_keyword,
-                "level": req.level,
-                "count": req.count,
-            },
-        )
+        callback_body = QuestionsCallbackBody(
+            groupId=req.groupId,
+            requestId=req.requestId,
+            status="SUCCESS",
+            questions=questions,
+        ).model_dump()
+
+        await post_callback(req.callbackUrl, callback_body)
+
+        async with jobs_lock:
+            jobs[job_id].status = "done"
+            jobs[job_id].finished_at = _now_iso()
+            jobs[job_id].result = {"questions": questions}
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"LLM generation failed: {repr(e)}")
+        err = repr(e)
+
+        # FAIL 콜백도 보내기 (Spring이 상태 저장/리트라이 하게)
+        try:
+            callback_body = QuestionsCallbackBody(
+                groupId=req.groupId,
+                requestId=req.requestId,
+                status="FAIL",
+                questions=[],
+            ).model_dump()
+            await post_callback(req.callbackUrl, callback_body)
+        except Exception:
+            pass
+
+        async with jobs_lock:
+            jobs[job_id].status = "failed"
+            jobs[job_id].finished_at = _now_iso()
+            jobs[job_id].error = err
+
+
+
+
+
+########################################################################################
+######################           Topic 생성 Rest api 호출          ###################### 
+########################################################################################
+
+
+@app.post("/ai/topics/generate", response_model=GenerateAck)
+async def generate_topics(
+    req: TopicsGenerateRequest,
+    x_internal_token: Optional[str] = Header(default=None, alias="X-Internal-Token"),
+):
+    _check_internal_token(x_internal_token)
+
+    job_id = str(uuid.uuid4())
+    job = Job(
+        job_id=job_id,
+        group_id=req.groupId,
+        request_id=req.requestId,
+        status="queued",
+        created_at=_now_iso(),
+    )
+
+    async with jobs_lock:
+        jobs[job_id] = job
+
+    # 비동기 작업 시작
+    asyncio.create_task(_run_topics_job(job_id, req))
+
+    return GenerateAck(
+        groupId=req.groupId,
+        requestId=req.requestId,
+        status="QUEUED",
+        jobId=job_id,
+    )
+
+
+async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
+    async with jobs_lock:
+        jobs[job_id].status = "running"
+        jobs[job_id].started_at = _now_iso()
+
+    try:
+        client = get_ai_client()
+        user_payload = make_user_prompt(TOPIC_USER_PROMPT, req.jobs)
+
+        # OpenAI 호출은 blocking일 수 있어서 thread로
+        resp = await asyncio.to_thread(
+            lambda: client.responses.create(
+                        model="gpt-5-mini",
+                        input=[
+                            {"role": "system", "content": TOPIC_SYSTEM_PROMPT},
+                            {"role": "user", "content": user_payload},
+                        ],
+                        text={
+                            "format": {
+                                "type": "json_schema",
+                                "name": "topic_generator",
+                                "strict": True,
+                                "schema": TOPIC_SCHEMA
+                            }
+                        },
+                    )
+        )
+        decoder = json.JSONDecoder()
+        json_text = _safe_json_load(resp.output_text)
+        raw = json_text.strip()
+        json_data, _ = decoder.raw_decode(raw)  # json_data: 첫 JSON, _: JSON이 끝난 위치
+
+        # topicCount만큼 자르기
+        topics = json_data["topics"][: req.topicCount]
+
+        callback_body = TopicsCallbackBody(
+            groupId=req.groupId,
+            requestId=req.requestId,
+            status="SUCCESS",
+            topics=topics,
+        ).model_dump()
+
+        await post_callback(req.callbackUrl, callback_body)
+
+        async with jobs_lock:
+            jobs[job_id].status = "done"
+            jobs[job_id].finished_at = _now_iso()
+            jobs[job_id].result = {"topics": topics}
+
+    except Exception as e:
+        err = repr(e)
+
+        # FAIL 콜백도 보내기 (Spring이 상태 저장/리트라이 하게)
+        try:
+            callback_body = TopicsCallbackBody(
+                groupId=req.groupId,
+                requestId=req.requestId,
+                status="FAIL",
+                topics=[],
+            ).model_dump()
+            await post_callback(req.callbackUrl, callback_body)
+        except Exception:
+            pass
+
+        async with jobs_lock:
+            jobs[job_id].status = "failed"
+            jobs[job_id].finished_at = _now_iso()
+            jobs[job_id].error = err
+

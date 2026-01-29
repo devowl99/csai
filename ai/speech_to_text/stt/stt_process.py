@@ -7,7 +7,7 @@ from stt.stt_whisper import get_asr_pipe
 from silero_vad import load_silero_vad, VADIterator  
 
 
-from config import AUDIO, WHISPER
+from config import AUDIO
 import threading    
 
 _model_lock = threading.Lock()
