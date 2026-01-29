@@ -7,6 +7,7 @@ import com.ssafy.a405.backend.repository.SessionParticipantStatusRepository;
 import com.ssafy.a405.backend.repository.ChatSessionRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,14 +54,19 @@ public class ChatRoomService {
         }
 
         // 참가자 정보 저장
-        SessionParticipantStatus participant = new SessionParticipantStatus();
-        participant.setSession(session);
-        participant.setUser(user);
-        participant.setMicOn(false);
-        participant.setSpeakerOn(false);
-        participant.setCameraOn(false);
-        participant.setUpdatedAt(LocalDateTime.now());
-        participantStatusRepository.save(participant);
+        try {
+            SessionParticipantStatus participant = new SessionParticipantStatus();
+            participant.setSession(session);
+            participant.setUser(user);
+            participant.setMicOn(false);
+            participant.setSpeakerOn(false);
+            participant.setCameraOn(false);
+            participant.setUpdatedAt(LocalDateTime.now());
+            participantStatusRepository.save(participant);
+        } catch (DataIntegrityViolationException e) {
+            // DB Unique Constraint 위반 (동시성 문제로 인한 중복 입장)
+            throw new IllegalArgumentException("이미 참가 중인 세션입니다.");
+        }
 
         // 참가자 목록 조회 및 반환
         return getParticipants(sessionId);

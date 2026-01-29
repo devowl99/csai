@@ -10,7 +10,15 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "session_participant_status")
+@Table(
+    name = "session_participant_status",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "unique_session_user",
+            columnNames = {"session_id", "user_id"}
+        )
+    }
+)
 public class SessionParticipantStatus {
 
     @Id
