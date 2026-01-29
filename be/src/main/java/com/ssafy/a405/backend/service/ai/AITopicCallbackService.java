@@ -7,6 +7,7 @@ import com.ssafy.a405.backend.dto.request.ai.AITopicCallbackRequest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AITopicCallbackService {
 
     private final AITopicRepository aiTopicRepository;
@@ -24,15 +26,18 @@ public class AITopicCallbackService {
     @Transactional
     public void handle(AITopicCallbackRequest request) {
 
-        // 실패 응답이면 종료
+        // 실패 응답이면 경고 로그 띄우고 종료
         if (!"SUCCESS".equalsIgnoreCase(request.status())) {
+            log.warn(
+                    "AI Topic generation failed. groupId={}, requestId={}",
+                    request.groupId(),
+                    request.requestId()
+            );
             return;
         }
 
-        // 멱등성 방어
-        if (aiTopicRepository.existsByGroupId(request.groupId())) {
-            return;
-        }
+        // 멱등성 방어: 이미 주제가 생성된 그룹이면 return
+        if (aiTopicRepository.existsByGroupId(request.groupId())) return;
 
         // StudyGroup 프록시 생성
         StudyGroup groupRef =

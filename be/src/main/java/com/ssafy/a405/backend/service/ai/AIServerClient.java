@@ -1,5 +1,6 @@
 package com.ssafy.a405.backend.service.ai;
 
+import com.ssafy.a405.backend.dto.request.ai.AIQuestionGenerateRequest;
 import com.ssafy.a405.backend.dto.request.ai.AITopicGenerateRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,37 @@ public class AIServerClient {
                 .header("X-Internal-Token", internalToken) // FastAPI에서 검증하도록 권장
                 .bodyValue(request)
                 .retrieve()
+                .onStatus(
+                        status -> status.is4xxClientError() || status.is5xxServerError(),
+                        response -> response.bodyToMono(String.class)
+                                .flatMap(body ->
+                                        Mono.error(new IllegalStateException(
+                                                "AI Topic request failed: " + body
+                                        ))
+                                )
+                )
+                .bodyToMono(Void.class);
+    }
+
+    @Value("${ai.server.question-endpoint:/ai/questions/generate}")
+    private String questionEndpoint;
+
+    public Mono<Void> requestQuestionGeneration(AIQuestionGenerateRequest request) {
+        return webClient.post()
+                .uri(questionEndpoint)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Internal-Token", internalToken) // FastAPI에서 검증하도록 권장
+                .bodyValue(request)
+                .retrieve()
+                .onStatus(
+                        status -> status.is4xxClientError() || status.is5xxServerError(),
+                        response -> response.bodyToMono(String.class)
+                                .flatMap(body ->
+                                        Mono.error(new IllegalStateException(
+                                                "AI Question request failed: " + body
+                                        ))
+                                )
+                )
                 .bodyToMono(Void.class);
     }
 }
