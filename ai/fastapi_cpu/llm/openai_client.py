@@ -17,8 +17,7 @@ if not OPENAI_API_KEY:
 
 
 # 저장된 직무 정보 data json 파일을 로드
-save_path = BASE_DIR / "jobdo_NCS.json"
-result_path = BASE_DIR / "jobdo_NCS_gen.json"
+save_path = BASE_DIR / "jobdo_NCS_filtering.json"
 with open(save_path, 'r', encoding='UTF-8') as file:
     NCS_data = json.load(file)
 
