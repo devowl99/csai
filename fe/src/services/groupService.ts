@@ -1,5 +1,5 @@
 import { apiPost, apiGet } from '@/lib/api';
-import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse } from '@/types/api';
+import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse, ReportListResponse } from '@/types/api';
 import { config } from '@/config';
 
 // ============================================
@@ -284,5 +284,59 @@ export const groupService = {
         }
 
         return apiPost<void>(`/api/groups/${groupId}`, undefined, { method: 'DELETE' });
+    },
+
+    /**
+     * 그룹 AI 분석 보고서 목록 조회
+     * @param groupId - 그룹 ID
+     * @param page - 페이지 번호 (0부터 시작)
+     * @param size - 페이지 크기
+     * @returns 보고서 목록 및 총 개수
+     * @throws {ApiError} 그룹 멤버가 아니거나 그룹이 존재하지 않음
+     */
+    async getGroupReports(
+        groupId: string,
+        page: number = 0,
+        size: number = 10
+    ): Promise<{
+        reports: {
+            id: string;
+            title: string;
+            sessionDate: string;
+            duration: string;
+        }[];
+        totalCount: number;
+    }> {
+        if (config.features.useMockData) {
+            // Mock: 백엔드 API 없을 때 임시 데이터
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    resolve({
+                        reports: [],
+                        totalCount: 0
+                    });
+                }, 300);
+            });
+        }
+
+        const response = await apiGet<ReportListResponse>(
+            `/api/groups/${groupId}/reports?page=${page}&size=${size}`
+        );
+
+        return {
+            reports: response.content.map(r => ({
+                id: String(r.reportId),
+                title: r.title,
+                sessionDate: new Date(r.date).toLocaleString('ko-KR', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+                duration: `${r.durationMinutes}분`
+            })),
+            totalCount: response.totalElements
+        };
     }
 };

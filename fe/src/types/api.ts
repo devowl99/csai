@@ -140,6 +140,17 @@ export interface GroupDetailResponse {
     }[];
 
     recentMemoCount: number;
+
+    // AI 분석 보고서 (백엔드 업데이트로 추가됨)
+    recentReports?: {
+        reportId: number;
+        title: string;
+        date: string;
+        durationMinutes: number;
+    }[];
+
+    recentReportCount?: number;
+
     canCreateMemo: boolean;
     canLeaveGroup: boolean;
 }
@@ -183,6 +194,43 @@ export interface AITopic {
 export interface AIQuestion {
     id: number;
     content: string;
+}
+
+// ============================================
+// 보고서 관련 타입
+// ============================================
+
+export interface ReportSummary {
+    reportId: number;
+    title: string;
+    date: string;
+    durationMinutes: number;
+}
+
+export interface ReportListResponse {
+    content: ReportSummary[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+}
+
+// ============================================
+// 페이지네이션 공통 타입
+// ============================================
+
+export interface PageResponse<T> {
+    content: T[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+    last: boolean;
+    first: boolean;
 }
 
 // ============================================
