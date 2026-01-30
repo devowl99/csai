@@ -114,7 +114,14 @@ export const groupService = {
             });
         }
 
-        return apiGet<Group[]>('/api/groups');
+        const response = await apiGet<Group[] | { content: Group[] }>('/api/groups');
+
+        // Handle paginated response (Spring Page<T>)
+        if ('content' in response && Array.isArray(response.content)) {
+            return response.content;
+        }
+
+        return Array.isArray(response) ? response : [];
     },
 
     /**
@@ -130,7 +137,7 @@ export const groupService = {
             id: String(response.groupId),
             title: response.title,
             description: response.description,
-            categories: response.jobTags, // jobTags -> categories 매핑
+            categories: response.jobTags || [], // jobTags -> categories 매핑
             currentMembers: response.currentMemberCount,
             maxMembers: response.maxMembers,
             createdBy: response.leader.nickname,
@@ -236,5 +243,46 @@ export const groupService = {
         }
 
         return apiPost<void>(`/api/groups/${groupId}/leave`);
+    },
+
+    /**
+     * 그룹 미리보기 (메인 페이지용)
+     * 최신 생성된 그룹 6개 조회
+     * @returns 그룹 6개 배열
+     * @throws {ApiError} 조회 실패 시
+     */
+    async getGroupPreview(): Promise<Group[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
+            });
+        }
+
+        const response = await apiGet<Group[]>('/api/groups/preview');
+        return Array.isArray(response) ? response : [];
+    },
+
+    /**
+     * 그룹 삭제 (리더 전용)
+     * @param groupId - 삭제할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {ApiError} 권한 없음 또는 그룹 없음
+     */
+    async deleteGroup(groupId: string): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const groupIndex = MOCK_GROUPS.findIndex(g => g.id === groupId);
+                    if (groupIndex === -1) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
+                    MOCK_GROUPS.splice(groupIndex, 1);
+                    resolve();
+                }, 500);
+            });
+        }
+
+        return apiPost<void>(`/api/groups/${groupId}`, undefined, { method: 'DELETE' });
     }
 };

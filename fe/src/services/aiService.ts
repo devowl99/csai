@@ -27,6 +27,15 @@ export const aiService = {
     },
 
     /**
+     * AI 질문 생성 요청
+     * POST /api/groups/{groupId}/questions
+     */
+    async generateQuestions(groupId: number): Promise<void> {
+        // 202 Accepted returns no body, so we use void
+        return apiPost<void>(`/api/groups/${groupId}/questions`);
+    },
+
+    /**
      * STT (Speech-to-Text) 음성 텍스트 변환
      * Mock 모드: 즉시 샘플 텍스트 반환
      * @param audioData - 음성 데이터 (Blob 또는 File)
