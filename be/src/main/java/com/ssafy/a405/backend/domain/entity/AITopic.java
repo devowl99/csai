@@ -30,5 +30,12 @@ public class AITopic {
 
     @Column(name = "is_read")
     private Boolean isRead;
+
+    /**
+     * 주제를 사용 처리한다
+     */
+    public void markAsRead() {
+        this.isRead = true;
+    }
 }
 
