@@ -41,7 +41,7 @@ apiClient.interceptors.response.use(
         }
 
         // 에러 응답 처리
-        const message = error.response?.data?.message || '서버 오류가 발생했습니다.';
+        const message = error.response?.data?.message || `서버 오류가 발생했습니다. (Status: ${error.response?.status || 'Network Error'})`;
         const statusCode = error.response?.status;
 
         throw new ApiError(message, statusCode);

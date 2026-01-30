@@ -29,95 +29,6 @@ interface CreateGroupDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// NCS 기반 IT 직무 분류 체계
-const NCS_HIERARCHY = {
-  "개발": {
-    "백엔드 개발": {
-      "Java/Kotlin": ["Spring Boot", "JPA/Hibernate", "MyBatis", "Kotlin"],
-      "Python": ["Django", "FastAPI", "Flask"],
-      "Node.js": ["Express", "NestJS", "Koa"],
-      "C#/.NET": [".NET Core", "ASP.NET", "Entity Framework"],
-      "Go": ["Gin", "Echo", "gRPC"],
-      "PHP": ["Laravel", "Symfony", "CodeIgniter"]
-    },
-    "프론트엔드 개발": {
-      "React": ["Next.js", "Redux", "Recoil", "React Query"],
-      "Vue": ["Vue 3", "Nuxt.js", "Vuex", "Pinia"],
-      "Angular": ["Angular 15+", "RxJS", "NgRx"],
-      "기타": ["Svelte", "jQuery", "Vanilla JS"]
-    },
-    "모바일 개발": {
-      "iOS": ["Swift", "SwiftUI", "UIKit", "Objective-C"],
-      "Android": ["Kotlin", "Jetpack Compose", "Java"],
-      "크로스 플랫폼": ["React Native", "Flutter", "Ionic"]
-    },
-    "게임 개발": {
-      "Unity": ["Unity 2D", "Unity 3D", "Unity UI"],
-      "Unreal Engine": ["UE5", "Blueprint", "C++"],
-      "기타 엔진": ["Godot", "Cocos2d", "Web Game"]
-    }
-  },
-  "인프라/DevOps": {
-    "DevOps": {
-      "CI/CD": ["Jenkins", "GitLab CI", "GitHub Actions", "CircleCI"],
-      "컨테이너": ["Docker", "Kubernetes", "Docker Compose"],
-      "IaC": ["Terraform", "Ansible", "CloudFormation"],
-      "모니터링": ["Prometheus", "Grafana", "ELK Stack"]
-    },
-    "클라우드": {
-      "AWS": ["EC2", "S3", "Lambda", "RDS"],
-      "Azure": ["Azure VM", "Azure Functions", "Cosmos DB"],
-      "GCP": ["Compute Engine", "Cloud Functions", "BigQuery"],
-      "기타": ["네이버 클라우드", "Oracle Cloud"]
-    },
-    "보안": {
-      "웹 보안": ["OWASP", "침투 테스트", "보안 취약점 분석"],
-      "네트워크 보안": ["방화벽", "VPN", "IDS/IPS"],
-      "애플리케이션 보안": ["인증/인가", "암호화", "보안 코딩"]
-    }
-  },
-  "데이터": {
-    "데이터 엔지니어링": {
-      "데이터 파이프라인": ["Apache Airflow", "Apache Kafka", "Apache Spark"],
-      "데이터베이스": ["MySQL", "PostgreSQL", "MongoDB", "Redis"],
-      "ETL": ["Hadoop", "Hive", "Presto"]
-    },
-    "데이터 분석": {
-      "분석 도구": ["Python", "R", "SQL"],
-      "시각화": ["Tableau", "Power BI", "Matplotlib"],
-      "통계": ["회귀 분석", "A/B 테스트", "시계열 분석"]
-    },
-    "AI/ML": {
-      "머신러닝": ["scikit-learn", "XGBoost", "LightGBM"],
-      "딥러닝": ["TensorFlow", "PyTorch", "Keras"],
-      "NLP": ["BERT", "GPT", "LangChain"],
-      "컴퓨터 비전": ["OpenCV", "YOLO", "CNN"]
-    }
-  },
-  "기타": {
-    "QA/테스트": {
-      "자동화 테스트": ["Selenium", "Cypress", "Jest", "JUnit"],
-      "성능 테스트": ["JMeter", "Gatling", "k6"],
-      "모바일 테스트": ["Appium", "Espresso", "XCUITest"]
-    },
-    "임베디드": {
-      "펌웨어": ["C", "C++", "Assembly"],
-      "IoT": ["Arduino", "Raspberry Pi", "MQTT"],
-      "RTOS": ["FreeRTOS", "Embedded Linux"]
-    },
-    "블록체인": {
-      "스마트 컨트랙트": ["Solidity", "Web3.js"],
-      "플랫폼": ["Ethereum", "Hyperledger", "Klaytn"]
-    }
-  }
-};
-
-// Type for NCS hierarchy access - use Record to allow string indexing
-type NCSHierarchy = typeof NCS_HIERARCHY;
-type MajorCategory = keyof NCSHierarchy;
-type MiddleCategories = Record<string, Record<string, string[]>>;
-type MinorCategories = Record<string, string[]>;
-
 export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -127,7 +38,6 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
   const [isLoading, setIsLoading] = useState(false);
 
   // Job selection state
-  const [selectedJobIds, setSelectedJobIds] = useState<number[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
 
@@ -136,6 +46,27 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
   const [middleCategory, setMiddleCategory] = useState<string>("");
   const [minorCategory, setMinorCategory] = useState<string>("");
   const [detailCategory, setDetailCategory] = useState<string>("");
+
+  // Jobs 데이터를 기반으로 계층 구조 동적 생성
+  const getMajorCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.map((j) => j.highLevel)));
+  };
+
+  const getMiddleCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory).map(j => j.midLevel)));
+  };
+
+  const getMinorCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory && j.midLevel === middleCategory).map(j => j.lowLevel)));
+  };
+
+  const getDetailCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory && j.midLevel === middleCategory && j.lowLevel === minorCategory).map(j => j.name)));
+  };
 
   // 카테고리 추가 핸들러
   const handleAddCategory = () => {
@@ -153,10 +84,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
 
     setSelectedCategories((prev) => [...prev, categoryPath]);
 
-    // 선택 초기화
-    setMajorCategory("");
-    setMiddleCategory("");
-    setMinorCategory("");
+    // 선택 초기화 (소분류, 세분류만 리셋하여 연속 입력 편의성 제공)
     setDetailCategory("");
   };
 
@@ -170,8 +98,9 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
         const data = await jobService.getJobs();
         setJobs(data);
       } catch (error) {
+        const msg = error instanceof Error ? error.message : "알 수 없는 오류";
         console.error("Failed to load jobs:", error);
-        setError("직무 목록을 불러오는데 실패했습니다.");
+        setError(`직무 목록을 불러오는데 실패했습니다: ${msg}`);
       } finally {
         setJobsLoading(false);
       }
@@ -187,9 +116,13 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
       setDescription("");
       setSelectedCategories([]);
       setMaxMembers(4);
-      setSelectedJobIds([]);
       setJobs([]);
       setError("");
+
+      setMajorCategory("");
+      setMiddleCategory("");
+      setMinorCategory("");
+      setDetailCategory("");
     }
   }, [open]);
 
@@ -207,9 +140,30 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
       return;
     }
 
-    // Job selection validation
-    if (selectedJobIds.length === 0) {
-      setError("최소 1개 이상의 면접 직무를 선택해주세요.");
+    // NCS 카테고리를 Job ID로 매핑
+    const derivedJobIds: number[] = [];
+
+    // 모든 카테고리 순회하며 해당하는 Job ID 찾기
+    selectedCategories.forEach(catPath => {
+      const [high, mid, low, name] = catPath.split('/');
+
+      // 정확히 일치하는 Job 찾기
+      const matchedJob = jobs.find(j =>
+        j.highLevel === high &&
+        j.midLevel === mid &&
+        j.lowLevel === low &&
+        j.name === name
+      );
+
+      if (matchedJob) {
+        if (!derivedJobIds.includes(matchedJob.id)) {
+          derivedJobIds.push(matchedJob.id);
+        }
+      }
+    });
+
+    if (derivedJobIds.length === 0) {
+      setError("선택한 직무 정보를 시스템에서 찾을 수 없습니다.");
       return;
     }
 
@@ -220,7 +174,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
         title,
         description,
         maxMembers,
-        jobIds: selectedJobIds,
+        jobIds: derivedJobIds, // 매핑된 ID 전송
       });
 
       toast.success("그룹이 생성되었습니다!");
@@ -229,7 +183,6 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
       setTitle("");
       setDescription("");
       setSelectedCategories([]);
-      setSelectedJobIds([]);
       setMaxMembers(4);
       onOpenChange(false);
     } catch (err) {
@@ -293,110 +246,110 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
               직무 카테고리 (NCS 기반) <span className="text-red-500">*</span>
             </Label>
             <p className="text-sm text-gray-500 mb-3">
-              계층적으로 직무를 선택하여 추가할 수 있습니다. 선택한 카테고리: {selectedCategories.length}개
+              백엔드에 등록된 직무를 불러와 표시합니다. 선택한 카테고리: {selectedCategories.length}개
             </p>
 
-            {/* 계층적 선택 */}
-            <div className="flex flex-wrap gap-2 mb-3">
-              {/* 대분류 */}
-              <Select value={majorCategory} onValueChange={(value) => {
-                setMajorCategory(value);
-                setMiddleCategory("");
-                setMinorCategory("");
-                setDetailCategory("");
-              }}>
-                <SelectTrigger className="w-40">
-                  <Filter className="size-4 mr-2" />
-                  <SelectValue placeholder="대분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.keys(NCS_HIERARCHY).map((major) => (
-                    <SelectItem key={major} value={major}>
-                      {major}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* 중분류 */}
-              <Select
-                value={middleCategory}
-                onValueChange={(value) => {
-                  setMiddleCategory(value);
+            {jobsLoading ? (
+              <div className="text-sm text-gray-400 py-2">직무 목록을 불러오는 중...</div>
+            ) : (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {/* 대분류 */}
+                <Select value={majorCategory} onValueChange={(value) => {
+                  setMajorCategory(value);
+                  setMiddleCategory("");
                   setMinorCategory("");
                   setDetailCategory("");
-                }}
-                disabled={!majorCategory}
-              >
-                <SelectTrigger className="w-40">
-                  <Filter className="size-4 mr-2" />
-                  <SelectValue placeholder="중분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  {majorCategory &&
-                    Object.keys(NCS_HIERARCHY[majorCategory as MajorCategory]).map((middle) => (
+                }}>
+                  <SelectTrigger className="w-40">
+                    <Filter className="size-4 mr-2" />
+                    <SelectValue placeholder="대분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getMajorCategories().map((major) => (
+                      <SelectItem key={major} value={major}>
+                        {major}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {/* 중분류 */}
+                <Select
+                  value={middleCategory}
+                  onValueChange={(value) => {
+                    setMiddleCategory(value);
+                    setMinorCategory("");
+                    setDetailCategory("");
+                  }}
+                  disabled={!majorCategory}
+                >
+                  <SelectTrigger className="w-40">
+                    <Filter className="size-4 mr-2" />
+                    <SelectValue placeholder="중분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getMiddleCategories().map((middle) => (
                       <SelectItem key={middle} value={middle}>
                         {middle}
                       </SelectItem>
                     ))}
-                </SelectContent>
-              </Select>
+                  </SelectContent>
+                </Select>
 
-              {/* 소분류 */}
-              <Select
-                value={minorCategory}
-                onValueChange={(value) => {
-                  setMinorCategory(value);
-                  setDetailCategory("");
-                }}
-                disabled={!middleCategory}
-              >
-                <SelectTrigger className="w-40">
-                  <Filter className="size-4 mr-2" />
-                  <SelectValue placeholder="소분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  {majorCategory && middleCategory &&
-                    Object.keys((NCS_HIERARCHY[majorCategory as MajorCategory] as MiddleCategories)[middleCategory]).map((minor) => (
+                {/* 소분류 */}
+                <Select
+                  value={minorCategory}
+                  onValueChange={(value) => {
+                    setMinorCategory(value);
+                    setDetailCategory("");
+                  }}
+                  disabled={!middleCategory}
+                >
+                  <SelectTrigger className="w-40">
+                    <Filter className="size-4 mr-2" />
+                    <SelectValue placeholder="소분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getMinorCategories().map((minor) => (
                       <SelectItem key={minor} value={minor}>
                         {minor}
                       </SelectItem>
                     ))}
-                </SelectContent>
-              </Select>
+                  </SelectContent>
+                </Select>
 
-              {/* 세분류 */}
-              <Select
-                value={detailCategory}
-                onValueChange={setDetailCategory}
-                disabled={!minorCategory}
-              >
-                <SelectTrigger className="w-40">
-                  <Filter className="size-4 mr-2" />
-                  <SelectValue placeholder="세분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  {majorCategory && middleCategory && minorCategory &&
-                    ((NCS_HIERARCHY[majorCategory as MajorCategory] as MiddleCategories)[middleCategory] as MinorCategories)[minorCategory].map((detail: string) => (
+                {/* 세분류 */}
+                <Select
+                  value={detailCategory}
+                  onValueChange={setDetailCategory}
+                  disabled={!minorCategory}
+                >
+                  <SelectTrigger className="w-40">
+                    <Filter className="size-4 mr-2" />
+                    <SelectValue placeholder="세분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getDetailCategories().map((detail: string) => (
                       <SelectItem key={detail} value={detail}>
                         {detail}
                       </SelectItem>
                     ))}
-                </SelectContent>
-              </Select>
+                  </SelectContent>
+                </Select>
 
-              {/* 추가 버튼 */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddCategory}
-                disabled={!majorCategory || !middleCategory || !minorCategory || !detailCategory || isLoading}
-              >
-                <Plus className="size-4 mr-1" />
-                추가
-              </Button>
-            </div>
+                {/* 추가 버튼 */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddCategory}
+                  disabled={!majorCategory || !middleCategory || !minorCategory || !detailCategory || isLoading}
+                >
+                  <Plus className="size-4 mr-1" />
+                  추가
+                </Button>
+              </div>
+            )}
 
             {/* 선택된 카테고리 목록 */}
             {selectedCategories.length > 0 && (
@@ -414,84 +367,6 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
                     />
                   </Badge>
                 ))}
-              </div>
-            )}
-          </div>
-
-          {/* 면접 직무 선택 */}
-          <div className="space-y-2">
-            <Label htmlFor="jobs">
-              면접 직무 선택 <span className="text-red-500">*</span>
-            </Label>
-            <p className="text-sm text-gray-500">
-              면접을 준비할 직무를 선택하세요 (복수 선택 가능)
-            </p>
-
-            {jobsLoading ? (
-              <div className="text-sm text-gray-500">직무 목록 로딩 중...</div>
-            ) : (
-              <div className="border rounded-lg p-4 max-h-60 overflow-y-auto">
-                {/* 카테고리별로 그룹핑 */}
-                {Object.entries(
-                  jobs.reduce((acc, job) => {
-                    if (!acc[job.category]) acc[job.category] = [];
-                    acc[job.category].push(job);
-                    return acc;
-                  }, {} as Record<string, Job[]>)
-                ).map(([category, categoryJobs]) => (
-                  <div key={category} className="mb-4 last:mb-0">
-                    <h4 className="font-semibold text-sm text-gray-700 mb-2">
-                      {category}
-                    </h4>
-                    <div className="grid grid-cols-2 gap-2">
-                      {categoryJobs.map((job) => (
-                        <label
-                          key={job.id}
-                          className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedJobIds.includes(job.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedJobIds([...selectedJobIds, job.id]);
-                              } else {
-                                setSelectedJobIds(
-                                  selectedJobIds.filter((id) => id !== job.id)
-                                );
-                              }
-                            }}
-                            className="size-4"
-                          />
-                          <span className="text-sm">{job.name}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* 선택된 직무 표시 */}
-            {selectedJobIds.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {selectedJobIds.map((jobId) => {
-                  const job = jobs.find((j) => j.id === jobId);
-                  return job ? (
-                    <Badge key={jobId} variant="secondary" className="gap-1">
-                      {job.name}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedJobIds(selectedJobIds.filter((id) => id !== jobId))
-                        }
-                        className="ml-1 hover:text-red-600"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  ) : null;
-                })}
               </div>
             )}
           </div>

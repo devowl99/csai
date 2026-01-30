@@ -93,7 +93,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
       {/* 카테고리 */}
       <div className="flex flex-wrap gap-2 mb-4">
-        {group.categories.map((category) => (
+        {(group.categories || []).map((category) => (
           <Badge key={category} variant="outline" className="text-xs whitespace-nowrap">
             {category}
           </Badge>
