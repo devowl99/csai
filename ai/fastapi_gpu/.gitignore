@@ -4,6 +4,7 @@
 ## test ##
 test*.py
 *.wav
+*test*
 
 ## model ##
 pretrained_models/
@@ -196,7 +197,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
+venv*
 # Spyder project settings
 .spyderproject
 .spyproject
