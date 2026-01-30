@@ -35,6 +35,7 @@ services:
     depends_on:
       - db
       - redis
+      - livekit
     ports:
       - "8080:8080"
     volumes:
@@ -68,11 +69,11 @@ services:
     container_name: livekit_server
     restart: always
     ports:
-      - "7880:7880"  # HTTP
-      - "7881:7881"  # WebRTC
-      - "7882:7882"  # WebSocket
+      - "7880:7880"  # HTTP/WebSocket signaling
+      - "7881:7881/tcp"  # ICE over TCP (fallback)
+      - "7882:7882/udp"  # ICE UDP (WebRTC)
     environment:
-      - LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+      - LIVEKIT_KEYS=${LIVEKIT_KEYS}
     volumes:
       - livekit-data:/var/lib/livekit
 
