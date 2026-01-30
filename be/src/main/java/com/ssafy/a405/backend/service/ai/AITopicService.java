@@ -1,19 +1,20 @@
 package com.ssafy.a405.backend.service.ai;
 
-import com.ssafy.a405.backend.domain.entity.GroupJobMapping;
-import com.ssafy.a405.backend.domain.entity.Job;
-import com.ssafy.a405.backend.domain.entity.JobCompetency;
+import com.ssafy.a405.backend.domain.entity.*;
 import com.ssafy.a405.backend.dto.request.ai.AITopicGenerateRequest;
 import com.ssafy.a405.backend.repository.AITopicRepository;
 import com.ssafy.a405.backend.repository.GroupJobMappingRepository;
 import com.ssafy.a405.backend.repository.JobCompetencyRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,6 +31,7 @@ public class AITopicService {
 
     private static final int TOPIC_BATCH_SIZE = 50;
 
+    @Transactional
     public void generateTopics(Long groupId) {
 
         // 멱등성 체크 - 그룹 생성 시 1회만 토픽 생성
@@ -88,5 +90,28 @@ public class AITopicService {
 
         // 비동기 요청
         aiServerClient.requestTopicGeneration(request).subscribe();
+    }
+
+
+    // 이용하지 않은 주제 조회
+    @Transactional
+    public Optional<AITopic> getRandomUnreadTopic(Long groupId) {
+
+        // 1. 미사용 주제 조회
+        List<AITopic> topics =
+                aiTopicRepository.findByGroupIdAndIsReadFalse(groupId);
+
+        // 2-1. 사용 가능한 주제가 없다면
+        if (topics.isEmpty()) return Optional.empty();
+
+        // 2-2. 사용 가능한 주제가 있다면 랜덤 선택
+        AITopic selected = topics.get(
+                ThreadLocalRandom.current().nextInt(topics.size())
+        );
+
+        // 3. 상태 변경
+        selected.markAsRead();
+
+        return Optional.of(selected);
     }
 }

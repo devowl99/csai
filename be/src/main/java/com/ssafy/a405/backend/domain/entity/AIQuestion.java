@@ -30,4 +30,11 @@ public class AIQuestion {
 
     @Column(name = "is_read")
     private Boolean isRead;
+
+    /**
+     * 질문 사용 처리
+     */
+    public void markAsRead() {
+        this.isRead = true;
+    }
 }

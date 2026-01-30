@@ -1,6 +1,7 @@
 package com.ssafy.a405.backend.repository;
 
 import com.ssafy.a405.backend.domain.entity.GroupMember;
+import com.ssafy.a405.backend.domain.enums.GroupRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,4 +34,11 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     // 여러 그룹의 멤버 수를 한 번에 조회 (N+1 방지)
     @Query("select gm.group.id, count(gm) from GroupMember gm where gm.group.id in :groupIds group by gm.group.id")
     List<Object[]> countByGroupIds(@Param("groupIds") List<Long> groupIds);
+
+    // 그룹 멤버가 리더인지 아닌지 조회
+    boolean existsByGroupIdAndUserIdAndRole(
+            Long groupId,
+            Long userId,
+            GroupRole role
+    );
 }
