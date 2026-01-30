@@ -248,4 +248,6 @@ public class GroupService {
                         throw new IllegalArgumentException("최대 인원은 1 이상 4 이하이어야 합니다.");
                 }
         }
+
+        // Jira 스마트 커밋 테스트
 }
