@@ -11,7 +11,7 @@ public class VideoTokenResponse {
     @Schema(description = "LiveKit Access Token", example = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
     private String token;
     
-    @Schema(description = "LiveKit 서버 URL", example = "ws://localhost:7880")
+    @Schema(description = "LiveKit 서버 URL", example = "ws://localhost:8880")
     private String url;
     
     @Schema(description = "Room 이름 (세션 ID)", example = "1")
