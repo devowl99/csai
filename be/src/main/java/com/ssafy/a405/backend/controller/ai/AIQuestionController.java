@@ -22,6 +22,8 @@ public class AIQuestionController {
 
     private final AIQuestionService aiQuestionService;
 
+
+    // AI 질문 생성 요청
     @PostMapping
     @Operation(
             summary = "AI 질문 생성 요청",
@@ -38,6 +40,7 @@ public class AIQuestionController {
     }
 
 
+    // 그룹 질문 1개 꺼내주기
     @PostMapping("/consume")
     @Operation(
             summary = "그룹 질문 1개 소비",
@@ -45,7 +48,7 @@ public class AIQuestionController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "질문 소비 성공"),
-            @ApiResponse(responseCode = "409", description = "사용 간으한 질문이 없음")
+            @ApiResponse(responseCode = "409", description = "사용 가능한 질문이 없음")
     })
     public ResponseEntity<?> consumeQuestion(
             @PathVariable Long groupId

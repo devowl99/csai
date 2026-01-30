@@ -95,7 +95,7 @@ public class AITopicService {
 
     // 이용하지 않은 주제 조회
     @Transactional
-    public Optional<AITopic> getRandomUnreadTopic(Long groupId, Long requesterId) {
+    public Optional<AITopic> getRandomUnreadTopic(Long groupId) {
 
         // 1. 미사용 주제 조회
         List<AITopic> topics =
