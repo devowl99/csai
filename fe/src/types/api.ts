@@ -145,6 +145,47 @@ export interface GroupDetailResponse {
 }
 
 // ============================================
+// 메모 관련 타입
+// ============================================
+
+export interface Memo {
+    memoId: number;
+    authorId: number;
+    authorNickname: string;
+    content: string;
+    createdAt: string;
+    editable: boolean; // 현재 사용자가 수정 가능한지 여부
+}
+
+export interface CreateMemoRequest {
+    content: string;
+}
+
+export interface UpdateMemoRequest {
+    content: string;
+}
+
+export interface MemoListResponse {
+    memos: Memo[];
+    totalCount: number;
+    hasNext: boolean;
+}
+
+// ============================================
+// AI 관련 타입
+// ============================================
+
+export interface AITopic {
+    id: number;
+    content: string;
+}
+
+export interface AIQuestion {
+    id: number;
+    content: string;
+}
+
+// ============================================
 // 에러 타입
 // ============================================
 
