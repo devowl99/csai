@@ -12,7 +12,7 @@ export const config = {
      * API 설정
      */
     api: {
-        baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
+        baseUrl: '/api',
         wsUrl: import.meta.env.VITE_WS_URL || 'ws://localhost:8080',
         aiUrl: import.meta.env.VITE_AI_API_URL || 'http://localhost:8000',
         timeout: 10000, // 10초
