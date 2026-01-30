@@ -3,7 +3,7 @@ package com.ssafy.a405.backend.dto.response.group;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -81,6 +81,17 @@ public class GroupPageResponse {
 
    /*
     * ======================
+    * AI 분석 보고서 미리보기
+    * ======================
+    */
+   @Schema(description = "최근 AI 분석 보고서 목록")
+   private List<ReportSummary> recentReports;
+
+   @Schema(description = "전체 보고서 개수", example = "3")
+   private int recentReportCount;
+
+   /*
+    * ======================
     * 버튼/권한 제어
     * =====================
     */
@@ -145,5 +156,31 @@ public class GroupPageResponse {
 
       @Schema(description = "로그인 유저의 메모 수정 가능 여부", example = "false")
       private boolean editable; // 로그인 유저가 작성자인지
+   }
+
+   @Getter
+   @AllArgsConstructor(staticName = "of")
+   @Schema(description = "AI 분석 보고서 요약 정보")
+   public static class ReportSummary {
+      @Schema(description = "보고서 ID", example = "1")
+      private Long reportId;
+
+      @Schema(description = "세션 제목", example = "Spring 기초 세션")
+      private String title;
+
+      @Schema(description = "스터디 일시")
+      private LocalDateTime date;
+
+      @Schema(description = "스터디 진행 시간(분)", example = "60")
+      private long durationMinutes;
+
+      public static ReportSummary of(Long reportId, String title, LocalDateTime startTime, LocalDateTime endTime,
+            LocalDateTime createdAt) {
+         long duration = 0;
+         if (startTime != null && endTime != null) {
+            duration = Duration.between(startTime, endTime).toMinutes();
+         }
+         return new ReportSummary(reportId, title, startTime != null ? startTime : createdAt, duration);
+      }
    }
 }
