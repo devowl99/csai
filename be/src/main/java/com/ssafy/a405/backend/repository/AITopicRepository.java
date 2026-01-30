@@ -3,6 +3,13 @@ package com.ssafy.a405.backend.repository;
 import com.ssafy.a405.backend.domain.entity.AITopic;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
+
 public interface AITopicRepository extends JpaRepository<AITopic, Long> {
+    
+    // DB에 해당 그룹의 주제들이 존재하는지 확인
     boolean existsByGroupId(Long groupId);
+
+    // 그룹 아이디로 아직 이용되지 않은 주제 목록 가져오기
+    List<AITopic> findByGroupIdAndIsReadFalse(Long groupId);
 }
