@@ -244,8 +244,8 @@ public class GroupService {
                 }
 
                 Integer maxMembers = request.getMaxMembers();
-                if (maxMembers == null || maxMembers < 2) {
-                        throw new IllegalArgumentException("최대 인원은 2 이상이어야 합니다.");
+                if (maxMembers == null || maxMembers < 1 || maxMembers > 4) {
+                        throw new IllegalArgumentException("최대 인원은 1 이상 4 이하이어야 합니다.");
                 }
         }
 }
