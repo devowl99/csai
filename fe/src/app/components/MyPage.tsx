@@ -111,50 +111,51 @@ export function MyPage() {
     <div className="min-h-screen bg-gray-50">
       <Header />
 
-      <div className="container mx-auto px-4 py-8">
+      {/* [수정 포인트] max-w-6xl 적용 및 mx-auto 중앙 정렬 */}
+      <div className="max-w-6xl mx-auto px-6 py-10">
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Left Sidebar - Profile */}
           <div className="lg:col-span-1">
-            <Card className="p-6 sticky top-24">
+            <Card className="p-6 sticky top-24 border-none shadow-sm ring-1 ring-gray-200/60">
               <div className="flex flex-col items-center text-center mb-6">
                 <Avatar className="size-24 mb-4">
-                  <AvatarFallback className="bg-blue-100 text-blue-600 text-3xl">
+                  <AvatarFallback className="bg-blue-100 text-blue-600 text-3xl font-bold">
                     {userProfile.name.charAt(0)}
                   </AvatarFallback>
                 </Avatar>
                 <h2 className="text-2xl font-bold text-gray-900 mb-1">
                   {userProfile.name}
                 </h2>
-                <div className="flex items-center gap-1 text-sm text-gray-500 mb-4">
+                <div className="flex items-center gap-1 text-sm text-gray-500 mb-4 font-medium">
                   <Mail className="size-4" />
                   <span>{userProfile.email}</span>
                 </div>
-                <Button className="w-full gap-2" onClick={() => setIsEditProfileOpen(true)}>
+                <Button className="w-full gap-2 font-bold" onClick={() => setIsEditProfileOpen(true)}>
                   <Edit className="size-4" />
                   프로필 수정
                 </Button>
               </div>
 
-              <Separator className="my-6" />
+              <Separator className="my-6 opacity-60" />
 
               {/* Stats */}
               <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <div className="text-center p-4 bg-blue-50/50 rounded-xl border border-blue-100/50">
                   <div className="text-2xl font-bold text-blue-600">{MOCK_GROUPS.length}</div>
-                  <div className="text-sm text-gray-600 mt-1">참여 그룹</div>
+                  <div className="text-xs text-gray-500 font-bold mt-1 uppercase tracking-tight">참여 그룹</div>
                 </div>
-                <div className="text-center p-4 bg-green-50 rounded-lg">
+                <div className="text-center p-4 bg-green-50/50 rounded-xl border border-green-100/50">
                   <div className="text-2xl font-bold text-green-600">{MOCK_REPORTS.length}</div>
-                  <div className="text-sm text-gray-600 mt-1">분석 보고서</div>
+                  <div className="text-xs text-gray-500 font-bold mt-1 uppercase tracking-tight">분석 보고서</div>
                 </div>
               </div>
 
-              <Separator className="my-6" />
+              <Separator className="my-6 opacity-60" />
 
               {/* Logout Button */}
               <Button
                 variant="outline"
-                className="w-full gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                className="w-full gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 font-bold transition-colors"
                 onClick={handleLogout}
               >
                 <LogOut className="size-4" />
@@ -166,15 +167,15 @@ export function MyPage() {
           {/* Right Content - Tabs */}
           <div className="lg:col-span-2">
             <Tabs defaultValue="groups" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="groups">참여 그룹</TabsTrigger>
-                <TabsTrigger value="reports">분석 보고서</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-2 mb-8 bg-white border h-14 p-1 rounded-2xl shadow-sm">
+                <TabsTrigger value="groups" className="rounded-xl font-bold data-[state=active]:bg-gray-900 data-[state=active]:text-white transition-all">참여 그룹</TabsTrigger>
+                <TabsTrigger value="reports" className="rounded-xl font-bold data-[state=active]:bg-gray-900 data-[state=active]:text-white transition-all">분석 보고서</TabsTrigger>
               </TabsList>
 
               {/* Groups Tab */}
-              <TabsContent value="groups" className="space-y-4">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-gray-900">
+              <TabsContent value="groups" className="space-y-4 focus-visible:outline-none">
+                <div className="flex items-center justify-between mb-4 px-2">
+                  <h3 className="text-xl font-bold text-gray-900 tracking-tight">
                     참여 중인 그룹 ({MOCK_GROUPS.filter(g => g.status === "active").length})
                   </h3>
                 </div>
@@ -182,46 +183,46 @@ export function MyPage() {
                 {MOCK_GROUPS.map((group) => (
                   <Card
                     key={group.id}
-                    className="p-6 hover:shadow-lg transition-all cursor-pointer"
+                    className="p-6 hover:shadow-md transition-all cursor-pointer border-none shadow-sm ring-1 ring-gray-100 hover:ring-blue-200 group/card"
                     onClick={() => handleGroupClick(group.id)}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <h4 className="text-lg font-bold text-gray-900">{group.name}</h4>
+                          <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
                           {group.role === "leader" && (
-                            <Badge className="bg-yellow-100 text-yellow-700">그룹장</Badge>
+                            <Badge className="bg-yellow-100 text-yellow-700 border-none font-bold">그룹장</Badge>
                           )}
                           {group.status === "active" ? (
-                            <Badge className="bg-green-100 text-green-700 border-green-300 gap-1 px-2 py-1">
-                              <Radio className="size-3 animate-pulse" />
+                            <Badge className="bg-green-100 text-green-700 border-none font-bold">
+                              <Radio className="size-3 mr-1 animate-pulse" />
                               세션 진행 중
                             </Badge>
                           ) : (
-                            <Badge variant="secondary">종료</Badge>
+                            <Badge variant="secondary" className="border-none font-bold">종료</Badge>
                           )}
                         </div>
-                        <div className="flex items-center gap-4 text-sm text-gray-600">
-                          <div className="flex items-center gap-1">
-                            <Users className="size-4" />
+                        <div className="flex items-center gap-5 text-sm text-gray-500 font-medium">
+                          <div className="flex items-center gap-1.5">
+                            <Users className="size-4 opacity-70" />
                             <span>{group.members}명</span>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Clock className="size-4" />
+                          <div className="flex items-center gap-1.5">
+                            <Clock className="size-4 opacity-70" />
                             <span>마지막 세션: {group.lastSession}</span>
                           </div>
                         </div>
                       </div>
-                      <Button size="sm">그룹 보기</Button>
+                      <Button size="sm" variant="ghost" className="font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
                     </div>
                   </Card>
                 ))}
               </TabsContent>
 
               {/* Reports Tab */}
-              <TabsContent value="reports" className="space-y-4">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-gray-900">
+              <TabsContent value="reports" className="space-y-4 focus-visible:outline-none">
+                <div className="flex items-center justify-between mb-4 px-2">
+                  <h3 className="text-xl font-bold text-gray-900 tracking-tight">
                     AI 분석 보고서 ({MOCK_REPORTS.length})
                   </h3>
                 </div>
