@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, Menu } from "lucide-react";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { NotificationDropdown } from "@/app/components/NotificationDropdown";
 import { useNavigation } from "@/app/contexts/NavigationContext";
@@ -13,11 +13,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/app/components/ui/sheet";
-import { Menu } from "lucide-react";
 
 export function Header() {
   const { isLoggedIn, user, logout } = useAuth();
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  // 회원가입 전용 페이지로 가던 로직을 제거하기 위해 navigateTo는 유지하되 활용처를 조정합니다.
   const { navigateTo } = useNavigation();
 
   const handleLogout = async () => {
@@ -27,8 +27,11 @@ export function Header() {
     }
   };
 
-  const handleSignupClick = () => {
-    navigateTo("signup");
+  // [수정 포인트] 이제 회원가입 클릭 시 페이지 이동이 아닌 팝업을 엽니다.
+  // 이 기능은 LoginDialog 내부에서 '회원가입' 텍스트를 눌러도 작동하지만, 
+  // 헤더나 다른 곳에서 직접 띄워야 할 때를 위해 로직을 정립합니다.
+  const handleLoginClick = () => {
+    setIsLoginOpen(true);
   };
 
   const handleMyPageClick = () => {
@@ -60,6 +63,7 @@ export function Header() {
             <Logo className="h-10 w-auto" />
           </button>
 
+          {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-8">
             <button
               onClick={() => navigateTo("home")}
@@ -101,30 +105,10 @@ export function Header() {
                   <SheetTitle>메뉴</SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-4 mt-8">
-                  <button
-                    onClick={() => navigateTo("home")}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    홈
-                  </button>
-                  <button
-                    onClick={() => navigateTo("lobby")}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    스터디 찾기
-                  </button>
-                  <button
-                    onClick={handleRecruitCalendarClick}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    채용달력
-                  </button>
-                  <button
-                    onClick={handleMyPageClick}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    마이페이지
-                  </button>
+                  <button onClick={() => navigateTo("home")} className="text-left text-lg font-medium p-2 hover:bg-gray-100 rounded-md">홈</button>
+                  <button onClick={() => navigateTo("lobby")} className="text-left text-lg font-medium p-2 hover:bg-gray-100 rounded-md">스터디 찾기</button>
+                  <button onClick={handleRecruitCalendarClick} className="text-left text-lg font-medium p-2 hover:bg-gray-100 rounded-md">채용달력</button>
+                  <button onClick={handleMyPageClick} className="text-left text-lg font-medium p-2 hover:bg-gray-100 rounded-md">마이페이지</button>
                 </div>
               </SheetContent>
             </Sheet>
@@ -134,14 +118,10 @@ export function Header() {
             {isLoggedIn && (
               <>
                 <NotificationDropdown />
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-gray-600 hidden sm:inline">
                   {user?.nickname || user?.email}님
                 </span>
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleLogout}
-                >
+                <Button variant="outline" className="gap-2" onClick={handleLogout}>
                   <LogOut className="size-4" />
                   로그아웃
                 </Button>
@@ -149,7 +129,7 @@ export function Header() {
             )}
 
             {!isLoggedIn && (
-              <Button className="gap-2" onClick={() => setIsLoginOpen(true)}>
+              <Button className="gap-2" onClick={handleLoginClick}>
                 <LogIn className="size-4" />
                 로그인
               </Button>
@@ -158,7 +138,13 @@ export function Header() {
         </div>
       </header>
 
-      <LoginDialog open={isLoginOpen} onOpenChange={setIsLoginOpen} onSignupClick={handleSignupClick} />
+      {/* [중요] 이전에 만든 통합 LoginDialog를 호출합니다. 
+          이제 이 다이얼로그 안에서 로그인과 회원가입이 모두 해결됩니다. 
+      */}
+      <LoginDialog 
+        open={isLoginOpen} 
+        onOpenChange={setIsLoginOpen} 
+      />
     </>
   );
 }
