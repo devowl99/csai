@@ -16,12 +16,10 @@ export function StudyPreview() {
 
   const ITEMS_PER_PAGE = 6;
 
-  // 최신 스터디 보여주기 (모집 중인 것 우선)
   const recruitingGroups = groups.filter(g => g.status === "recruiting");
   const otherGroups = groups.filter(g => g.status !== "recruiting");
   const allGroups = [...recruitingGroups, ...otherGroups];
 
-  // 페이지네이션 계산
   const totalPages = Math.ceil(allGroups.length / ITEMS_PER_PAGE);
   const startIndex = currentPage * ITEMS_PER_PAGE;
   const displayGroups = allGroups.slice(startIndex, startIndex + ITEMS_PER_PAGE);
@@ -36,15 +34,10 @@ export function StudyPreview() {
 
   const handleJoinRequest = (groupId: string) => {
     if (!isLoggedIn) {
-      alert("로그인이 필요합니다.");
       setIsLoginDialogOpen(true);
       return;
     }
-    alert(`그룹 ${groupId}에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
-  };
-
-  const handleLogin = () => {
-    setIsLoginDialogOpen(false);
+    alert(`그룹 ${groupId}에 참여 신청했습니다.`);
   };
 
   const handleSignupClick = () => {
@@ -54,34 +47,36 @@ export function StudyPreview() {
 
   return (
     <>
-      <section className="py-12 bg-gray-50">
-        <div className="container mx-auto px-4">
-          <div className="flex items-center justify-between mb-8">
+      <section className="py-20 bg-gray-50/50">
+        {/* [변경 포인트] max-w-6xl 적용 */}
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">스터디 찾기</h2>
-              <p className="text-gray-600">
-                다양한 IT 직무의 면접 스터디 그룹에 참여하세요
+              <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight">스터디 찾기</h2>
+              <p className="text-gray-500 text-lg font-medium">
+                실전과 똑같은 긴장감, 다양한 직무의 스터디 그룹을 만나보세요.
               </p>
             </div>
 
             <Button
-              className="gap-2"
+              className="gap-2 font-bold px-6 h-12 rounded-full"
               onClick={() => navigateTo("lobby")}
             >
-              스터디 찾으러 가기
+              전체 스터디 보기
               <ArrowRight className="size-4" />
             </Button>
           </div>
 
           {displayGroups.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-lg border-2 border-dashed border-gray-300">
-              <p className="text-gray-500 text-lg mb-4">
+            <div className="text-center py-24 bg-white rounded-[32px] border border-gray-100 shadow-sm">
+              <p className="text-gray-400 text-lg mb-6 font-medium">
                 아직 생성된 스터디 그룹이 없습니다.
               </p>
               <Button
+                variant="outline"
+                className="font-bold border-gray-200"
                 onClick={() => {
                   if (!isLoggedIn) {
-                    alert("로그인이 필요합니다.");
                     setIsLoginDialogOpen(true);
                     return;
                   }
@@ -93,7 +88,7 @@ export function StudyPreview() {
             </div>
           ) : (
             <>
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {displayGroups.map((group) => (
                   <GroupCard
                     key={group.id}
@@ -105,34 +100,36 @@ export function StudyPreview() {
                 ))}
               </div>
 
-              {/* 페이지네이션 */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-end gap-3 mt-6">
-                  <span className="text-sm text-gray-600">
-                    {currentPage + 1} / {totalPages}
-                  </span>
+                <div className="flex items-center justify-center gap-6 mt-12 border-t pt-8 border-gray-100">
+                  <Button
+                    variant="ghost"
+                    onClick={handlePrevPage}
+                    disabled={currentPage === 0}
+                    className="gap-2 font-bold text-gray-500 hover:text-gray-900 transition-colors"
+                  >
+                    <ChevronLeft className="size-5" />
+                    이전
+                  </Button>
+                  
                   <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handlePrevPage}
-                      disabled={currentPage === 0}
-                      className="gap-1"
-                    >
-                      <ChevronLeft className="size-4" />
-                      이전
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleNextPage}
-                      disabled={currentPage === totalPages - 1}
-                      className="gap-1"
-                    >
-                      다음
-                      <ChevronRight className="size-4" />
-                    </Button>
+                    {Array.from({ length: totalPages }).map((_, i) => (
+                      <div 
+                        key={i} 
+                        className={`h-2 rounded-full transition-all ${i === currentPage ? "w-8 bg-blue-600" : "w-2 bg-gray-200"}`} 
+                      />
+                    ))}
                   </div>
+
+                  <Button
+                    variant="ghost"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages - 1}
+                    className="gap-2 font-bold text-gray-500 hover:text-gray-900 transition-colors"
+                  >
+                    다음
+                    <ChevronRight className="size-5" />
+                  </Button>
                 </div>
               )}
             </>
@@ -143,8 +140,6 @@ export function StudyPreview() {
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
-
-        onSignupClick={handleSignupClick}
       />
     </>
   );
