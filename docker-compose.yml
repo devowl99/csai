@@ -73,10 +73,14 @@ services:
   # 5. Frontend (Vue.js)
   fe:
     image: ${DOCKER_HUB_ID}/csai-fe:latest
-    container_name: vue_fe
+    container_name: react_fe
     restart: always
     ports:
       - "3000:80"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+      VITE_WS_URL: ${VITE_WS_URL}
+      VITE_AI_API_URL: ${VITE_AI_API_URL}
 
 volumes:
   mysql-data:
