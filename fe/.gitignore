@@ -58,5 +58,3 @@ Thumbs.db
 # Vite
 .vite
 
-# Config files
-nginx.conf
