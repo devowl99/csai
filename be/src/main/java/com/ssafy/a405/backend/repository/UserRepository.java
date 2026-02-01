@@ -10,4 +10,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     boolean existsByEmailAndDeletedAtIsNull(String email);
     Optional<User> findByEmailAndDeletedAtIsNull(String email);
+    Optional<User> findByIdAndDeletedAtIsNull(Long id); // soft delete 되지 않은 유저를 ID로 찾아 반환
 }
