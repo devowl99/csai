@@ -27,6 +27,34 @@ export const aiService = {
     },
 
     /**
+     * AI 질문 생성 요청
+     * POST /api/groups/{groupId}/questions
+     */
+    async generateQuestions(groupId: number): Promise<void> {
+        // 202 Accepted returns no body, so we use void
+        return apiPost<void>(`/api/groups/${groupId}/questions`);
+    },
+
+    /**
+     * AI 질문 1개 소비 (랜덤으로 미사용 질문 가져오기)
+     * POST /api/groups/{groupId}/questions/consume
+     * @param groupId - 그룹 ID
+     * @returns 질문 ID와 내용
+     * @throws {ApiError} 사용 가능한 질문이 없음 (409 Conflict)
+     */
+    async consumeQuestion(groupId: number): Promise<{
+        questionId: number;
+        content: string;
+    }> {
+        const response = await apiPost<{
+            questionId: number;
+            content: string;
+        }>(`/api/groups/${groupId}/questions/consume`);
+
+        return response;
+    },
+
+    /**
      * STT (Speech-to-Text) 음성 텍스트 변환
      * Mock 모드: 즉시 샘플 텍스트 반환
      * @param audioData - 음성 데이터 (Blob 또는 File)

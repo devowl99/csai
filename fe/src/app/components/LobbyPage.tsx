@@ -156,31 +156,35 @@ export function LobbyPage() {
   };
 
   // 필터링 로직
-  const filteredGroups = useMemo(() => groups.filter((group) => {
-    // 모집 완료된 그룹은 제외
-    if (group.status === "full") {
-      return false;
-    }
+  const filteredGroups = useMemo(() => {
+    const { isLoggedIn, user } = useAuth();
 
-    // 내가 생성한 그룹은 제외 (createdBy가 "나"인 경우)
-    if (group.createdBy === "나") {
-      return false;
-    }
+    return groups.filter((group) => {
+      // 모집 완료된 그룹은 제외
+      if (group.status === "full") {
+        return false;
+      }
 
-    const matchesCategory =
-      !majorCategory ||
-      group.categories.some((category) => {
-        const [major, middle, minor, detail] = category.split("/");
-        return (
-          major === majorCategory &&
-          (!middleCategory || middle === middleCategory) &&
-          (!minorCategory || minor === minorCategory) &&
-          (!detailCategory || detail === detailCategory)
-        );
-      });
+      // 내가 생성한 그룹은 제외 (로그인된 경우, 사용자 닉네임과 비교)
+      if (isLoggedIn && user && group.createdBy === user.nickname) {
+        return false;
+      }
 
-    return matchesCategory;
-  }), [groups, majorCategory, middleCategory, minorCategory, detailCategory]);
+      const matchesCategory =
+        !majorCategory ||
+        group.categories.some((category) => {
+          const [major, middle, minor, detail] = category.split("/");
+          return (
+            major === majorCategory &&
+            (!middleCategory || middle === middleCategory) &&
+            (!minorCategory || minor === minorCategory) &&
+            (!detailCategory || detail === detailCategory)
+          );
+        });
+
+      return matchesCategory;
+    });
+  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory]);
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -31,6 +31,7 @@ public class GroupService {
         private final GroupMemoRepository groupMemoRepository;
         private final UserRepository userRepository;
         private final JobRepository jobRepository;
+        private final ReportRepository reportRepository;
         private final GroupAuthorizationService groupAuthorizationService;
 
         /**
@@ -121,7 +122,20 @@ public class GroupService {
                                 ))
                                 .toList();
 
-                // 7) 권한 플래그 설정
+                // 7) 최근 AI 분석 보고서 조회 (최대 5개)
+                Pageable reportPageable = PageRequest.of(0, 5);
+                List<Report> recentReports = reportRepository.findRecentByGroupIdWithSession(groupId, reportPageable);
+                List<GroupPageResponse.ReportSummary> reportSummaries = recentReports.stream()
+                                .map(r -> GroupPageResponse.ReportSummary.of(
+                                                r.getId(),
+                                                r.getSession().getTitle(),
+                                                r.getSession().getStartTime(),
+                                                r.getSession().getEndTime(),
+                                                r.getCreatedAt()))
+                                .toList();
+                long totalReportCount = reportRepository.countByGroupIdWithSession(groupId);
+
+                // 8) 권한 플래그 설정
                 boolean isLeader = group.getLeader().getId().equals(userId);
                 boolean isMember = true; // assertMember 통과했으므로 true
                 // 멤버면 메모 작성 가능 (기획에 따라 다를 수 있음, 일단 true)
@@ -144,6 +158,8 @@ public class GroupService {
                                 memberInfos,
                                 memoPreviews,
                                 memoPreviews.size(),
+                                reportSummaries,
+                                (int) totalReportCount,
                                 canCreateMemo,
                                 canLeaveGroup);
         }
@@ -249,5 +265,27 @@ public class GroupService {
                 }
         }
 
-        // Jira 스마트 커밋 테스트
+        /**
+         * 그룹 AI 분석 보고서 목록 조회 (페이징)
+         */
+        @Transactional(readOnly = true)
+        public Page<GroupPageResponse.ReportSummary> getGroupReports(Long groupId, Long userId, Pageable pageable) {
+                // 1) 권한 체크
+                groupAuthorizationService.assertMember(groupId, userId);
+
+                // 2) 페이징 조회
+                Page<Report> reportPage = reportRepository.findAllByGroupIdWithSession(groupId, pageable);
+
+                // 3) DTO 변환
+                List<GroupPageResponse.ReportSummary> dtos = reportPage.getContent().stream()
+                                .map(r -> GroupPageResponse.ReportSummary.of(
+                                                r.getId(),
+                                                r.getSession().getTitle(),
+                                                r.getSession().getStartTime(),
+                                                r.getSession().getEndTime(),
+                                                r.getCreatedAt()))
+                                .toList();
+
+                return new PageImpl<>(dtos, pageable, reportPage.getTotalElements());
+        }
 }
