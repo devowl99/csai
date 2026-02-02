@@ -1,244 +1,209 @@
-// WebRTC Service - Mock implementation using BroadcastChannel
-
-import { SignalingService, SignalMessage, SignalType } from './signaling/SignalingService';
-import { MockSignalingService } from './signaling/MockSignalingService';
-// SignalType and SignalMessage interfaces removed as they are imported
-
-// Mock configuration for WebRTC
-const RTC_CONFIG: RTCConfiguration = {
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-    ],
-};
+import { Room, RoomEvent, RemoteParticipant, RemoteTrackPublication, RemoteTrack, Participant, Track, LocalTrackPublication } from 'livekit-client';
+import SockJS from 'sockjs-client';
+import Stomp from 'stompjs';
 
 export class WebRTCService {
-    private peerConnection: RTCPeerConnection | null = null;
-    private localStream: MediaStream | null = null;
-    // remoteStream is managed via remoteStreams array in WebRTCContext
-    private onTrackCallback: ((stream: MediaStream) => void) | null = null;
-    private onMessageCallback: ((message: any) => void) | null = null;
+    private room: Room | null = null;
+    private stompClient: any = null;
 
-    private signalingService: SignalingService; // Standardized Signaling Interface
+    // Callbacks
+    private onTrackCallback: ((stream: MediaStream, participantIdentity: string) => void) | null = null;
+    private onTrackRemovedCallback: ((participantIdentity: string) => void) | null = null;
+    private onChatMessageCallback: ((message: any) => void) | null = null;
 
-    private userId: string;
-    private userName: string = "User";
-    private roomId: string | null = null;
+    private userId: string = '';
+    private userName: string = 'User';
+    private sessionId: string | null = null;
 
-    constructor() {
-        // Generate a random user ID for mock identity
-        this.userId = `user-${Math.random().toString(36).substr(2, 9)}`;
+    // State
+    private isConnected = false;
 
-        // Initialize with Mock implementation by default (can be toggled later via config)
-        this.signalingService = new MockSignalingService();
-
-        // Register signal handler
-        this.signalingService.onSignal(this.handleSignalingMessage.bind(this));
-    }
+    constructor() { }
 
     /**
-     * WebRTC 서비스 초기화
-     * @param localStream - 로컬 미디어 스트림 (카메라/마이크)
-     * @param userName - 사용자 이름 (기본값: "User")
+     * Initialize service - mostly for setting user info locally
      */
     public async initialize(localStream: MediaStream, userName: string = "User"): Promise<void> {
-        this.localStream = localStream;
         this.userName = userName;
+        // userId will be assigned by backend or logic? 
+        // In session-test, sessionId is input. 
+        // Let's generate a temporary ID or wait for login. 
+        // For now, we trust the auth context or just keep local state.
     }
 
-    /**
-     * 원격 참가자의 미디어 트랙 수신 시 호출될 콜백 설정
-     * @param callback - 원격 스트림 수신 시 실행될 함수
-     */
-    public onRemoteTrack(callback: (stream: MediaStream) => void): void {
+    public onRemoteTrack(callback: (stream: MediaStream, participantIdentity: string) => void): void {
         this.onTrackCallback = callback;
     }
 
-    /**
-     * 채팅 메시지 수신 시 호출될 콜백 설정
-     * @param callback - 메시지 수신 시 실행될 함수
-     */
+    public onRemoteTrackRemoved(callback: (participantIdentity: string) => void): void {
+        this.onTrackRemovedCallback = callback;
+    }
+
     public onChatMessage(callback: (message: any) => void): void {
-        this.onMessageCallback = callback;
+        this.onChatMessageCallback = callback;
     }
 
     /**
-     * 면접 룸 참여
-     * Mock 모드: BroadcastChannel을 사용해 브라우저 탭 간 통신
-     * 실제 모드: WebSocket 시그널링 서버 연결
-     * @param roomId - 참여할 룸 ID
+     * Join Room: Connects Chat (Stomp) first, then Video (LiveKit) triggers on ENTER.
      */
-    public async joinRoom(roomId: string): Promise<void> {
-        this.roomId = roomId;
-        console.log(`[WebRTC] Joining room: ${roomId} as ${this.userId}`);
+    public async joinRoom(sessionId: string): Promise<void> {
+        this.sessionId = sessionId;
+        console.log(`[WebRTCService] Joining session: ${sessionId}`);
 
-        await this.signalingService.connect(roomId, this.userId, this.userName);
-
-        // Announce join
-        this.sendSignal('user-joined', { userId: this.userId });
+        // 1. Connect Chat (Stomp)
+        await this.connectChat(sessionId);
     }
 
-    /**
-     * 현재 룸에서 나가기
-     * 모든 연결 정리 및 다른 참가자에게 알림
-     */
     public leaveRoom(): void {
-        if (this.roomId) {
-            this.sendSignal('user-left', { userId: this.userId });
+        // Disconnect LiveKit
+        if (this.room) {
+            this.room.disconnect();
+            this.room = null;
         }
-        this.cleanup();
+
+        // Disconnect Chat
+        if (this.stompClient) {
+            this.stompClient.disconnect();
+            this.stompClient = null;
+        }
+
+        this.isConnected = false;
+        this.sessionId = null;
     }
 
-    // Cleanup resources
-    private cleanup(): void {
-        if (this.peerConnection) {
-            this.peerConnection.close();
-            this.peerConnection = null;
-        }
-        this.signalingService.disconnect();
-        this.roomId = null;
-        // Remote stream is managed in WebRTCContext
-    }
-
-    /**
-     * 오디오(마이크) 켜기/끄기
-     * @param enabled - true: 오디오 활성화, false: 음소거
-     */
     public toggleAudio(enabled: boolean): void {
-        if (this.localStream) {
-            this.localStream.getAudioTracks().forEach(track => {
-                track.enabled = enabled;
-            });
+        if (this.room?.localParticipant) {
+            this.room.localParticipant.setMicrophoneEnabled(enabled);
         }
     }
 
-    /**
-     * 비디오(카메라) 켜기/끄기
-     * @param enabled - true: 비디오 활성화, false: 카메라 끄기
-     */
     public toggleVideo(enabled: boolean): void {
-        if (this.localStream) {
-            this.localStream.getVideoTracks().forEach(track => {
-                track.enabled = enabled;
-            });
+        if (this.room?.localParticipant) {
+            this.room.localParticipant.setCameraEnabled(enabled);
         }
     }
 
-    /**
-     * 채팅 메시지 전송
-     * @param message - 전송할 메시지 내용
-     */
     public sendChatMessage(message: string): void {
-        this.sendSignal('chat-message', { message, timestamp: new Date().toISOString() });
+        if (!this.stompClient || !this.isConnected) return;
+
+        const payload = {
+            sessionId: Number(this.sessionId),
+            content: message,
+            timestamp: new Date().toISOString(),
+        };
+
+        this.stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
     }
 
-    // --- Signaling Logic (Mock) ---
+    // --- Internal Logic ---
 
-    private sendSignal(type: SignalType, payload: any, targetId?: string): void {
-        this.signalingService.sendSignal({
-            type,
-            payload,
-            senderId: this.userId,
-            senderName: this.userName,
-            targetId
+    private connectChat(sessionId: string): Promise<void> {
+        return new Promise((resolve, reject) => {
+            const socket = new SockJS('/ws/chat'); // Proxy handles /ws/chat -> backend
+            this.stompClient = Stomp.over(socket);
+            this.stompClient.debug = () => { }; // Disable verbose debug
+
+            this.stompClient.connect(
+                { sessionId: sessionId },
+                () => {
+                    console.log("[WebRTCService] Stomp Connected");
+                    this.isConnected = true;
+
+                    // Subscribe
+                    this.stompClient.subscribe(`/topic/room/${sessionId}`, (message: any) => {
+                        const data = JSON.parse(message.body);
+                        this.handleSocketMessage(data);
+                    });
+
+                    // Enter Room
+                    this.stompClient.send("/app/chat.enter", {}, JSON.stringify({ sessionId: Number(sessionId) }));
+
+                    resolve();
+                },
+                (err: any) => {
+                    console.error("Stomp Connection Error:", err);
+                    reject(err);
+                }
+            );
         });
     }
 
-    private async handleSignalingMessage(message: SignalMessage): Promise<void> {
-        const { type, payload, senderId, targetId } = message;
-
-        // Ignore own messages
-        if (senderId === this.userId) return;
-
-        // Ignore messages meant for others
-        if (targetId && targetId !== this.userId) return;
-
-        console.log(`[WebRTC] Received signal: ${type} from ${senderId}`);
-
-        switch (type) {
-            case 'user-joined':
-                await this.createPeerConnection(senderId!);
-                const offer = await this.peerConnection!.createOffer();
-                await this.peerConnection!.setLocalDescription(offer);
-                this.sendSignal('offer', offer, senderId);
-                break;
-
-            case 'offer':
-                await this.createPeerConnection(senderId!);
-                await this.peerConnection!.setRemoteDescription(new RTCSessionDescription(payload));
-                const answer = await this.peerConnection!.createAnswer();
-                await this.peerConnection!.setLocalDescription(answer);
-                this.sendSignal('answer', answer, senderId);
-                break;
-
-            case 'answer':
-                if (this.peerConnection) {
-                    await this.peerConnection.setRemoteDescription(new RTCSessionDescription(payload));
-                }
-                break;
-
-            case 'ice-candidate':
-                if (this.peerConnection && payload) {
-                    await this.peerConnection.addIceCandidate(new RTCIceCandidate(payload));
-                }
-                break;
-
-            case 'chat-message':
-                if (this.onMessageCallback) {
-                    this.onMessageCallback({
-                        senderId,
-                        senderName: message.senderName,
-                        ...payload
-                    });
-                }
-                break;
-
-            case 'user-left':
-                this.cleanup(); // Simple cleanup for mock
-                // TODO: Notify UI to remove video
-                if (this.onTrackCallback && this.localStream) {
-                    // Revert to only local stream or empty
-                    // For now just logging
-                    console.log("User left, cleaning up remote stream");
-                }
-                break;
+    private handleSocketMessage(data: any) {
+        // Handle Chat & System messages
+        if (data.type === 'ENTER') {
+            // Check if it's me or someone else? 
+            // In session-test, ENTER triggers video connection.
+            // We should ensure we only connect video once.
+            if (!this.room) {
+                this.connectLiveKit();
+            }
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        } else if (data.type === 'LEAVE') {
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        } else if (data.type === 'TALK' || !data.type) { // Chat
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
         }
     }
 
-    private async createPeerConnection(targetUserId: string): Promise<void> {
-        if (this.peerConnection) return; // Already connected
+    private async connectLiveKit() {
+        if (!this.sessionId) return;
 
-        console.log(`[WebRTC] Creating PeerConnection for ${targetUserId}`);
-        this.peerConnection = new RTCPeerConnection(RTC_CONFIG);
+        console.log("[WebRTCService] Connecting LiveKit...");
 
-        // Add local tracks
-        if (this.localStream) {
-            this.localStream.getTracks().forEach(track => {
-                this.peerConnection!.addTrack(track, this.localStream!);
+        try {
+            // 1. Get Token
+            const response = await fetch('/api/video/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: Number(this.sessionId) })
             });
+
+            if (!response.ok) throw new Error('Failed to fetch video token');
+
+            const { url, token } = await response.json();
+
+            // 2. Connect Room
+            this.room = new Room();
+
+            // Set up listeners
+            this.room
+                .on(RoomEvent.TrackSubscribed, (track, publication, participant) => this.handleTrackSubscribed(track, publication, participant))
+                .on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => this.handleTrackUnsubscribed(track, publication, participant))
+                .on(RoomEvent.Disconnected, () => console.log('LiveKit Disconnected'))
+                .on(RoomEvent.TrackMuted, (pub, participant) => {
+                    // Can update UI state here if needed
+                })
+                .on(RoomEvent.TrackUnmuted, (pub, participant) => {
+                    // Can update UI state here if needed
+                });
+
+            await this.room.connect(url, token);
+            console.log("[WebRTCService] LiveKit Room Connected");
+
+            // 3. Publish Local Media (Camera/Mic)
+            await this.room.localParticipant.enableCameraAndMicrophone();
+
+        } catch (e) {
+            console.error("[WebRTCService] LiveKit Connect Failed:", e);
         }
+    }
 
-        // Handle remote tracks
-        this.peerConnection.ontrack = (event) => {
-            console.log('[WebRTC] Remote track received');
-            const stream = event.streams[0];
-            // Remote stream is managed in WebRTCContext via callback
+    private handleTrackSubscribed(track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) {
+        if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {
+            // attach() creates an element, but we want the stream for React.
+            // track.mediaStreamTrack is the raw track.
+            const stream = new MediaStream([track.mediaStreamTrack]);
             if (this.onTrackCallback) {
-                this.onTrackCallback(stream);
+                this.onTrackCallback(stream, participant.identity);
             }
-        };
+        }
+    }
 
-        // Handle ICE candidates
-        this.peerConnection.onicecandidate = (event) => {
-            if (event.candidate) {
-                this.sendSignal('ice-candidate', event.candidate, targetUserId);
-            }
-        };
-
-        // Connection state changes
-        this.peerConnection.onconnectionstatechange = () => {
-            console.log(`[WebRTC] Connection state: ${this.peerConnection?.connectionState}`);
-        };
+    private handleTrackUnsubscribed(track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) {
+        // Notify to remove stream
+        if (this.onTrackRemovedCallback) {
+            this.onTrackRemovedCallback(participant.identity);
+        }
     }
 }
 
