@@ -96,7 +96,9 @@ services:
       - "8881:8881/tcp"  # ICE over TCP (7881 → 8881)
       - "8882:8882/udp"  # ICE UDP (7882 → 8882)
     environment:
-      - LIVEKIT_KEYS=${LIVEKIT_KEYS}
+      - LIVEKIT_SERVER_URL=${LIVEKIT_SERVER_URL}
+      - LIVEKIT_KEYS=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
     volumes:
       - livekit-data:/var/lib/livekit
       - ./be/livekit.yaml:/etc/livekit.yaml:ro
