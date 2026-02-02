@@ -23,6 +23,7 @@ public class NotificationResponse {
     private String message;
     private boolean isRead;
     private Long requestId;
+    private Long groupId;
     private Long reportId;
     private LocalDateTime createdAt;
 
@@ -35,6 +36,7 @@ public class NotificationResponse {
                 .message(notification.getMessage())
                 .isRead(notification.isRead())
                 .requestId(notification.getRequest() != null ? notification.getRequest().getId() : null)
+                .groupId(notification.getRequest() != null ? notification.getRequest().getGroup().getId() : null)
                 .reportId(notification.getReport() != null ? notification.getReport().getId() : null)
                 .createdAt(notification.getCreatedAt())
                 .build();

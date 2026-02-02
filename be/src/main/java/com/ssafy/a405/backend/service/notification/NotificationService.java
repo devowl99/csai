@@ -1,4 +1,4 @@
-package com.ssafy.a405.backend.service;
+package com.ssafy.a405.backend.service.notification;
 
 import com.ssafy.a405.backend.domain.entity.GroupJoinRequest;
 import com.ssafy.a405.backend.domain.entity.Notification;
