@@ -17,20 +17,19 @@
 
     <script>
         function loadLiveKitFromUnpkg() {
-          const script = document.createElement("script");
-          script.src = "https://unpkg.com/livekit-client@latest/dist/livekit-client.umd.min.js";
-          script.onerror = () => console.error("unpkg CDN도 실패. 네트워크 확인 필요");
-          document.head.appendChild(script);
+            const script = document.createElement("script");
+            script.src = "https://unpkg.com/livekit-client@latest/dist/livekit-client.umd.min.js";
+            script.onerror = () => console.error("unpkg CDN도 실패. 네트워크 확인 필요");
+            document.head.appendChild(script);
         }
 
         function initLiveKit() {
-          const livekit = window.LivekitClient;
-          if (!livekit) {
-            console.error("✗ LiveKit SDK 로드 실패: window.LivekitClient 없음");
-            return;
-          }
-          window.LiveKitSDK = livekit;
-          console.log("✓ LiveKit SDK 로드 성공:", Object.keys(livekit));
+            const livekit = window.LivekitClient;
+            if (!livekit) {
+                console.error("✗ LiveKit SDK 로드 실패: window.LivekitClient 없음");
+                return;
+            }
+            window.LiveKitSDK = livekit;
         }
 
         window.addEventListener("load", () => setTimeout(initLiveKit, 50));
@@ -56,7 +55,12 @@
         #videoGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:15px; margin-top:15px; }
         .video-container { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; }
         .video-container video { width:100%; height:100%; object-fit:cover; }
-        .video-label { position:absolute; bottom:10px; left:10px; background:rgba(0,0,0,0.7); color:#fff; padding:5px 10px; border-radius:4px; font-size:12px; }
+        .video-label { position:absolute; bottom:10px; left:10px; background:rgba(0,0,0,0.7); color:#fff; padding:5px 10px; border-radius:4px; font-size:12px; z-index: 20; }
+        .muted-indicator { position:absolute; bottom:10px; right:10px; background:rgba(220,53,69,0.9); color:#fff; padding:8px 12px; border-radius:50%; font-size:16px; display:none; z-index:20; }
+        .muted-indicator.show { display:block; }
+        .camera-off-overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:#1a1a1a; display:none; align-items:center; justify-content:center; z-index:10; }
+        .camera-off-overlay.show { display:flex; }
+        .camera-off-icon { font-size:48px; color:#666; }
         .chat-section { display:flex; flex-direction:column; height:600px; }
         #chatMessages { flex:1; overflow-y:auto; border:1px solid #ddd; padding:10px; background:#f9f9f9; margin-bottom:10px; border-radius:4px; }
         .message { margin:8px 0; padding:8px; border-radius:4px; }
@@ -101,8 +105,8 @@
             <h2>3. 화상회의</h2>
             <div id="videoGrid"></div>
             <div class="controls" style="margin-top:10px;">
-                <button onclick="toggleMic()" id="micBtn">마이크 끄기</button>
-                <button onclick="toggleCamera()" id="cameraBtn">카메라 끄기</button>
+                <button onclick="toggleMic()" id="micBtn" disabled>마이크 끄기</button>
+                <button onclick="toggleCamera()" id="cameraBtn" disabled>카메라 끄기</button>
             </div>
             <div id="videoStatus" class="status disconnected">화상회의 미연결</div>
         </div>
@@ -119,401 +123,550 @@
 </div>
 
 <script>
-    // ✅ file:// 로 열어도 백엔드로 확실히 붙게 "BASE" 분리
-    const BASE = "http://localhost:8080";
+    /**
+     * ✅ 배포/로컬 모두 대응:
+     * - 배포(https://도메인): window.location.origin 사용
+     * - 로컬에서 file:// 로 열어도 되게 하려면 아래 FORCE_LOCAL_BASE를 true로 바꿔서 localhost 강제 가능
+     */
+    const FORCE_LOCAL_BASE = false;
+    const BASE = FORCE_LOCAL_BASE ? "http://localhost:8080" : window.location.origin;
 
     let stompClient = null;
     let currentSessionId = null;
     let isLoggedIn = false;
 
     let room = null;
-    let localVideoTrack = null;
-    let localAudioTrack = null;
-
     let isVideoConnecting = false;
-    let videoStarted = false;
 
     // ---------------------------
     // LOGIN
     // ---------------------------
     async function login() {
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
-      const statusDiv = document.getElementById("loginStatus");
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const statusDiv = document.getElementById("loginStatus");
 
-      try {
-        const response = await fetch(`${BASE}/api/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ email, password }),
-        });
+        try {
+            const response = await fetch(`${BASE}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ email, password }),
+            });
 
-        if (!response.ok) {
-          const err = await safeJson(response);
-          statusDiv.innerHTML = `<span style="color:red;">✗ 로그인 실패: ${err.message || response.status}</span>`;
-          return;
+            if (!response.ok) {
+                const err = await safeJson(response);
+                statusDiv.innerHTML = `<span style="color:red;">✗ 로그인 실패: ${err.message || response.status}</span>`;
+                return;
+            }
+
+            const data = await response.json();
+            statusDiv.innerHTML = `<span style="color:green;">✓ 로그인 성공: ${data.user?.nickname || "OK"}</span>`;
+            isLoggedIn = true;
+        } catch (e) {
+            statusDiv.innerHTML = `<span style="color:red;">✗ 오류: ${e.message}</span>`;
         }
-
-        const data = await response.json();
-        statusDiv.innerHTML = `<span style="color:green;">✓ 로그인 성공: ${data.user?.nickname || "OK"}</span>`;
-        isLoggedIn = true;
-      } catch (e) {
-        statusDiv.innerHTML = `<span style="color:red;">✗ 오류: ${e.message}</span>`;
-      }
     }
 
     // ---------------------------
     // SESSION CONNECT
     // ---------------------------
     async function connectSession() {
-      currentSessionId = document.getElementById("sessionId").value;
-      if (!currentSessionId) return alert("세션 ID를 입력하세요.");
-      if (!isLoggedIn) return alert("먼저 로그인하세요.");
+        currentSessionId = document.getElementById("sessionId").value;
+        if (!currentSessionId) return alert("세션 ID를 입력하세요.");
+        if (!isLoggedIn) return alert("먼저 로그인하세요.");
 
-      try {
-        await connectChat(); // 채팅 연결 + 구독 + ENTER 전송
-      } catch (e) {
-        console.error("세션 연결 실패:", e);
-        addChatMessage("세션 연결 실패: " + (e.message || e), "error");
-        updateConnectionStatus(false);
-      }
+        try {
+            await connectChat(); // 채팅 연결 + 구독 + ENTER 전송
+        } catch (e) {
+            console.error("세션 연결 실패:", e);
+            addChatMessage("세션 연결 실패: " + (e.message || e), "error");
+            updateConnectionStatus(false);
+        }
     }
 
     function connectChat() {
-      return new Promise((resolve, reject) => {
-        const socket = new SockJS(`${BASE}/ws/chat`);
-        stompClient = Stomp.over(socket);
+        return new Promise((resolve, reject) => {
+            const socket = new SockJS(`${BASE}/ws/chat`);
+            stompClient = Stomp.over(socket);
 
-        stompClient.connect(
-          { sessionId: String(currentSessionId) },
-          (frame) => {
-            console.log("✅ STOMP connected:", frame);
-            updateConnectionStatus(true);
+            stompClient.connect(
+                { sessionId: String(currentSessionId) },
+                () => {
+                    updateConnectionStatus(true);
 
-            stompClient.subscribe(`/topic/room/${currentSessionId}`, (message) => {
-              const data = JSON.parse(message.body);
-              displayChatMessage(data);
-            });
+                    stompClient.subscribe(`/topic/room/${currentSessionId}`, (message) => {
+                        const data = JSON.parse(message.body);
+                        displayChatMessage(data);
+                    });
 
-            // ✅ 명시적 ENTER
-            enterChatRoom();
+                    // ✅ 명시적 ENTER
+                    enterChatRoom();
 
-            resolve();
-          },
-          (err) => {
-            console.error("❌ STOMP connect error:", err);
-            reject(err);
-          }
-        );
-      });
+                    resolve();
+                },
+                (err) => {
+                    console.error("❌ STOMP connect error:", err);
+                    reject(err);
+                }
+            );
+        });
     }
 
     function enterChatRoom() {
-      if (!stompClient?.connected) return;
-      const payload = { sessionId: Number(currentSessionId) };
-      stompClient.send("/app/chat.enter", {}, JSON.stringify(payload));
-      console.log("➡️ ENTER sent:", payload);
+        if (!stompClient?.connected) return;
+        const payload = { sessionId: Number(currentSessionId) };
+        stompClient.send("/app/chat.enter", {}, JSON.stringify(payload));
     }
 
     // ---------------------------
-    // LIVEKIT CONNECT (핵심: 디버깅 로그 강화)
+    // LIVEKIT CONNECT
     // ---------------------------
     async function connectVideoOnce() {
-      if (videoStarted || room || isVideoConnecting) return;
+        if (room || isVideoConnecting) return;
 
-      isVideoConnecting = true;
-      try {
-        await connectVideo();
-        videoStarted = true;
-      } catch (e) {
-        console.error("🔥 LiveKit connect FAILED:", e);
-        addChatMessage("화상회의 연결 실패: " + (e?.message || e), "error");
-        updateVideoStatus(false);
-        // 실패 시 다음 ENTER에서 재시도 가능하도록 room 정리
-        try { await room?.disconnect(); } catch(_) {}
-        room = null;
-      } finally {
-        isVideoConnecting = false;
-      }
+        isVideoConnecting = true;
+        try {
+            await connectVideo();
+        } catch (e) {
+            console.error("🔥 LiveKit connect FAILED:", e);
+            addChatMessage("화상회의 연결 실패: " + (e?.message || e), "error");
+            updateVideoStatus(false);
+
+            try { await room?.disconnect(); } catch(_) {}
+            room = null;
+        } finally {
+            isVideoConnecting = false;
+        }
     }
 
     async function connectVideo() {
-      console.log("▶️ connectVideo start");
+        const LiveKitSDK = window.LiveKitSDK || window.LivekitClient;
+        if (!LiveKitSDK) throw new Error("LiveKit SDK 없음 (window.LivekitClient)");
 
-      const LiveKitSDK = window.LiveKitSDK || window.LivekitClient;
-      if (!LiveKitSDK) throw new Error("LiveKit SDK 없음 (window.LivekitClient)");
+        // 1) 토큰 요청
+        const resp = await fetch(`${BASE}/api/video/token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ sessionId: Number(currentSessionId) }),
+        });
 
-      // 1) 토큰 요청
-      const resp = await fetch(`${BASE}/api/video/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ sessionId: Number(currentSessionId) }),
-      });
+        if (!resp.ok) {
+            const err = await safeJson(resp);
+            throw new Error(err.message || `토큰 발급 실패(${resp.status})`);
+        }
 
-      if (!resp.ok) {
-        const err = await safeJson(resp);
-        throw new Error(err.message || `토큰 발급 실패(${resp.status})`);
-      }
+        const tokenData = await resp.json();
 
-      const tokenData = await resp.json();
-      console.log("✅ token issued:", tokenData);
+        // 2) Room 생성 + 이벤트 연결
+        room = new LiveKitSDK.Room({
+            // (선택) 디버깅에 도움:
+            // adaptiveStream: true,
+            // dynacast: true,
+        });
 
-      // 2) Room 생성 + 이벤트(정식 enum) 연결
-      room = new LiveKitSDK.Room();
-      attachLiveKitDebugListeners(room, LiveKitSDK);
+        attachLiveKitListeners(room, LiveKitSDK);
 
-      // 3) connect 시도 (가장 중요한 로그)
-      console.log("▶️ LiveKit connect start", {
-        url: tokenData.url,
-        roomName: tokenData.roomName,
-        tokenPrefix: String(tokenData.token).slice(0, 20) + "...",
-      });
-
-      try {
+        // 3) connect 시도
         await room.connect(tokenData.url, tokenData.token);
-        console.log("✅ LiveKit connected OK");
-      } catch (e) {
-        console.error("🔥 LiveKit connect FAILED (catch):", e);
-        throw e;
-      }
 
-      // 4) 로컬 트랙 publish
-      await publishLocalTracks(room, LiveKitSDK);
+        // 4) 로컬 오디오/비디오 enable (LiveKit 정석)
+        await room.localParticipant.setMicrophoneEnabled(true);
+        await room.localParticipant.setCameraEnabled(true);
 
-      updateVideoStatus(true);
-      addChatMessage("화상회의에 연결되었습니다.", "system");
+        // 5) 로컬 미리보기 컨테이너 생성 + 현재 상태 동기화
+        ensureLocalContainer(room.localParticipant.identity);
+        syncLocalUIFromParticipant(room.localParticipant);
+
+        updateVideoStatus(true);
+        enableMediaButtons(true);
+        addChatMessage("화상회의에 연결되었습니다.", "system");
     }
 
-    function attachLiveKitDebugListeners(room, LiveKitSDK) {
-      const { RoomEvent } = LiveKitSDK;
+    function attachLiveKitListeners(room, LiveKitSDK) {
+        const { RoomEvent, Track } = LiveKitSDK;
 
-      room.on(RoomEvent.ConnectionStateChanged, (state) => {
-        console.log("🔌 ConnectionStateChanged:", state);
-      });
+        room.on(RoomEvent.Disconnected, (reason) => {
+            console.error("❌ LiveKit Disconnected:", reason);
+            enableMediaButtons(false);
+        });
 
-      room.on(RoomEvent.Disconnected, (reason) => {
-        console.log("❌ Disconnected:", reason);
-      });
+        room.on(RoomEvent.ParticipantConnected, (p) => {
+            addChatMessage(`${p.identity}님이 화상회의에 참가했습니다.`, "system");
+            ensureRemoteContainer(p.identity);
+            syncRemoteUIFromParticipant(p);
+        });
 
-      room.on(RoomEvent.ParticipantConnected, (p) => {
-        console.log("👤 ParticipantConnected:", p.identity);
-        addChatMessage(`${p.identity}님이 화상회의에 참가했습니다.`, "system");
-      });
+        room.on(RoomEvent.ParticipantDisconnected, (p) => {
+            addChatMessage(`${p.identity}님이 화상회의에서 나갔습니다.`, "system");
+            removeParticipantContainer(p.identity);
+        });
 
-      room.on(RoomEvent.ParticipantDisconnected, (p) => {
-        console.log("👤 ParticipantDisconnected:", p.identity);
-        addChatMessage(`${p.identity}님이 화상회의에서 나갔습니다.`, "system");
-        const el = document.getElementById(`participant-${p.identity}`);
-        if (el) el.remove();
-      });
+        // 원격 트랙 구독되면 비디오/오디오 붙임
+        room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
+            if (track.kind === Track.Kind.Video) {
+                attachRemoteVideo(track, participant.identity);
+                // 구독 직후 mute 상태 반영
+                syncRemoteUIFromParticipant(participant);
+            } else if (track.kind === Track.Kind.Audio) {
+                attachRemoteAudio(track, participant.identity);
+                syncRemoteUIFromParticipant(participant);
+            }
+        });
 
-      room.on(RoomEvent.TrackSubscribed, (track, pub, p) => {
-        console.log("📺 TrackSubscribed:", track.kind, p.identity);
-        if (track.kind === "video") attachRemoteVideo(track, p.identity);
-      });
+        room.on(RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
+            if (track.kind === Track.Kind.Video) {
+                detachRemoteVideo(participant.identity);
+                syncRemoteUIFromParticipant(participant);
+            } else if (track.kind === Track.Kind.Audio) {
+                detachRemoteAudio(participant.identity);
+                syncRemoteUIFromParticipant(participant);
+            }
+        });
 
-      room.on(RoomEvent.TrackUnsubscribed, (track, pub, p) => {
-        console.log("📺 TrackUnsubscribed:", track.kind, p.identity);
-      });
+        // 🔥 핵심: 마이크/카메라 mute/unmute 이벤트로 UI 반영
+        room.on(RoomEvent.TrackMuted, (pub, participant) => {
+            syncRemoteUIFromParticipant(participant);
+        });
+
+        room.on(RoomEvent.TrackUnmuted, (pub, participant) => {
+            syncRemoteUIFromParticipant(participant);
+        });
+
+        // 로컬도 동일 이벤트로 UI 동기화(안전)
+        room.on(RoomEvent.LocalTrackPublished, () => syncLocalUIFromParticipant(room.localParticipant));
+        room.on(RoomEvent.LocalTrackUnpublished, () => syncLocalUIFromParticipant(room.localParticipant));
     }
 
-    async function publishLocalTracks(room, LiveKitSDK) {
-      localAudioTrack = await LiveKitSDK.createLocalAudioTrack();
-      await room.localParticipant.publishTrack(localAudioTrack);
+    // ---------------------------
+    // UI: Containers
+    // ---------------------------
+    function ensureLocalContainer(identity) {
+        const grid = document.getElementById("videoGrid");
+        if (document.getElementById("local-video")) return;
 
-      localVideoTrack = await LiveKitSDK.createLocalVideoTrack();
-      await room.localParticipant.publishTrack(localVideoTrack);
+        const container = document.createElement("div");
+        container.className = "video-container";
+        container.id = "local-video";
+        container.dataset.identity = identity;
 
-      attachLocalVideo(localVideoTrack);
-      console.log("✅ local tracks published");
+        const video = document.createElement("video");
+        video.autoplay = true;
+        video.playsInline = true;
+        video.muted = true;
+
+        const label = document.createElement("div");
+        label.className = "video-label";
+        label.textContent = "나 (로컬)";
+
+        const mutedIndicator = document.createElement("div");
+        mutedIndicator.className = "muted-indicator";
+        mutedIndicator.textContent = "🔇";
+
+        const cameraOffOverlay = document.createElement("div");
+        cameraOffOverlay.className = "camera-off-overlay";
+        const cameraIcon = document.createElement("div");
+        cameraIcon.className = "camera-off-icon";
+        cameraIcon.textContent = "📷";
+        cameraOffOverlay.appendChild(cameraIcon);
+
+        container.appendChild(video);
+        container.appendChild(label);
+        container.appendChild(mutedIndicator);
+        container.appendChild(cameraOffOverlay);
+
+        grid.appendChild(container);
     }
 
-    function attachLocalVideo(track) {
-      const grid = document.getElementById("videoGrid");
+    function ensureRemoteContainer(identity) {
+        const grid = document.getElementById("videoGrid");
+        let container = document.getElementById(`participant-${identity}`);
+        if (container) return;
 
-      // 중복 방지
-      if (document.getElementById("local-video")) return;
-
-      const container = document.createElement("div");
-      container.className = "video-container";
-      container.id = "local-video";
-
-      const video = document.createElement("video");
-      video.autoplay = true;
-      video.playsInline = true;
-      video.muted = true;
-      video.srcObject = new MediaStream([track.mediaStreamTrack]);
-
-      const label = document.createElement("div");
-      label.className = "video-label";
-      label.textContent = "나 (로컬)";
-
-      container.appendChild(video);
-      container.appendChild(label);
-      grid.appendChild(container);
-    }
-
-    function attachRemoteVideo(track, identity) {
-      const grid = document.getElementById("videoGrid");
-      let container = document.getElementById(`participant-${identity}`);
-
-      if (!container) {
         container = document.createElement("div");
         container.className = "video-container";
         container.id = `participant-${identity}`;
+        container.dataset.identity = identity;
 
         const video = document.createElement("video");
         video.autoplay = true;
         video.playsInline = true;
 
+        // 원격 오디오는 별도 audio 태그로 재생(숨김)
+        const audio = document.createElement("audio");
+        audio.autoplay = true;
+        audio.style.display = "none";
+        audio.id = `audio-${identity}`;
+
         const label = document.createElement("div");
         label.className = "video-label";
         label.textContent = `참가자 ${identity}`;
 
-        container.appendChild(video);
-        container.appendChild(label);
-        grid.appendChild(container);
-      }
+        const mutedIndicator = document.createElement("div");
+        mutedIndicator.className = "muted-indicator";
+        mutedIndicator.textContent = "🔇";
 
-      const video = container.querySelector("video");
-      video.srcObject = new MediaStream([track.mediaStreamTrack]);
+        const cameraOffOverlay = document.createElement("div");
+        cameraOffOverlay.className = "camera-off-overlay";
+        const cameraIcon = document.createElement("div");
+        cameraIcon.className = "camera-off-icon";
+        cameraIcon.textContent = "📷";
+        cameraOffOverlay.appendChild(cameraIcon);
+
+        container.appendChild(video);
+        container.appendChild(audio);
+        container.appendChild(label);
+        container.appendChild(mutedIndicator);
+        container.appendChild(cameraOffOverlay);
+
+        grid.appendChild(container);
+    }
+
+    function removeParticipantContainer(identity) {
+        const el = document.getElementById(`participant-${identity}`);
+        if (el) el.remove();
+    }
+
+    // ---------------------------
+    // Attach / Detach tracks
+    // ---------------------------
+    function attachRemoteVideo(track, identity) {
+        ensureRemoteContainer(identity);
+        const container = document.getElementById(`participant-${identity}`);
+        const video = container.querySelector("video");
+        video.srcObject = new MediaStream([track.mediaStreamTrack]);
+    }
+
+    function detachRemoteVideo(identity) {
+        const container = document.getElementById(`participant-${identity}`);
+        if (!container) return;
+        const video = container.querySelector("video");
+        if (video) video.srcObject = null;
+    }
+
+    function attachRemoteAudio(track, identity) {
+        ensureRemoteContainer(identity);
+        const audio = document.getElementById(`audio-${identity}`);
+        if (!audio) return;
+        audio.srcObject = new MediaStream([track.mediaStreamTrack]);
+        // autoplay가 정책에 막히면, 사용자가 버튼 클릭 후부터 재생 가능해질 수 있음
+        audio.play().catch(() => {});
+    }
+
+    function detachRemoteAudio(identity) {
+        const audio = document.getElementById(`audio-${identity}`);
+        if (!audio) return;
+        audio.srcObject = null;
+    }
+
+    // 로컬 비디오 트랙은 SDK가 관리하므로 publication에서 찾아서 붙임
+    function attachLocalVideoFromPublication(localParticipant) {
+        const container = document.getElementById("local-video");
+        if (!container) return;
+        const videoEl = container.querySelector("video");
+
+        // localParticipant.videoTrackPublications는 Map 형태
+        const pubs = Array.from(localParticipant.videoTrackPublications.values());
+        const pub = pubs.find(p => p.track);
+        if (!pub || !pub.track) {
+            videoEl.srcObject = null;
+            return;
+        }
+
+        const track = pub.track;
+        videoEl.srcObject = new MediaStream([track.mediaStreamTrack]);
+    }
+
+    // ---------------------------
+    // Sync UI from participant states
+    // ---------------------------
+    function syncLocalUIFromParticipant(localParticipant) {
+        ensureLocalContainer(localParticipant.identity);
+        attachLocalVideoFromPublication(localParticipant);
+
+        const micOn = !!localParticipant.isMicrophoneEnabled;
+        const camOn = !!localParticipant.isCameraEnabled;
+
+        const container = document.getElementById("local-video");
+        container.querySelector(".muted-indicator").classList.toggle("show", !micOn);
+        container.querySelector(".camera-off-overlay").classList.toggle("show", !camOn);
+
+        document.getElementById("micBtn").textContent = micOn ? "마이크 끄기" : "마이크 켜기";
+        document.getElementById("cameraBtn").textContent = camOn ? "카메라 끄기" : "카메라 켜기";
+    }
+
+    function syncRemoteUIFromParticipant(participant) {
+        ensureRemoteContainer(participant.identity);
+        const container = document.getElementById(`participant-${participant.identity}`);
+        if (!container) return;
+
+        // 마이크 상태: audio publication이 muted인지 기준 (없으면 꺼진 것으로 처리)
+        const audioPubs = Array.from(participant.audioTrackPublications.values());
+        const audioPub = audioPubs[0];
+        const micOn = !!(audioPub && !audioPub.isMuted);
+
+        // 카메라 상태: video publication이 muted인지 / track 존재 여부
+        const videoPubs = Array.from(participant.videoTrackPublications.values());
+        const videoPub = videoPubs[0];
+        const camOn = !!(videoPub && !videoPub.isMuted);
+
+        container.querySelector(".muted-indicator").classList.toggle("show", !micOn);
+        container.querySelector(".camera-off-overlay").classList.toggle("show", !camOn);
+
+        // 카메라가 꺼졌다면, 비디오 엘리먼트는 보통 마지막 프레임을 유지할 수 있어
+        // overlay로 UX를 확실하게 처리
+    }
+
+    // ---------------------------
+    // Media toggles (정석: LiveKit API 사용)
+    // ---------------------------
+    async function toggleMic() {
+        if (!room) return;
+        try {
+            const next = !room.localParticipant.isMicrophoneEnabled;
+            await room.localParticipant.setMicrophoneEnabled(next);
+            syncLocalUIFromParticipant(room.localParticipant);
+        } catch (e) {
+            console.error("toggleMic failed:", e);
+            addChatMessage("마이크 토글 실패: " + (e?.message || e), "error");
+        }
+    }
+
+    async function toggleCamera() {
+        if (!room) return;
+        try {
+            const next = !room.localParticipant.isCameraEnabled;
+            await room.localParticipant.setCameraEnabled(next);
+            // 카메라 다시 켜면 새 트랙이 생길 수 있으니 publication에서 다시 붙임
+            syncLocalUIFromParticipant(room.localParticipant);
+        } catch (e) {
+            console.error("toggleCamera failed:", e);
+            addChatMessage("카메라 토글 실패: " + (e?.message || e), "error");
+        }
+    }
+
+    function enableMediaButtons(enabled) {
+        document.getElementById("micBtn").disabled = !enabled;
+        document.getElementById("cameraBtn").disabled = !enabled;
     }
 
     // ---------------------------
     // CHAT UI
     // ---------------------------
     function displayChatMessage(data) {
-      if (data.type === "ENTER" || data.type === "LEAVE") {
-        addChatMessage(
-          `[시스템] ${data.nickname}님이 ${data.type === "ENTER" ? "입장" : "퇴장"}했습니다. (참가자: ${data.participants?.length ?? "?"}명)`,
-          "system"
-        );
+        if (data.type === "ENTER" || data.type === "LEAVE") {
+            addChatMessage(
+                `[시스템] ${data.nickname}님이 ${data.type === "ENTER" ? "입장" : "퇴장"}했습니다. (참가자: ${data.participants?.length ?? "?"}명)`,
+                "system"
+            );
 
-        // ✅ 서버가 ENTER를 브로드캐스트했다 = 참여 등록 끝남 => 여기서 LiveKit 연결
-        if (data.type === "ENTER") {
-          connectVideoOnce();
+            // ✅ 서버가 ENTER를 브로드캐스트했다 = 참여 등록 끝남 => 여기서 LiveKit 연결
+            if (data.type === "ENTER") {
+                connectVideoOnce();
+            }
+            return;
         }
-        return;
-      }
 
-      if (data.type === "ERROR") {
-        addChatMessage(`[오류] ${data.message}`, "error");
-        return;
-      }
+        if (data.type === "ERROR") {
+            addChatMessage(`[오류] ${data.message}`, "error");
+            return;
+        }
 
-      addChatMessage(`${data.nickname}: ${data.content}`, "user");
+        addChatMessage(`${data.nickname}: ${data.content}`, "user");
     }
 
     function addChatMessage(text, type) {
-      const messagesDiv = document.getElementById("chatMessages");
-      const messageDiv = document.createElement("div");
-      messageDiv.className = "message " + type;
-      messageDiv.textContent = text;
-      messagesDiv.appendChild(messageDiv);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        const messagesDiv = document.getElementById("chatMessages");
+        const messageDiv = document.createElement("div");
+        messageDiv.className = "message " + type;
+        messageDiv.textContent = text;
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
     function sendMessage() {
-      const input = document.getElementById("messageInput");
-      const content = input.value.trim();
-      if (!content || !stompClient?.connected) return;
+        const input = document.getElementById("messageInput");
+        const content = input.value.trim();
+        if (!content || !stompClient?.connected) return;
 
-      const payload = {
-        sessionId: Number(currentSessionId),
-        content,
-        timestamp: new Date().toISOString(),
-      };
-      stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
-      input.value = "";
+        const payload = {
+            sessionId: Number(currentSessionId),
+            content,
+            timestamp: new Date().toISOString(),
+        };
+        stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
+        input.value = "";
     }
 
     // ---------------------------
-    // TOGGLES / DISCONNECT
+    // DISCONNECT
     // ---------------------------
-    async function toggleMic() {
-      if (!localAudioTrack) return;
-      const muted = localAudioTrack.isMuted;
-      await localAudioTrack.setMuted(!muted);
-      document.getElementById("micBtn").textContent = muted ? "마이크 끄기" : "마이크 켜기";
-    }
-
-    async function toggleCamera() {
-      if (!localVideoTrack) return;
-      const muted = localVideoTrack.isMuted;
-      await localVideoTrack.setMuted(!muted);
-      document.getElementById("cameraBtn").textContent = muted ? "카메라 끄기" : "카메라 켜기";
-    }
-
     async function disconnectSession() {
-      try {
-        if (room) await room.disconnect();
-      } catch (_) {}
+        try {
+            if (room) await room.disconnect();
+        } catch (_) {}
 
-      room = null;
-      localVideoTrack?.stop(); localVideoTrack = null;
-      localAudioTrack?.stop(); localAudioTrack = null;
+        room = null;
+        isVideoConnecting = false;
 
-      document.getElementById("videoGrid").innerHTML = "";
-      updateVideoStatus(false);
+        document.getElementById("videoGrid").innerHTML = "";
+        updateVideoStatus(false);
+        enableMediaButtons(false);
 
-      if (stompClient) {
-        stompClient.disconnect(() => console.log("STOMP disconnected"));
-        stompClient = null;
-      }
+        if (stompClient) {
+            stompClient.disconnect();
+            stompClient = null;
+        }
 
-      isVideoConnecting = false;
-      videoStarted = false;
-
-      updateConnectionStatus(false);
-      addChatMessage("세션에서 퇴장했습니다.", "system");
+        updateConnectionStatus(false);
+        addChatMessage("세션에서 퇴장했습니다.", "system");
     }
 
     // ---------------------------
     // STATUS UI
     // ---------------------------
     function updateConnectionStatus(connected) {
-      const statusDiv = document.getElementById("connectionStatus");
-      const connectBtn = document.getElementById("connectBtn");
-      const disconnectBtn = document.getElementById("disconnectBtn");
-      const messageInput = document.getElementById("messageInput");
-      const sendBtn = document.getElementById("sendBtn");
+        const statusDiv = document.getElementById("connectionStatus");
+        const connectBtn = document.getElementById("connectBtn");
+        const disconnectBtn = document.getElementById("disconnectBtn");
+        const messageInput = document.getElementById("messageInput");
+        const sendBtn = document.getElementById("sendBtn");
 
-      if (connected) {
-        statusDiv.className = "status connected";
-        statusDiv.textContent = `✓ 연결됨 (세션: ${currentSessionId})`;
-        connectBtn.disabled = true;
-        disconnectBtn.disabled = false;
-        messageInput.disabled = false;
-        sendBtn.disabled = false;
-      } else {
-        statusDiv.className = "status disconnected";
-        statusDiv.textContent = "✗ 연결 안 됨";
-        connectBtn.disabled = false;
-        disconnectBtn.disabled = true;
-        messageInput.disabled = true;
-        sendBtn.disabled = true;
-      }
+        if (connected) {
+            statusDiv.className = "status connected";
+            statusDiv.textContent = `✓ 연결됨 (세션: ${currentSessionId})`;
+            connectBtn.disabled = true;
+            disconnectBtn.disabled = false;
+            messageInput.disabled = false;
+            sendBtn.disabled = false;
+        } else {
+            statusDiv.className = "status disconnected";
+            statusDiv.textContent = "✗ 연결 안 됨";
+            connectBtn.disabled = false;
+            disconnectBtn.disabled = true;
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+        }
     }
 
     function updateVideoStatus(connected) {
-      const statusDiv = document.getElementById("videoStatus");
-      if (connected) {
-        statusDiv.className = "status connected";
-        statusDiv.textContent = "✓ 화상회의 연결됨";
-      } else {
-        statusDiv.className = "status disconnected";
-        statusDiv.textContent = "✗ 화상회의 미연결";
-      }
+        const statusDiv = document.getElementById("videoStatus");
+        if (connected) {
+            statusDiv.className = "status connected";
+            statusDiv.textContent = "✓ 화상회의 연결됨";
+        } else {
+            statusDiv.className = "status disconnected";
+            statusDiv.textContent = "✗ 화상회의 미연결";
+        }
     }
 
     async function safeJson(resp) {
-      try { return await resp.json(); } catch { return {}; }
+        try { return await resp.json(); } catch { return {}; }
     }
 
     document.getElementById("messageInput").addEventListener("keypress", (e) => {
-      if (e.key === "Enter") sendMessage();
+        if (e.key === "Enter") sendMessage();
     });
 </script>
 </body>
