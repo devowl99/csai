@@ -3,7 +3,9 @@ package com.ssafy.a405.backend.controller.user;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.dto.request.user.UserNicknameUpdateRequest;
 import com.ssafy.a405.backend.dto.request.user.UserWithdrawRequest;
+import com.ssafy.a405.backend.dto.response.user.MyGroupResponse;
 import com.ssafy.a405.backend.repository.UserRepository;
+import com.ssafy.a405.backend.service.user.UserGroupService;
 import com.ssafy.a405.backend.service.user.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,6 +21,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RequiredArgsConstructor
 @Tag(name = "마이페이지", description = "회원 정보 조회 및 수정 API")
 @RestController
@@ -27,6 +31,7 @@ public class UserController {
 
     private final UserService userService;
     private final UserRepository userRepository;
+    private final UserGroupService userGroupService;
 
     // 회원 정보 수정 (닉네임 변경)
     @PatchMapping("/me")
@@ -93,4 +98,35 @@ public class UserController {
 
         return ResponseEntity.noContent().build();
     }
+
+    // 가입한 그룹 목록 보기
+    @GetMapping("/me/groups")
+    @Operation(
+            summary = "내가 가입한 그룹 목록 조회",
+            description = "현재 로그인한 사용자가 가입한 그룹 목록을 조회합니다. 종료된 그룹도 함께 반환됩니다."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "그룹 목록 조회 성공"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음")
+    })
+    public ResponseEntity<List<MyGroupResponse>> getMyGroups() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String email = authentication.getName();
+
+        User user = userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        List<MyGroupResponse> response = userGroupService.getMyGroups(user.getId());
+
+        return ResponseEntity.ok(response);
+    }
+
 }

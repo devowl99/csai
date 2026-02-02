@@ -29,7 +29,7 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     List<GroupMember> findAllByGroupIdWithUserOrderByRoleAndJoinedAt(Long groupId);
 
     // 현재 멤버 수(카운트)
-    long countByGroup_id(Long groupId);
+    long countByGroupId(Long groupId);
 
     // 여러 그룹의 멤버 수를 한 번에 조회 (N+1 방지)
     @Query("select gm.group.id, count(gm) from GroupMember gm where gm.group.id in :groupIds group by gm.group.id")
@@ -41,4 +41,7 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
             Long userId,
             GroupRole role
     );
+
+    // 유저 아이디로 유저의 그룹-멤버 매핑 정보를 가입최신순으로 정렬하여 조회
+    List<GroupMember> findByUserIdOrderByJoinedAtDesc(Long userId);
 }
