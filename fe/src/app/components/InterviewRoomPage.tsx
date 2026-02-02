@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
 import { StompChat } from "@/app/components/StompChat";
@@ -28,6 +29,7 @@ import { useGroups } from "@/app/contexts/GroupContext";
 import { useWebRTC } from "@/app/contexts/WebRTCContext";
 
 import { groupService } from "@/services/groupService";
+import { aiService } from "@/services/aiService";
 import { GroupMember } from "@/types/api";
 
 export function InterviewRoomPage() {
@@ -139,8 +141,66 @@ export function InterviewRoomPage() {
   const [currentTopic, setCurrentTopic] = useState<string>("");
   const [currentQuestion, setCurrentQuestion] = useState<string>("");
 
+  // STT & Analysis State
+  const [sttSocket, setSttSocket] = useState<WebSocket | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<any>(null);
+
   // 사용자가 방장인지 여부 (임시로 true 설정)
   const isHost = true;
+
+  // [New] STT WebSocket Connection & Audio Streaming
+  useEffect(() => {
+    if (!selectedGroupId || !user) return;
+
+    // 1. Connect to AI STT WebSocket
+    const participantId = user.id.toString();
+    const roomId = selectedGroupId.toString();
+    const ws = aiService.connectSTT(roomId, participantId);
+
+    ws.onopen = () => {
+      console.log("[InterviewRoom] STT WebSocket Connected");
+      setSttSocket(ws);
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      console.log("[InterviewRoom] STT Message:", data);
+      // Optional: Show subtitles
+    };
+
+    ws.onerror = (err) => {
+      console.error("[InterviewRoom] STT WebSocket Error:", err);
+    };
+
+    // 2. Start Audio Recording & Streaming
+    let mediaRecorder: MediaRecorder | null = null;
+    let audioStream: MediaStream | null = null;
+
+    const startStreaming = async () => {
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(audioStream, { mimeType: 'audio/webm' });
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+            ws.send(e.data); // Send raw audio chunk
+          }
+        };
+
+        mediaRecorder.start(250); // Send chunks every 250ms
+      } catch (e) {
+        console.error("Failed to start audio streaming", e);
+      }
+    };
+
+    startStreaming();
+
+    return () => {
+      if (ws) ws.close();
+      if (mediaRecorder) mediaRecorder.stop();
+      if (audioStream) audioStream.getTracks().forEach(track => track.stop());
+    };
+  }, [selectedGroupId, user]);
 
   const handleToggleMic = () => {
     setIsMuted(!isMuted);
@@ -167,36 +227,54 @@ export function InterviewRoomPage() {
     setIsEndDialogOpen(true);
   };
 
-  const handleConfirmEnd = () => {
+  const handleConfirmEnd = async () => {
+    if (selectedGroupId) {
+      try {
+        toast.info("AI 면접 분석을 요청중입니다...");
+        // 1. Trigger AI Analysis
+        const result = await aiService.analyzeRoom(selectedGroupId.toString());
+        setAnalysisResult(result);
+
+        // 2. Save Report (Future BE)
+        await aiService.saveReport(result);
+        toast.success("면접 분석이 완료되었습니다!");
+      } catch (e) {
+        console.error("Analysis failed:", e);
+        toast.error("분석 요청 실패 (AI 서버 확인 필요)");
+      }
+    }
+
     leaveRoom();
     setIsEndDialogOpen(false);
     navigateTo("mypage");
   };
 
-  const handleGenerateTopic = () => {
-    // AI를 통한 주제 생성 (임시 로직)
-    const topics = [
-      "자료구조 - 해시테이블의 충돌 해결",
-      "운영체제 - 프로세스와 스레드",
-      "네트워크 - HTTP/HTTPS 프로토콜",
-      "알고리즘 - 정렬 알고리즘 비교",
-      "데이터베이스 - 인덱스 최적화",
-    ];
-    const randomTopic = topics[Math.floor(Math.random() * topics.length)];
-    setCurrentTopic(randomTopic);
+  const handleGenerateTopic = async () => {
+    if (!selectedGroupId) return;
+
+    try {
+      // AI를 통한 주제 생성 (API 연동)
+      const { content } = await aiService.consumeTopic(Number(selectedGroupId));
+      setCurrentTopic(content);
+      toast.success("새로운 주제가 생성되었습니다.");
+    } catch (error) {
+      console.error("Failed to generate topic:", error);
+      toast.error("사용 가능한 주제가 없습니다. 주제를 먼저 생성해주세요.");
+    }
   };
 
-  const handleGenerateQuestion = () => {
-    // AI를 통한 질문 생성 (임시 로직)
-    const questions = [
-      "해시 충돌을 해결하는 방법에는 어떤 것들이 있나요?",
-      "프로세스와 스레드의 차이점을 설명해주세요.",
-      "HTTP와 HTTPS의 차이점은 무엇인가요?",
-      "퀵소트와 머지소트의 시간복잡도를 비교해주세요.",
-      "데이터베이스 인덱스의 장단점은 무엇인가요?",
-    ];
-    const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
-    setCurrentQuestion(randomQuestion);
+  const handleGenerateQuestion = async () => {
+    if (!selectedGroupId) return;
+
+    try {
+      // AI를 통한 질문 생성 (API 연동)
+      const { content } = await aiService.consumeQuestion(Number(selectedGroupId));
+      setCurrentQuestion(content);
+      toast.success("새로운 질문이 생성되었습니다.");
+    } catch (error) {
+      console.error("Failed to generate question:", error);
+      toast.error("사용 가능한 질문이 없습니다. 질문을 먼저 생성해주세요.");
+    }
   };
 
   return (

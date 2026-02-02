@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
@@ -17,11 +17,44 @@ export function SignupPage() {
   const [signupPasswordConfirm, setSignupPasswordConfirm] = useState("");
   const [signupName, setSignupName] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  // Email validation regex (simple standard)
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  useEffect(() => {
+    if (signupEmail && !EMAIL_REGEX.test(signupEmail)) {
+      setEmailError("올바른 이메일 형식이 아닙니다.");
+    } else {
+      setEmailError("");
+    }
+  }, [signupEmail]);
+
+  useEffect(() => {
+    if (signupPassword) {
+      if (signupPassword.length < 6) {
+        setPasswordError("비밀번호는 6자 이상이어야 합니다.");
+      } else if (signupPasswordConfirm && signupPassword !== signupPasswordConfirm) {
+        setPasswordError("비밀번호가 일치하지 않습니다.");
+      } else {
+        setPasswordError("");
+      }
+    } else {
+      setPasswordError("");
+    }
+  }, [signupPassword, signupPasswordConfirm]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    // 이메일 검증
+    if (!EMAIL_REGEX.test(signupEmail)) {
+      setError("올바른 이메일 형식을 입력해주세요.");
+      return;
+    }
 
     // 비밀번호 확인 검증
     if (signupPassword !== signupPasswordConfirm) {
@@ -155,6 +188,7 @@ export function SignupPage() {
                 required
               />
             </div>
+            {passwordError && <p className="text-xs text-red-500 mt-1 ml-1">{passwordError}</p>}
           </div>
 
           <Button type="submit" className="w-full gap-2" disabled={isLoading}>
