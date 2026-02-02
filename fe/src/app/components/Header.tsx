@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, Menu } from "lucide-react";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { NotificationDropdown } from "@/app/components/NotificationDropdown";
 import { useNavigation } from "@/app/contexts/NavigationContext";
@@ -13,7 +13,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/app/components/ui/sheet";
-import { Menu } from "lucide-react";
 
 export function Header() {
   const { isLoggedIn, user, logout } = useAuth();
@@ -27,8 +26,8 @@ export function Header() {
     }
   };
 
-  const handleSignupClick = () => {
-    navigateTo("signup");
+  const handleLoginClick = () => {
+    setIsLoginOpen(true);
   };
 
   const handleMyPageClick = () => {
@@ -52,7 +51,8 @@ export function Header() {
   return (
     <>
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+        {/* [변경 포인트] max-w-6xl로 너비를 확장하여 여유를 적절히 줄였습니다. */}
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <button
             onClick={() => navigateTo("home")}
             className="flex items-center gap-3 hover:opacity-80 transition-opacity"
@@ -60,105 +60,87 @@ export function Header() {
             <Logo className="h-10 w-auto" />
           </button>
 
-          <nav className="hidden md:flex items-center gap-8">
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-12">
             <button
               onClick={() => navigateTo("home")}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-medium"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
             >
               홈
             </button>
             <button
               onClick={() => navigateTo("lobby")}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-medium"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
             >
               스터디 찾기
             </button>
             <button
               onClick={handleRecruitCalendarClick}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-medium"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
             >
               채용달력
             </button>
             <button
               onClick={handleMyPageClick}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-medium"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
             >
               마이페이지
             </button>
           </nav>
 
-          {/* Mobile Menu */}
-          <div className="md:hidden">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="size-6" />
-                  <span className="sr-only">메뉴 열기</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right">
-                <SheetHeader>
-                  <SheetTitle>메뉴</SheetTitle>
-                </SheetHeader>
-                <div className="flex flex-col gap-4 mt-8">
-                  <button
-                    onClick={() => navigateTo("home")}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    홈
-                  </button>
-                  <button
-                    onClick={() => navigateTo("lobby")}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    스터디 찾기
-                  </button>
-                  <button
-                    onClick={handleRecruitCalendarClick}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    채용달력
-                  </button>
-                  <button
-                    onClick={handleMyPageClick}
-                    className="text-left text-lg font-medium text-gray-900 hover:text-primary p-2 rounded-md hover:bg-gray-100"
-                  >
-                    마이페이지
-                  </button>
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
+          {/* Mobile Menu & Right Actions */}
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              {isLoggedIn && (
+                <>
+                  <NotificationDropdown />
+                  <span className="text-sm text-gray-700 hidden lg:inline-block font-semibold">
+                    {user?.nickname || user?.email}님
+                  </span>
+                  <Button variant="outline" size="sm" className="gap-2 border-gray-300 font-medium" onClick={handleLogout}>
+                    <LogOut className="size-4" />
+                    로그아웃
+                  </Button>
+                </>
+              )}
 
-          <div className="flex items-center gap-3">
-            {isLoggedIn && (
-              <>
-                <NotificationDropdown />
-                <span className="text-sm text-gray-600">
-                  {user?.nickname || user?.email}님
-                </span>
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleLogout}
-                >
-                  <LogOut className="size-4" />
-                  로그아웃
+              {!isLoggedIn && (
+                <Button size="sm" className="gap-2 px-6 rounded-full font-bold" onClick={handleLoginClick}>
+                  <LogIn className="size-4" />
+                  로그인
                 </Button>
-              </>
-            )}
+              )}
+            </div>
 
-            {!isLoggedIn && (
-              <Button className="gap-2" onClick={() => setIsLoginOpen(true)}>
-                <LogIn className="size-4" />
-                로그인
-              </Button>
-            )}
+            {/* Mobile Toggle */}
+            <div className="md:hidden">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="text-gray-600">
+                    <Menu className="size-6" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[300px]">
+                  <SheetHeader className="text-left mb-6 border-b pb-4">
+                    <SheetTitle>메뉴</SheetTitle>
+                  </SheetHeader>
+                  <div className="flex flex-col gap-2">
+                    <button onClick={() => { navigateTo("home"); }} className="text-left text-lg font-bold p-4 hover:bg-gray-50 rounded-xl transition-colors">홈</button>
+                    <button onClick={() => { navigateTo("lobby"); }} className="text-left text-lg font-bold p-4 hover:bg-gray-50 rounded-xl transition-colors">스터디 찾기</button>
+                    <button onClick={handleRecruitCalendarClick} className="text-left text-lg font-bold p-4 hover:bg-gray-50 rounded-xl transition-colors">채용달력</button>
+                    <button onClick={handleMyPageClick} className="text-left text-lg font-bold p-4 hover:bg-gray-50 rounded-xl transition-colors">마이페이지</button>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
         </div>
       </header>
 
-      <LoginDialog open={isLoginOpen} onOpenChange={setIsLoginOpen} onSignupClick={handleSignupClick} />
+      <LoginDialog 
+        open={isLoginOpen} 
+        onOpenChange={setIsLoginOpen} 
+      />
     </>
   );
 }

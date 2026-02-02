@@ -21,6 +21,7 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -188,6 +189,102 @@ public class ChatController {
             log.error("잘못된 sessionId 형식: {}", sessionId);
         } catch (Exception e) {
             log.error("WebSocket 해제 처리 중 오류 발생", e);
+        }
+    }
+
+    // 명시적 입장 처리
+    // 클라이언트가 /app/chat.enter 로 메시지를 보내면 호출됨
+    @MessageMapping("/chat.enter")
+    public void enterRoom(@Payload Map<String, Object> payload, SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            // sessionId 추출
+            Object sessionIdObj = payload.get("sessionId");
+            if (sessionIdObj == null) {
+                log.warn("입장 요청에 sessionId가 없습니다.");
+                return;
+            }
+            
+            Long sessionIdLong;
+            try {
+                sessionIdLong = Long.parseLong(sessionIdObj.toString());
+            } catch (NumberFormatException e) {
+                log.warn("잘못된 sessionId 형식: {}", sessionIdObj);
+                return;
+            }
+            
+            // 인증 정보 가져오기
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
+            if (authentication == null || !authentication.isAuthenticated()) {
+                log.warn("인증되지 않은 사용자의 입장 시도");
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            String email = authentication.getName();
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
+            
+            if (userOptional.isEmpty()) {
+                log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            User user = userOptional.get();
+            
+            // 세션 속성에 sessionId 저장 (퇴장 시 사용)
+            headerAccessor.getSessionAttributes().put("sessionId", sessionIdLong.toString());
+            
+            // 1. 이미 같은 방에 참여 중이면 무시 (중복 입장 방지)
+            if (chatRoomService.isParticipating(sessionIdLong, user.getId())) {
+                log.debug("사용자 {} (ID: {})가 이미 세션 {}에 참여 중입니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                return;
+            }
+            
+            // 2. 다른 방에 참여 중이면 자동 퇴장
+            Long currentSessionId = chatRoomService.getCurrentSessionId(user.getId());
+            if (currentSessionId != null && !currentSessionId.equals(sessionIdLong)) {
+                // 이전 방에서 퇴장
+                List<Long> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
+                SystemMessage leaveMessage = SystemMessage.leave(
+                    currentSessionId, user.getId(), user.getNickname(), participants
+                );
+                messagingTemplate.convertAndSend("/topic/room/" + currentSessionId, leaveMessage);
+            }
+            
+            // 3. 새 방 입장 처리 (DB 저장 + 참가자 목록 반환)
+            List<Long> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
+            
+            // 입장 메시지 브로드캐스트
+            SystemMessage enterMessage = SystemMessage.enter(
+                sessionIdLong,
+                user.getId(),
+                user.getNickname(),
+                participants
+            );
+            
+            messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, enterMessage);
+            
+            log.info("사용자 {} (ID: {})가 세션 {}에 입장했습니다. (참가자: {}명)", 
+                user.getNickname(), user.getId(), sessionIdLong, participants.size());
+            
+        } catch (IllegalArgumentException e) {
+            log.error("입장 처리 실패: {}", e.getMessage());
+            try {
+                Long sessionIdLong = Long.parseLong(payload.get("sessionId").toString());
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, e.getMessage());
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
+        } catch (Exception e) {
+            log.error("입장 처리 중 오류 발생", e);
+            try {
+                Long sessionIdLong = Long.parseLong(payload.get("sessionId").toString());
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "입장 처리 중 오류가 발생했습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
         }
     }
 

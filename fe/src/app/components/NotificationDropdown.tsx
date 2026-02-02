@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import {
@@ -7,88 +7,52 @@ import {
   PopoverTrigger,
 } from "@/app/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
-import { Bell, Check, Trash2, ArrowRight } from "lucide-react";
+import { Bell } from "lucide-react";
 import { NotificationItem, Notification } from "@/app/components/NotificationItem";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 
-// Mock notifications
-const MOCK_NOTIFICATIONS: Notification[] = [
-  {
-    id: "1",
-    type: "join_request",
-    title: "새로운 참여 신청",
-    message: "이영희님이 '네이버 백엔드 면접 스터디' 그룹에 참여를 신청했습니다.",
-    timestamp: "5분 전",
-    isRead: false,
-    actionUrl: "/group/1",
-    groupId: "1",
-    userName: "이영희",
-  },
-  {
-    id: "2",
-    type: "join_request",
-    title: "새로운 참여 신청",
-    message: "박민수님이 '카카오 풀스택 준비반' 그룹에 참여를 신청했습니다.",
-    timestamp: "15분 전",
-    isRead: false,
-    actionUrl: "/group/2",
-    groupId: "2",
-    userName: "박민수",
-  },
-  {
-    id: "3",
-    type: "report_ready",
-    title: "AI 분석 보고서 완성",
-    message: "2026-01-21 세션의 AI 분석 보고서가 준비되었습니다. 지금 확인해보세요!",
-    timestamp: "1시간 전",
-    isRead: false,
-    actionUrl: "/mypage?tab=reports",
-  },
-  {
-    id: "5",
-    type: "join_approved",
-    title: "참여 신청이 승인되었습니다",
-    message: "'삼성전자 SW 직군 대비' 그룹 참여 신청이 승인되었습니다. 이제 그룹 활동을 시작할 수 있습니다.",
-    timestamp: "5시간 전",
-    isRead: true,
-    actionUrl: "/group/3",
-    groupId: "3",
-  },
-  {
-    id: "6",
-    type: "join_rejected",
-    title: "참여 신청이 거절되었습니다",
-    message: "'LG CNS 알고리즘 스터디' 그룹 참여 신청이 거절되었습니다. 다른 그룹을 찾아보세요.",
-    timestamp: "1일 전",
-    isRead: false,
-    actionUrl: "/lobby",
-  },
-];
+import { notificationService } from "@/services/notificationService";
+
+// Mock notifications removed - using service instead
 
 export function NotificationDropdown() {
   const { navigateTo, setSelectedGroupId } = useNavigation();
-  const [notifications, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  // Load notifications on mount
+  useEffect(() => {
+    loadNotifications();
+  }, []);
 
-  const handleMarkAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
+  const loadNotifications = async () => {
+    try {
+      const data = await notificationService.getNotifications();
+      setNotifications(data);
+    } catch (error) {
+      console.error("Failed to load notifications:", error);
+    }
   };
 
-  const handleMarkAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+
+
+  const handleMarkAsRead = async (id: string) => {
+    try {
+      await notificationService.markAsRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+    } catch (error) {
+      console.error("Failed to mark as read", error);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const handleClearAll = () => {
-    if (confirm("모든 알림을 삭제하시겠습니까?")) {
-      setNotifications([]);
+  const handleDelete = async (id: string) => {
+    try {
+      await notificationService.deleteNotification(id);
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } catch (error) {
+      console.error("Failed to delete notification", error);
     }
   };
 
@@ -134,21 +98,18 @@ export function NotificationDropdown() {
     }
   };
 
-  const handleViewAll = () => {
-    navigateTo("notifications");
-    setIsOpen(false);
-  };
 
-  const unreadNotifications = notifications.filter((n) => !n.isRead);
+
+
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="relative">
           <Bell className="size-5" />
-          {unreadCount > 0 && (
+          {notifications.filter((n) => !n.isRead).length > 0 && (
             <Badge className="absolute -top-1 -right-1 size-5 p-0 flex items-center justify-center text-xs bg-red-500">
-              {unreadCount > 9 ? "9+" : unreadCount}
+              {notifications.filter((n) => !n.isRead).length > 9 ? "9+" : notifications.filter((n) => !n.isRead).length}
             </Badge>
           )}
         </Button>
