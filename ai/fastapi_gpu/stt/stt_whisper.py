@@ -1,42 +1,48 @@
 # stt_whisper.py
+import os
+import threading
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
 
-_ASR_PIPE = None
+_ASR_PIPES: dict[str, object] = {}
+_ASR_LOCK = threading.Lock()
 
 def get_asr_pipe(language: str = "ko"):
-    global _ASR_PIPE
-    if _ASR_PIPE is not None:
-        return _ASR_PIPE
+    # ✅ language별 캐시 (필요없으면 language 무시하고 단일로 해도 됨)
+    with _ASR_LOCK:
+        if language in _ASR_PIPES:
+            return _ASR_PIPES[language]
 
-    device = "cuda:0" if torch.cuda.is_available() else "cpu"
-    torch_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+        use_cuda = torch.cuda.is_available()
+        device_str = "cuda:0" if use_cuda else "cpu"
+        pipe_device = 0 if use_cuda else -1
+        dtype = torch.float16 if use_cuda else torch.float32
 
-    model_id = "openai/whisper-medium"
-    # model_id = "seastar105/whisper-medium-komixv2"
+        model_id = os.getenv("WHISPER_MODEL_ID", "openai/whisper-medium")
 
-    model = AutoModelForSpeechSeq2Seq.from_pretrained(
-        model_id,
-        torch_dtype=torch_dtype,          # ✅ cuda면 float16
-        low_cpu_mem_usage=True,
-    ).to(device)
+        # ✅ 레이스 방지: 로드 전체가 락 안에서 실행됨
+        model = AutoModelForSpeechSeq2Seq.from_pretrained(
+            model_id,
+            dtype=dtype,                 # ✅ torch_dtype 말고 dtype
+            low_cpu_mem_usage=False,     # ✅ meta 경로 회피
+            device_map=None,             # ✅ auto 금지
+        )
 
-    processor = AutoProcessor.from_pretrained(model_id)
+        # ✅ 여기까지 락 안에서 진행 (중요)
+        model.to(device_str)
 
-    # ✅ 우리는 VAD로 segment 만들어서 넣으니까 chunking은 끄는 걸 권장
-    # (원하면 chunk_length_s를 유지해도 되지만, 지연이 늘 수 있음)
-    _ASR_PIPE = pipeline(
-        "automatic-speech-recognition",
-        model=model,
-        tokenizer=processor.tokenizer,
-        feature_extractor=processor.feature_extractor,
-        # chunk_length_s=30,   # ⛔ 스트리밍 segment 기반이면 보통 끄는 게 낫다
-        batch_size=8,         # GPU면 8~16, CPU면 1~2 권장
-        torch_dtype=torch_dtype,
-        generate_kwargs={
-            "language": language,
-            "task": "transcribe",
-        },
-        device=device,
-    )
-    return _ASR_PIPE
+        processor = AutoProcessor.from_pretrained(model_id)
+
+        asr = pipeline(
+            "automatic-speech-recognition",
+            model=model,
+            tokenizer=processor.tokenizer,
+            feature_extractor=processor.feature_extractor,
+            batch_size=8 if use_cuda else 1,
+            device=pipe_device,
+            generate_kwargs={"language": language, "task": "transcribe"},
+            # ⚠ pipeline 쪽 warning은 버전에 따라 남을 수 있음(기능엔 영향 없음)
+        )
+
+        _ASR_PIPES[language] = asr
+        return asr
