@@ -3,9 +3,11 @@ package com.ssafy.a405.backend.controller.user;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.dto.request.user.UserNicknameUpdateRequest;
 import com.ssafy.a405.backend.dto.request.user.UserWithdrawRequest;
+import com.ssafy.a405.backend.dto.response.report.MySavedReportResponse;
 import com.ssafy.a405.backend.dto.response.user.MyGroupResponse;
 import com.ssafy.a405.backend.dto.response.user.MyJoinRequestResponse;
 import com.ssafy.a405.backend.repository.UserRepository;
+import com.ssafy.a405.backend.service.report.ReportService;
 import com.ssafy.a405.backend.service.user.UserGroupService;
 import com.ssafy.a405.backend.service.user.UserJoinRequestService;
 import com.ssafy.a405.backend.service.user.UserService;
@@ -35,6 +37,7 @@ public class UserController {
     private final UserRepository userRepository;
     private final UserJoinRequestService userJoinRequestService;
     private final UserGroupService userGroupService;
+    private final ReportService reportService;
 
     // 회원 정보 수정 (닉네임 변경)
     @PatchMapping("/me")
@@ -158,6 +161,38 @@ public class UserController {
 
         List<MyJoinRequestResponse> response
                 = userJoinRequestService.getMyPendingJoinRequests(user.getId());
+
+        return ResponseEntity.ok(response);
+    }
+
+    // 저장한 보고서 조회
+    @GetMapping("/me/reports")
+    @Operation(
+            summary = "내가 저장한 보고서 목록 조회",
+            description = "현재 로그인한 사용자가 저장한 보고서를 조회합니다. groupId로 필터링할 수 있습니다."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "저장된 보고서 목록 조회 성공"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음")
+    })
+    public ResponseEntity<List<MySavedReportResponse>> getMySavedReports(
+            @RequestParam(required = false) Long groupId
+    ) {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        String email = authentication.getName();
+
+        User user = userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        List<MySavedReportResponse> response
+                = reportService.getMySavedReports(user.getId(), groupId);
 
         return ResponseEntity.ok(response);
     }
