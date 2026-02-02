@@ -2,11 +2,15 @@ package com.ssafy.a405.backend.service.group;
 
 import com.ssafy.a405.backend.domain.entity.*;
 import com.ssafy.a405.backend.domain.enums.GroupRole;
+import com.ssafy.a405.backend.domain.enums.JoinStatus;
+import com.ssafy.a405.backend.domain.enums.NotificationType;
 import com.ssafy.a405.backend.dto.request.group.CreateGroupRequest;
 import com.ssafy.a405.backend.dto.response.group.GroupPageResponse;
 import com.ssafy.a405.backend.dto.response.group.GroupSummaryResponse;
 import com.ssafy.a405.backend.repository.*;
+import com.ssafy.a405.backend.service.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +27,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class GroupService {
 
         private final StudyGroupRepository studyGroupRepository;
@@ -33,6 +38,121 @@ public class GroupService {
         private final JobRepository jobRepository;
         private final ReportRepository reportRepository;
         private final GroupAuthorizationService groupAuthorizationService;
+        private final GroupJoinRequestRepository groupJoinRequestRepository;
+        private final NotificationService notificationService;
+
+        /**
+         * 그룹 가입 신청
+         */
+        public void requestJoin(Long groupId, Long userId) {
+                // 1) 신청자 조회
+                User requester = userRepository.findById(userId)
+                                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
+
+                // 2) 그룹 조회
+                StudyGroup group = studyGroupRepository.findActiveByIdWithLeader(groupId)
+                                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 그룹입니다."));
+
+                // 3) 검증
+                // - 이미 멤버인지
+                if (groupMemberRepository.existsByGroup_IdAndUser_Id(groupId, userId)) {
+                        throw new IllegalArgumentException("이미 가입된 그룹입니다.");
+                }
+                // - 이미 대기 중인 신청이 있는지
+                if (groupJoinRequestRepository.existsByGroup_IdAndRequester_IdAndJoinStatus(groupId, userId,
+                                JoinStatus.PENDING)) {
+                        throw new IllegalArgumentException("이미 가입 승인 대기 중입니다.");
+                }
+                // - 정원 초과 여부
+                long currentCount = groupMemberRepository.countByGroupId(groupId);
+                log.info("Group join request check - GroupId: {}, currentMembers: {}, maxMembers: {}",
+                                groupId, currentCount, group.getMaxMembers());
+
+                if (currentCount >= group.getMaxMembers()) {
+                        throw new IllegalArgumentException("그룹 정원이 가득 찼습니다.");
+                }
+
+                // 4) 신청서 저장
+                GroupJoinRequest joinRequest = GroupJoinRequest.create(group, requester);
+                groupJoinRequestRepository.save(joinRequest);
+
+                // 5) 리더에게 알림 전송
+                notificationService.send(
+                                group.getLeader(),
+                                requester,
+                                NotificationType.JOIN_REQUEST,
+                                String.format("%s님이 '%s' 그룹에 참여를 신청했습니다.", requester.getNickname(), group.getTitle()),
+                                joinRequest.getId());
+        }
+
+        /**
+         * 가입 신청 승인
+         */
+        public void approveJoinRequest(Long requestId, Long leaderUserId) {
+                // 1) 신청서 조회
+                GroupJoinRequest joinRequest = groupJoinRequestRepository.findById(requestId)
+                                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 신청서입니다."));
+
+                // 2) 권한 체크 (리더인지)
+                groupAuthorizationService.assertLeader(joinRequest.getGroup().getId(), leaderUserId);
+
+                // 3) 상태 검증
+                if (joinRequest.getJoinStatus() != JoinStatus.PENDING) {
+                        throw new IllegalStateException("대기 중인 신청서만 처리할 수 있습니다.");
+                }
+
+                // 4) 정원 체크
+                long currentCount = groupMemberRepository.countByGroupId(joinRequest.getGroup().getId());
+                if (currentCount >= joinRequest.getGroup().getMaxMembers()) {
+                        throw new IllegalArgumentException("그룹 정원이 가득 차서 승인할 수 없습니다.");
+                }
+
+                // 5) 승인 처리
+                User leader = userRepository.getReferenceById(leaderUserId);
+                joinRequest.approve(leader);
+
+                // 6) 그룹 멤버 추가
+                GroupMember newMember = GroupMember.create(joinRequest.getGroup(), joinRequest.getRequester(),
+                                GroupRole.MEMBER);
+                groupMemberRepository.save(newMember);
+
+                // 7) 신청자에게 알림 전송
+                notificationService.send(
+                                joinRequest.getRequester(),
+                                leader,
+                                NotificationType.JOIN_APPROVED,
+                                String.format("'%s' 그룹 가입 신청이 승인되었습니다!", joinRequest.getGroup().getTitle()),
+                                joinRequest.getId());
+        }
+
+        /**
+         * 가입 신청 거절
+         */
+        public void rejectJoinRequest(Long requestId, Long leaderUserId) {
+                // 1) 신청서 조회
+                GroupJoinRequest joinRequest = groupJoinRequestRepository.findById(requestId)
+                                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 신청서입니다."));
+
+                // 2) 권한 체크
+                groupAuthorizationService.assertLeader(joinRequest.getGroup().getId(), leaderUserId);
+
+                // 3) 상태 검증
+                if (joinRequest.getJoinStatus() != JoinStatus.PENDING) {
+                        throw new IllegalStateException("대기 중인 신청서만 처리할 수 있습니다.");
+                }
+
+                // 4) 거절 처리
+                User leader = userRepository.getReferenceById(leaderUserId);
+                joinRequest.reject(leader);
+
+                // 5) 신청자에게 알림 전송
+                notificationService.send(
+                                joinRequest.getRequester(),
+                                leader,
+                                NotificationType.JOIN_REJECTED,
+                                String.format("'%s' 그룹 가입 신청이 거절되었습니다.", joinRequest.getGroup().getTitle()),
+                                joinRequest.getId());
+        }
 
         /**
          * 그룹 생성

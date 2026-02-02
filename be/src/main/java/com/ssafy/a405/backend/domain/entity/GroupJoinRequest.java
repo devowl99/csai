@@ -38,4 +38,25 @@ public class GroupJoinRequest {
 
     @Column(name = "decided_at")
     private LocalDateTime decidedAt;
+
+    public static GroupJoinRequest create(StudyGroup group, User requester) {
+        GroupJoinRequest request = new GroupJoinRequest();
+        request.group = group;
+        request.requester = requester;
+        request.joinStatus = JoinStatus.PENDING;
+        request.createdAt = LocalDateTime.now();
+        return request;
+    }
+
+    public void approve(User decider) {
+        this.decider = decider;
+        this.joinStatus = JoinStatus.APPROVED;
+        this.decidedAt = LocalDateTime.now();
+    }
+
+    public void reject(User decider) {
+        this.decider = decider;
+        this.joinStatus = JoinStatus.REJECTED;
+        this.decidedAt = LocalDateTime.now();
+    }
 }

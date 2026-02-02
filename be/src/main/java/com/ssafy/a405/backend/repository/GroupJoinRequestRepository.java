@@ -13,4 +13,5 @@ public interface GroupJoinRequestRepository extends JpaRepository<GroupJoinReque
             Long requesterId,
             JoinStatus joinStatus
     );
+    boolean existsByGroup_IdAndRequester_IdAndJoinStatus(Long groupId, Long requesterId, JoinStatus joinStatus);
 }
