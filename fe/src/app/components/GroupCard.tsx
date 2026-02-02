@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { toast } from "sonner";
 import { Card } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -53,7 +54,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
     // 로그인 체크
     if (!isLoggedIn) {
-      alert("로그인이 필요합니다.");
+      toast.error("로그인이 필요합니다.");
       if (onLoginRequired) {
         onLoginRequired();
       }
@@ -62,13 +63,13 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
     // 모집 완료 체크
     if (isFull) {
-      alert("모집이 완료된 그룹입니다.");
+      toast.warning("모집이 완료된 그룹입니다.");
       return;
     }
 
     // 진행 중 체크
     if (isInProgress) {
-      alert("이미 진행 중인 그룹입니다.");
+      toast.warning("이미 진행 중인 그룹입니다.");
       return;
     }
 

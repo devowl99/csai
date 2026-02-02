@@ -27,6 +27,21 @@ export const aiService = {
     },
 
     /**
+     * AI 주제 1개 소비 (랜덤으로 미사용 주제 가져오기)
+     * POST /api/groups/{groupId}/topics/consume
+     */
+    async consumeTopic(groupId: number): Promise<{
+        topicId: number;
+        content: string;
+    }> {
+        if (config.features.useMockData) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return { topicId: 101, content: "Mock Topic: Explain DI in Spring" };
+        }
+        return apiPost<{ topicId: number; content: string; }>(`/api/groups/${groupId}/topics/consume`);
+    },
+
+    /**
      * AI 질문 생성 요청
      * POST /api/groups/{groupId}/questions
      */
@@ -46,6 +61,11 @@ export const aiService = {
         questionId: number;
         content: string;
     }> {
+        if (config.features.useMockData) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return { questionId: 202, content: "Mock Question: What is N+1 problem?" };
+        }
+
         const response = await apiPost<{
             questionId: number;
             content: string;
