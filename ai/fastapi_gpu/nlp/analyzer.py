@@ -6,6 +6,48 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from config import NLP
+# nlp/analyzer.py
+from dataclasses import dataclass
+from typing import Any, Dict, List
+
+@dataclass
+class AnalysisResult:
+    room_id: str
+    participants: List[str]
+    full_transcript: str
+    sentiment: Dict[str, Any]
+    intent: Dict[str, Any]
+
+    @property
+    def aggregate(self) -> Dict[str, Any]:
+        """
+        ✅ Backward-compatible aggregate for older code/tests.
+        """
+        return {
+            "sentiment": (self.sentiment or {}).get("aggregate", {}),
+            "intent": {
+                "top_labels": (self.intent or {}).get("top_labels", []),
+                "num_sentences": (self.intent or {}).get("num_sentences", 0),
+            },
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        sentiment_series = (self.sentiment or {}).get("series", [])
+        return {
+            "room_id": self.room_id,
+            "participants": self.participants,
+            "full_transcript": self.full_transcript,
+
+            # ✅ 기존/신규 둘 다 유지
+            "sentiment": self.sentiment,
+            "intent": self.intent,
+
+            # ✅ 테스트(구스키마) 호환
+            "chunks": sentiment_series,
+
+            # ✅ 기존 코드 호환
+            "aggregate": self.aggregate,
+        }
 
 # -----------------------------
 # Utils
@@ -30,7 +72,7 @@ def normalize_whitespace(s: str) -> str:
 def split_into_sentences(text: str) -> List[str]:
     """
     KR/EN 섞인 텍스트에서 가볍게 문장 분리.
-    - 완벽한 문장 분리는 아니지만 의도 라벨링 용도로 충분한 수준
+    - lookbehind 제거(파이썬 re 제약 회피)
     """
     text = normalize_whitespace(text)
     if not text:
@@ -39,13 +81,34 @@ def split_into_sentences(text: str) -> List[str]:
     # 줄바꿈을 문장 경계로도 취급
     text = re.sub(r"\n+", "\n", text)
 
-    # 마침표/물음표/느낌표 + 공백/줄바꿈 기준 split
-    # (한국어 종결 + 따옴표 등도 완벽하진 않음)
-    parts = re.split(r"(?<=[\.\?\!]|[다요죠]\s*[\.\?\!]?)(?:\s+|\n+)", text)
+    # 문장 종결 후보:
+    # 1) . ? !
+    # 2) (다/요/죠) + (옵션: 공백/구두점) 형태를 대략 지원
+    # 구분자를 캡처해서 split → (본문, 구분자) 페어로 재조립
+    parts = re.split(r"([\.!\?]+(?:\s+|\n+|$)|[다요죠](?:\s*[\.!\?])?(?:\s+|\n+|$))", text)
 
-    # 너무 공격적 분리가 될 수 있어 길이 필터만 적용
-    sents = [p.strip() for p in parts if p and p.strip()]
+    sents: List[str] = []
+    buf = ""
+
+    for i, p in enumerate(parts):
+        if not p:
+            continue
+        if i % 2 == 0:
+            # 본문
+            buf = p
+        else:
+            # 구분자(종결부)
+            sent = (buf + p).strip()
+            if sent:
+                sents.append(sent)
+            buf = ""
+
+    tail = buf.strip()
+    if tail:
+        sents.append(tail)
+
     return sents
+
 
 
 def chunk_text_by_tokens(
@@ -160,22 +223,6 @@ class HFClassifier:
 
 
 # -----------------------------
-# Result schemas
-# -----------------------------
-@dataclass
-class AnalysisResult:
-    room_id: str
-    participants: List[str]
-    full_transcript: str
-
-    # Sentiment: chunk 시계열(그래프용)
-    sentiment: Dict[str, Any]
-
-    # Intent: 문장/스팬 라벨링(라벨만 붙이는 용도)
-    intent: Dict[str, Any]
-
-
-# -----------------------------
 # Analyzer
 # -----------------------------
 class Analyzer:
@@ -211,8 +258,19 @@ class Analyzer:
                 continue
 
         self.intent = HFClassifier.load(intent_repo, device=str(self.device), id2label_override=intent_override)
-        self.sentiment = HFClassifier.load(sentiment_repo, device=str(self.device))
 
+        sent_override: dict[int, str] = {}
+        for k, v in getattr(NLP, "SENTIMENT_ID2LABEL", {}).items():
+            try:
+                sent_override[int(k)] = v
+            except Exception:
+                pass
+
+        self.sentiment = HFClassifier.load(
+            sentiment_repo,
+            device=str(self.device),
+            id2label_override=sent_override if sent_override else None,
+        )
         # sentiment label order: 모델 id2label을 기반으로 기본 순서 결정
         if sentiment_label_order is None:
             # model.config.id2label 기준 (0..n-1) 순서
