@@ -40,10 +40,24 @@ services:
       - "8080:8080"
     volumes:
       # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
-      - ~/app/config/application.yml:/app/resources/application.yml
+      - /var/jenkins_home/workspace/CS-AI-Deploy/config/application.yml:/app/config/application.yml
+    entrypoint: [
+      "java", 
+      "-jar", 
+      "app.jar", 
+      "--spring.config.location=file:/app/config/application.yml"
+    ]
     environment:
       - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER}
       - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD}
+      - AI_SERVER_BASE_URL=${AI_SERVER_BASE_URL}
+      - APP_PUBLIC_BASE_URL=${APP_PUBLIC_BASE_URL}
+
+      - AI_SERVER_INTERNAL_TOKEN=${AI_SERVER_INTERNAL_TOKEN}
+
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=create
 
   # 4. AI Server (FastAPI)
   ai:
@@ -52,16 +66,22 @@ services:
     restart: always
     ports:
       - "8000:8000"
-    env_file:
-      - .env # .env에 적힌 API 키 등을 AI 컨테이너가 읽어오게 함
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GMS_BASE_URL=${GMS_BASE_URL}
+      - TZ=${TZ}
 
   # 5. Frontend (Vue.js)
   fe:
     image: ${DOCKER_HUB_ID}/csai-fe:latest
-    container_name: vue_fe
+    container_name: react_fe
     restart: always
     ports:
-      - "80:80"
+      - "3000:80"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+      VITE_WS_URL: ${VITE_WS_URL}
+      VITE_AI_API_URL: ${VITE_AI_API_URL}
 
   # 6. LiveKit Server
   # ⚠️ 포트 제한 대응: 교육기관 WiFi에서 8000~8999 포트만 개방됨

@@ -31,11 +31,18 @@ export interface LoginRequest {
     password: string;
 }
 
+// 백엔드 통신용 사용자 정보 (userId 사용)
+export interface BackendUser {
+    userId: number;
+    email: string;
+    nickname: string;
+    profileUrl?: string;
+}
+
 export interface LoginResponse {
     success: true;
-    data: {
-        user: User;
-    };
+    message: string;
+    user: BackendUser;
 }
 
 export interface SignupRequest {
@@ -133,8 +140,97 @@ export interface GroupDetailResponse {
     }[];
 
     recentMemoCount: number;
+
+    // AI 분석 보고서 (백엔드 업데이트로 추가됨)
+    recentReports?: {
+        reportId: number;
+        title: string;
+        date: string;
+        durationMinutes: number;
+    }[];
+
+    recentReportCount?: number;
+
     canCreateMemo: boolean;
     canLeaveGroup: boolean;
+}
+
+// ============================================
+// 메모 관련 타입
+// ============================================
+
+export interface Memo {
+    memoId: number;
+    authorId: number;
+    authorNickname: string;
+    content: string;
+    createdAt: string;
+    editable: boolean; // 현재 사용자가 수정 가능한지 여부
+}
+
+export interface CreateMemoRequest {
+    content: string;
+}
+
+export interface UpdateMemoRequest {
+    content: string;
+}
+
+export interface MemoListResponse {
+    memos: Memo[];
+    totalCount: number;
+    hasNext: boolean;
+}
+
+// ============================================
+// AI 관련 타입
+// ============================================
+
+export interface AITopic {
+    id: number;
+    content: string;
+}
+
+export interface AIQuestion {
+    id: number;
+    content: string;
+}
+
+// ============================================
+// 보고서 관련 타입
+// ============================================
+
+export interface ReportSummary {
+    reportId: number;
+    title: string;
+    date: string;
+    durationMinutes: number;
+}
+
+export interface ReportListResponse {
+    content: ReportSummary[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+}
+
+// ============================================
+// 페이지네이션 공통 타입
+// ============================================
+
+export interface PageResponse<T> {
+    content: T[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+    last: boolean;
+    first: boolean;
 }
 
 // ============================================
