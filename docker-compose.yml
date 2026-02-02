@@ -35,6 +35,7 @@ services:
     depends_on:
       - db
       - redis
+      - livekit
     ports:
       - "8080:8080"
     volumes:
@@ -83,6 +84,24 @@ services:
       VITE_WS_URL: ${VITE_WS_URL}
       VITE_AI_API_URL: ${VITE_AI_API_URL}
 
+  # 6. LiveKit Server
+  # ⚠️ 포트 제한 대응: 교육기관 WiFi에서 8000~8999 포트만 개방됨
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livekit_server
+    restart: always
+    command: ["--config", "/etc/livekit.yaml"]
+    ports:
+      - "8880:8880"  # HTTP/WebSocket signaling (7880 → 8880)
+      - "8881:8881/tcp"  # ICE over TCP (7881 → 8881)
+      - "8882:8882/udp"  # ICE UDP (7882 → 8882)
+    environment:
+      - LIVEKIT_KEYS=${LIVEKIT_KEYS}
+    volumes:
+      - livekit-data:/var/lib/livekit
+      - ./be/livekit.yaml:/etc/livekit.yaml:ro
+
 volumes:
   mysql-data:
   redis-data:
+  livekit-data:
