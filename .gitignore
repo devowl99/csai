@@ -54,6 +54,7 @@ ai/*.pyc
 # Docker
 ################################
 docker-compose.override.yml
+.env
 
 ################################
 # Generated sources
