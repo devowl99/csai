@@ -55,6 +55,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .permitAll() // Swagger UI 허용
+                        .requestMatchers("/api/notifications/**").permitAll() // SSE 및 알림 테스트용 허용
                         .anyRequest().authenticated() // 나머지는 인증 필요
                 );
 
