@@ -22,7 +22,7 @@ public class GroupJoinRequest {
     private User requester;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "decider_id")
+    @JoinColumn(name = "decider_i1d")
     private User decider;
 
     @ManyToOne(fetch = FetchType.LAZY)
