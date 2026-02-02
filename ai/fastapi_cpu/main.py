@@ -163,7 +163,6 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
         jobs[job_id].started_at = _now_iso()
 
     try:
-        print(f"DEBUG: AI 생성 시작 (모델: gpt-4o-mini)") # 로그 출력 추가
         client = get_ai_client()
         user_payload = make_user_prompt(QUESTION_USER_PROMPT, req.jobs)
 
@@ -184,7 +183,6 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
                 },
             )
         )
-        print(f"DEBUG: AI 응답 수신 완료") # 성공 로그 추가
 
         raw = _safe_json_text(resp.output_text).strip()
         decoder = json.JSONDecoder()
@@ -207,7 +205,6 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
             jobs[job_id].result = {"questions": questions}
 
     except Exception as e:
-        print(f"❌ ERROR 발생: {repr(e)}")
         err = repr(e)
         try:
             callback_body = QuestionsCallbackBody(
