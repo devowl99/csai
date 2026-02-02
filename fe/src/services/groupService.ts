@@ -1,5 +1,5 @@
 import { apiPost, apiGet } from '@/lib/api';
-import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse } from '@/types/api';
+import { CreateGroupRequest, CreateGroupResponse, Group, GroupDetail, GroupMember, GroupDetailResponse, ReportListResponse } from '@/types/api';
 import { config } from '@/config';
 
 // ============================================
@@ -114,7 +114,14 @@ export const groupService = {
             });
         }
 
-        return apiGet<Group[]>('/api/groups');
+        const response = await apiGet<Group[] | { content: Group[] }>('/api/groups');
+
+        // Handle paginated response (Spring Page<T>)
+        if ('content' in response && Array.isArray(response.content)) {
+            return response.content;
+        }
+
+        return Array.isArray(response) ? response : [];
     },
 
     /**
@@ -130,7 +137,7 @@ export const groupService = {
             id: String(response.groupId),
             title: response.title,
             description: response.description,
-            categories: response.jobTags, // jobTags -> categories 매핑
+            categories: response.jobTags || [], // jobTags -> categories 매핑
             currentMembers: response.currentMemberCount,
             maxMembers: response.maxMembers,
             createdBy: response.leader.nickname,
@@ -236,5 +243,120 @@ export const groupService = {
         }
 
         return apiPost<void>(`/api/groups/${groupId}/leave`);
+    },
+
+    /**
+     * 그룹 미리보기 (메인 페이지용)
+     * 최신 생성된 그룹 6개 조회
+     * @returns 그룹 6개 배열
+     * @throws {ApiError} 조회 실패 시
+     */
+    async getGroupPreview(): Promise<Group[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
+            });
+        }
+
+        const response = await apiGet<Group[]>('/api/groups/preview');
+        return Array.isArray(response) ? response : [];
+    },
+
+    /**
+     * 그룹 삭제 (리더 전용)
+     * @param groupId - 삭제할 그룹 ID
+     * @returns void (성공 시 아무것도 반환하지 않음)
+     * @throws {ApiError} 권한 없음 또는 그룹 없음
+     */
+    async deleteGroup(groupId: string): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve, reject) => {
+                setTimeout(() => {
+                    const groupIndex = MOCK_GROUPS.findIndex(g => g.id === groupId);
+                    if (groupIndex === -1) {
+                        reject(new Error("Group not found"));
+                        return;
+                    }
+                    MOCK_GROUPS.splice(groupIndex, 1);
+                    resolve();
+                }, 500);
+            });
+        }
+
+        return apiPost<void>(`/api/groups/${groupId}`, undefined, { method: 'DELETE' });
+    },
+
+    /**
+     * 그룹 AI 분석 보고서 목록 조회
+     * @param groupId - 그룹 ID
+     * @param page - 페이지 번호 (0부터 시작)
+     * @param size - 페이지 크기
+     * @returns 보고서 목록 및 총 개수
+     * @throws {ApiError} 그룹 멤버가 아니거나 그룹이 존재하지 않음
+     */
+    async getGroupReports(
+        groupId: string,
+        page: number = 0,
+        size: number = 10
+    ): Promise<{
+        reports: {
+            id: string;
+            title: string;
+            sessionDate: string;
+            duration: string;
+        }[];
+        totalCount: number;
+    }> {
+        if (config.features.useMockData) {
+            // Mock: 백엔드 API 없을 때 임시 데이터
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    resolve({
+                        reports: [],
+                        totalCount: 0
+                    });
+                }, 300);
+            });
+        }
+
+        const response = await apiGet<ReportListResponse>(
+            `/api/groups/${groupId}/reports?page=${page}&size=${size}`
+        );
+
+        return {
+            reports: response.content.map(r => ({
+                id: String(r.reportId),
+                title: r.title,
+                sessionDate: new Date(r.date).toLocaleString('ko-KR', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+                duration: `${r.durationMinutes}분`
+            })),
+            totalCount: response.totalElements
+        };
+    },
+
+    /**
+     * 내가 참여한 그룹 목록 조회
+     * Mock 모드: MOCK_GROUPS 중 내가 참여한 것(로직상 구현)
+     * @returns 참여 중인 그룹 목록
+     */
+    async getUserGroups(): Promise<Group[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기 or
+                    // MOCK_GROUPS 전체 리턴 (단순화) - 원본 MyPage도 MOCK_GROUPS 전체를 뿌리고 있었음
+                    resolve(MOCK_GROUPS); // MyPage 로직 유지
+                }, 500);
+            });
+        }
+
+        // 실제 API: /api/users/me/groups (예상 endpoint)
+        return apiGet<Group[]>('/api/users/me/groups');
     }
 };

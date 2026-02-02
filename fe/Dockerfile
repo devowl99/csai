@@ -1,32 +1,19 @@
-# Stage 1: Build the React application
-FROM node:20-alpine AS builder
-
-# Set working directory
+# 1단계: 빌드 (Node.js)
+FROM node:18-alpine AS build-stage
 WORKDIR /app
-
-# Copy package files
-COPY package.json package-lock.json ./
-
-# Install dependencies (ci ensures exact versions from lock file)
-RUN npm ci
-
-# Copy source code
+COPY package*.json ./
+RUN npm install
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Stage 2: Serve with Nginx
-FROM nginx:alpine
+# 2단계: 실행 (Nginx)
+FROM nginx:stable-alpine
 
-# Copy built assets from builder stage
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copy custom Nginx configuration
+# 위에서 만든 nginx.conf를 Nginx 기본 설정 위치에 덮어씌웁니다.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Expose port 80
-EXPOSE 80
+# 빌드 결과물을 복사합니다 (Vite 기준 dist, CRA 기준 build)
+COPY --from=build-stage /app/dist /usr/share/nginx/html
 
-# Start Nginx
+EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

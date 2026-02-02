@@ -16,7 +16,10 @@ public record AITopicGenerateRequest(
     @Builder
     public record JobPayload(
             Long jobId,
-            String jobName,
-            List<String> competencies
+            String highLevel, // 대분류
+            String midLevel, // 중분류
+            String lowLevel, // 소분류
+            String jobName, // 직무명
+            List<String> competencies // 직무 역량 목록
     ) {}
 }

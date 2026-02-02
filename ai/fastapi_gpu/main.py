@@ -14,7 +14,10 @@ from typing import Optional, Dict, Any, Literal
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 
-from stt_process import stt_processing_thread  # 너 파일명이 stt.py면 이렇게. stt_process.py면 바꿔줘.
+from stt.stt_process import stt_processing_thread
+from config import NLP
+from nlp.analyzer import Analyzer
+
 
 # -----------------------------
 # Settings
@@ -25,23 +28,25 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 ROOM_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 PARTICIPANT_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 
+
 def _validate_id(value: str, pattern: re.Pattern, name: str) -> str:
     if not value or not pattern.match(value):
         raise HTTPException(status_code=400, detail=f"Invalid {name}. Use [A-Za-z0-9_-], 1~64 chars.")
     return value
 
+
 def _now_iso() -> str:
     return datetime.utcnow().isoformat(timespec="milliseconds") + "Z"
 
+
 def _log_path(room_id: str, participant_id: str) -> Path:
-    # 경로 traversal 방지: room_id/participant_id는 정규식 검증 통과한 값만 사용
     d = LOG_DIR / room_id
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{participant_id}.jsonl"
 
 
 # -----------------------------
-# Session / Job registries
+# Session registry
 # -----------------------------
 @dataclass
 class Session:
@@ -59,7 +64,8 @@ sessions_lock = threading.Lock()
 sessions: dict[str, Session] = {}
 
 file_locks_lock = threading.Lock()
-file_locks: dict[Path, threading.Lock] = {}  # 파일별 lock
+file_locks: dict[Path, threading.Lock] = {}
+
 
 def _get_file_lock(path: Path) -> threading.Lock:
     with file_locks_lock:
@@ -70,13 +76,17 @@ def _get_file_lock(path: Path) -> threading.Lock:
         return lock
 
 
-JobStatus = Literal["queued", "running", "done", "failed"]
+# -----------------------------
+# Summarize job registry
+# -----------------------------
+SummJobStatus = Literal["queued", "running", "done", "failed"]
+
 
 @dataclass
-class Job:
+class SummJob:
     job_id: str
     room_id: str
-    status: JobStatus
+    status: SummJobStatus
     created_at: str
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
@@ -84,18 +94,57 @@ class Job:
     error: Optional[str] = None
 
 
-jobs_lock = threading.Lock()
-jobs: dict[str, Job] = {}
+summ_jobs_lock = threading.Lock()
+summ_jobs: dict[str, SummJob] = {}
 
+# -----------------------------
+# NLP
+# -----------------------------
+
+# -----------------------------
+# Analyze job registry
+# -----------------------------
+AnalyzeJobStatus = Literal["queued", "running", "done", "failed"]
+
+
+@dataclass
+class AnalyzeJob:
+    job_id: str
+    room_id: str
+    status: AnalyzeJobStatus
+    created_at: str
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    result: Optional[dict] = None
+    error: Optional[str] = None
+
+
+analyze_jobs_lock = threading.Lock()
+analyze_jobs: dict[str, AnalyzeJob] = {}
+
+analyzer: Optional[Analyzer] = None
 
 # -----------------------------
 # Lifespan
 # -----------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # startup
-    # (선택) 모델 preload 하고 싶으면 여기에서
+    global analyzer
     print("[LOG_DIR]", LOG_DIR.resolve())
+
+    analyzer = Analyzer(
+        intent_repo=NLP.INTENT_MODEL,
+        sentiment_repo=NLP.SENTIMENT_MODEL,
+        intent_label_map=NLP.INTENT_LABEL_MAP,   # ✅ 추가
+        sentiment_label_order=["positive", "neutral", "negative"],  # 모델 라벨명이 다르면 config에서 조정
+        device=NLP.DEVICE,
+        sent_max_tokens=NLP.SENT_MAX_TOKENS,
+        sent_overlap=NLP.SENT_OVERLAP,
+        intent_min_chars=NLP.INTENT_MIN_CHARS,
+        intent_score_threshold=NLP.INTENT_SCORE_THRESHOLD,
+        intent_merge_adjacent=True,
+    )
+
     yield
     # shutdown: 세션 정리
     with sessions_lock:
@@ -115,24 +164,14 @@ app = FastAPI(lifespan=lifespan)
 # Helpers: transcript 저장
 # -----------------------------
 def append_jsonl(path: Path, record: Dict[str, Any]) -> None:
-    """
-    transcript를 jsonl로 append.
-    - 폴더 자동 생성
-    - 파일 락
-    - flush + (선택) fsync로 테스트/윈도우 환경에서도 바로 반영
-    """
     lock = _get_file_lock(path)
-
-    # ✅ 폴더가 없으면 만들어라 (이게 빠져있으면 open에서 실패)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     line = json.dumps(record, ensure_ascii=False)
-
     with lock:
         with open(path, "a", encoding="utf-8", newline="\n") as f:
             f.write(line + "\n")
             f.flush()
-            # ✅ pytest처럼 프로세스가 빨리 끝나는 환경에서 특히 유용
             os.fsync(f.fileno())
     print("[APPEND OK]", path.resolve())
 
@@ -147,16 +186,11 @@ async def session_sender(
     room_id: str,
     participant_id: str,
 ):
-    """
-    특정 세션의 transcription_queue 결과만 해당 websocket으로 전송.
-    + transcript면 logs/{room_id}/{participant_id}.jsonl 로 저장.
-    """
     log_path = _log_path(room_id, participant_id)
 
     try:
         while not stop_event.is_set():
             await asyncio.sleep(0.01)
-
             try:
                 msg = trans_q.get_nowait()
             except queue.Empty:
@@ -164,7 +198,6 @@ async def session_sender(
 
             # 1) 저장
             if msg.get("type") == "transcript":
-                print("[SAVE TRY]", room_id, participant_id, msg.get("text"))
                 record = {
                     "ts": msg.get("ts") or _now_iso(),
                     "room_id": room_id,
@@ -172,12 +205,10 @@ async def session_sender(
                     "text": msg.get("text", ""),
                     "lang": msg.get("lang", "ko"),
                 }
-                # sync I/O지만 line append라 부담 적음
                 append_jsonl(log_path, record)
 
-            # 2) 클라이언트 전송(원하면 transcript도 보내고, 저장만 하고 안 보내도 됨)
+            # 2) 클라이언트 전송
             await ws.send_json(msg)
-
             trans_q.task_done()
 
     except asyncio.CancelledError:
@@ -193,16 +224,12 @@ async def session_sender(
 @app.websocket("/ws/stt")
 async def websocket_endpoint(ws: WebSocket):
     """
-    Handshake query:
-      ws://host/ws/stt?room_id=ROOM123&participant_id=user01
+    ws://host/ws/stt?room_id=ROOM123&participant_id=user01
     """
     await ws.accept()
 
-    room_id = ws.query_params.get("room_id", "")
-    participant_id = ws.query_params.get("participant_id", "")
-
-    room_id = _validate_id(room_id, ROOM_ID_RE, "room_id")
-    participant_id = _validate_id(participant_id, PARTICIPANT_ID_RE, "participant_id")
+    room_id = _validate_id(ws.query_params.get("room_id", ""), ROOM_ID_RE, "room_id")
+    participant_id = _validate_id(ws.query_params.get("participant_id", ""), PARTICIPANT_ID_RE, "participant_id")
 
     session_id = str(uuid.uuid4())
     audio_q: "queue.Queue[bytes]" = queue.Queue(maxsize=200)
@@ -230,13 +257,11 @@ async def websocket_endpoint(ws: WebSocket):
             sender_task=sender_task,
         )
 
-    # client convenience
     await ws.send_json({"type": "session", "session_id": session_id, "room_id": room_id, "participant_id": participant_id})
 
     try:
         while True:
             data = await ws.receive_bytes()
-
             # drop policy
             try:
                 audio_q.put_nowait(data)
@@ -269,13 +294,29 @@ async def websocket_endpoint(ws: WebSocket):
 class SummarizeResponse(BaseModel):
     job_id: str
     room_id: str
-    status: JobStatus
+    status: SummJobStatus
 
 
-class JobResponse(BaseModel):
+class SummJobResponse(BaseModel):
     job_id: str
     room_id: str
-    status: JobStatus
+    status: SummJobStatus
+    created_at: str
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    result: Optional[dict] = None
+    error: Optional[str] = None
+
+class AnalyzeResponse(BaseModel):
+    job_id: str
+    room_id: str
+    status: AnalyzeJobStatus
+
+
+class AnalyzeJobResponse(BaseModel):
+    job_id: str
+    room_id: str
+    status: AnalyzeJobStatus
     created_at: str
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
@@ -283,33 +324,100 @@ class JobResponse(BaseModel):
     error: Optional[str] = None
 
 
+
+
 @app.post("/api/rooms/{room_id}/summarize", response_model=SummarizeResponse)
 async def summarize_room(room_id: str):
     room_id = _validate_id(room_id, ROOM_ID_RE, "room_id")
 
-    # room 로그가 있는지 간단 체크
     room_dir = LOG_DIR / room_id
     if not room_dir.exists() or not any(room_dir.glob("*.jsonl")):
         raise HTTPException(status_code=404, detail="No transcripts found for this room_id.")
 
     job_id = str(uuid.uuid4())
-    job = Job(job_id=job_id, room_id=room_id, status="queued", created_at=_now_iso())
+    job = SummJob(job_id=job_id, room_id=room_id, status="queued", created_at=_now_iso())
 
-    with jobs_lock:
-        jobs[job_id] = job
+    with summ_jobs_lock:
+        summ_jobs[job_id] = job
 
-    # background run
     asyncio.create_task(_run_summarize_job(job_id, room_id))
     return SummarizeResponse(job_id=job_id, room_id=room_id, status="queued")
 
+@app.post("/api/rooms/{room_id}/analyze", response_model=AnalyzeResponse)
+async def analyze_room(room_id: str):
+    """
+    ✅ 녹음 종료(Stop) 버튼 누른 뒤 호출하는 API로 사용하면 됨.
+    room_id 폴더에 쌓인 jsonl 기반으로 STT 텍스트를 합치고
+    chunk -> sentiment/intent 분석 결과를 반환(Job)
+    """
+    room_id = _validate_id(room_id, ROOM_ID_RE, "room_id")
 
-@app.get("/api/jobs/{job_id}", response_model=JobResponse)
-async def get_job(job_id: str):
-    with jobs_lock:
-        job = jobs.get(job_id)
+    room_dir = LOG_DIR / room_id
+    if not room_dir.exists() or not any(room_dir.glob("*.jsonl")):
+        raise HTTPException(status_code=404, detail="No transcripts found for this room_id.")
+
+    job_id = str(uuid.uuid4())
+    job = AnalyzeJob(job_id=job_id, room_id=room_id, status="queued", created_at=_now_iso())
+    with analyze_jobs_lock:
+        analyze_jobs[job_id] = job
+
+    asyncio.create_task(_run_analyze_job(job_id, room_id))
+    return AnalyzeResponse(job_id=job_id, room_id=room_id, status="queued")
+
+
+@app.get("/api/analyze_jobs/{job_id}", response_model=AnalyzeJobResponse)
+async def get_analyze_job(job_id: str):
+    with analyze_jobs_lock:
+        job = analyze_jobs.get(job_id)
         if not job:
             raise HTTPException(status_code=404, detail="job_id not found")
-        return JobResponse(
+        return AnalyzeJobResponse(
+            job_id=job.job_id,
+            room_id=job.room_id,
+            status=job.status,
+            created_at=job.created_at,
+            started_at=job.started_at,
+            finished_at=job.finished_at,
+            result=job.result,
+            error=job.error,
+        )
+
+
+async def _run_analyze_job(job_id: str, room_id: str):
+    with analyze_jobs_lock:
+        job = analyze_jobs[job_id]
+        job.status = "running"
+        job.started_at = _now_iso()
+
+    try:
+        result = await asyncio.to_thread(_analyze_room_sync, room_id)
+
+        # (선택) 분석 결과도 room 폴더에 저장하고 싶으면:
+        analysis_path = (LOG_DIR / room_id) / "analysis.json"
+        with open(analysis_path, "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+
+        with analyze_jobs_lock:
+            job = analyze_jobs[job_id]
+            job.status = "done"
+            job.finished_at = _now_iso()
+            job.result = result
+    except Exception as e:
+        with analyze_jobs_lock:
+            job = analyze_jobs[job_id]
+            job.status = "failed"
+            job.finished_at = _now_iso()
+            job.error = repr(e)
+
+
+
+@app.get("/api/jobs/{job_id}", response_model=SummJobResponse)
+async def get_job(job_id: str):
+    with summ_jobs_lock:
+        job = summ_jobs.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="job_id not found")
+        return SummJobResponse(
             job_id=job.job_id,
             room_id=job.room_id,
             status=job.status,
@@ -322,37 +430,85 @@ async def get_job(job_id: str):
 
 
 async def _run_summarize_job(job_id: str, room_id: str):
-    # mark running
-    with jobs_lock:
-        job = jobs[job_id]
+    with summ_jobs_lock:
+        job = summ_jobs[job_id]
         job.status = "running"
         job.started_at = _now_iso()
 
     try:
-        # blocking file I/O + 간단 분석이므로 thread로 넘김(이벤트 루프 블로킹 방지)
         result = await asyncio.to_thread(_summarize_room_sync, room_id)
-
-        with jobs_lock:
-            job = jobs[job_id]
+        with summ_jobs_lock:
+            job = summ_jobs[job_id]
             job.status = "done"
             job.finished_at = _now_iso()
             job.result = result
-
     except Exception as e:
-        with jobs_lock:
-            job = jobs[job_id]
+        with summ_jobs_lock:
+            job = summ_jobs[job_id]
             job.status = "failed"
             job.finished_at = _now_iso()
             job.error = repr(e)
 
 
+def _load_room_transcripts(room_id: str) -> tuple[list[str], str]:
+    """
+    room_id 폴더 아래 participant별 jsonl을 읽어서
+    - participants 리스트
+    - 시간순으로 합쳐진 full transcript 텍스트
+    를 반환
+    """
+    room_dir = LOG_DIR / room_id
+    files = sorted(room_dir.glob("*.jsonl"))
+    if not files:
+        raise RuntimeError("No transcript files")
+
+    all_lines = []
+    participants = []
+
+    for fp in files:
+        pid = fp.stem
+        participants.append(pid)
+        with open(fp, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                obj = json.loads(line)
+                ts = obj.get("ts") or ""
+                text = (obj.get("text") or "").strip()
+                if not text:
+                    continue
+                all_lines.append((ts, pid, text))
+
+    all_lines.sort(key=lambda x: x[0])
+    full_text = "\n".join([f"[{ts}]({pid}) {txt}" for ts, pid, txt in all_lines])
+    return participants, full_text
+
+
+def _analyze_room_sync(room_id: str) -> dict:
+    global analyzer
+    if analyzer is None:
+        raise RuntimeError("Analyzer is not initialized")
+
+    participants, full_text = _load_room_transcripts(room_id)
+
+    res = analyzer.analyze_text(
+        room_id=room_id,
+        participants=participants,
+        full_text=full_text,
+    )
+
+    # dict로 변환(응답/저장용)
+    return {
+        "room_id": res.room_id,
+        "participants": res.participants,
+        "aggregate": res.aggregate,
+        "chunks": res.chunks,
+        "full_transcript": res.full_transcript,
+    }
+
+
 def _summarize_room_sync(room_id: str) -> dict:
-    """
-    Placeholder 요약/분석:
-    - 참여자별 발화 수/문자 수
-    - 전체 텍스트 결합
-    - (아주 간단한) 키워드 Top-N: 공백 토큰 빈도 (한글 정확도는 낮음, 추후 LLM로 교체)
-    """
     room_dir = LOG_DIR / room_id
     files = sorted(room_dir.glob("*.jsonl"))
     if not files:
@@ -377,14 +533,11 @@ def _summarize_room_sync(room_id: str) -> dict:
                 stats[pid]["chars"] += len(text)
                 all_lines.append((obj.get("ts") or "", pid, text))
 
-    # 시간순 정렬(iso string 기반)
     all_lines.sort(key=lambda x: x[0])
-
     full_text = "\n".join([f"[{ts}]({pid}) {txt}" for ts, pid, txt in all_lines])
 
-    # naive keyword
     tokens = re.findall(r"[A-Za-z0-9가-힣]{2,}", full_text)
-    freq = {}
+    freq: dict[str, int] = {}
     for t in tokens:
         freq[t] = freq.get(t, 0) + 1
     top_keywords = sorted(freq.items(), key=lambda x: x[1], reverse=True)[:20]
@@ -394,6 +547,11 @@ def _summarize_room_sync(room_id: str) -> dict:
         "participants": list(stats.keys()),
         "stats": stats,
         "top_keywords": [{"token": k, "count": c} for k, c in top_keywords],
-        "transcript_preview": full_text[:2000],  # 너무 길어지면 잘라서
-        # TODO: 여기서 LLM 요약 결과를 "summary"로 넣으면 됨
+        "transcript_preview": full_text[:2000],
     }
+
+
+
+
+
+

@@ -4,15 +4,15 @@
 ## test ##
 test*.py
 *.wav
+*test*
 
 ## model ##
 pretrained_models/
 speechbrain/
-
+outputs/
 ## data ##
 sample_data/
 logs/
-
 ### Linux ###
 *~
 
@@ -196,7 +196,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
+venv*
 # Spyder project settings
 .spyderproject
 .spyproject

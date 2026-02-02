@@ -4,8 +4,11 @@ import com.ssafy.a405.backend.domain.entity.*;
 import com.ssafy.a405.backend.domain.enums.GroupRole;
 import com.ssafy.a405.backend.dto.request.group.CreateGroupRequest;
 import com.ssafy.a405.backend.dto.response.group.GroupPageResponse;
+import com.ssafy.a405.backend.dto.response.group.GroupSummaryResponse;
 import com.ssafy.a405.backend.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +31,7 @@ public class GroupService {
         private final GroupMemoRepository groupMemoRepository;
         private final UserRepository userRepository;
         private final JobRepository jobRepository;
+        private final ReportRepository reportRepository;
         private final GroupAuthorizationService groupAuthorizationService;
 
         /**
@@ -116,7 +122,20 @@ public class GroupService {
                                 ))
                                 .toList();
 
-                // 7) 권한 플래그 설정
+                // 7) 최근 AI 분석 보고서 조회 (최대 5개)
+                Pageable reportPageable = PageRequest.of(0, 5);
+                List<Report> recentReports = reportRepository.findRecentByGroupIdWithSession(groupId, reportPageable);
+                List<GroupPageResponse.ReportSummary> reportSummaries = recentReports.stream()
+                                .map(r -> GroupPageResponse.ReportSummary.of(
+                                                r.getId(),
+                                                r.getSession().getTitle(),
+                                                r.getSession().getStartTime(),
+                                                r.getSession().getEndTime(),
+                                                r.getCreatedAt()))
+                                .toList();
+                long totalReportCount = reportRepository.countByGroupIdWithSession(groupId);
+
+                // 8) 권한 플래그 설정
                 boolean isLeader = group.getLeader().getId().equals(userId);
                 boolean isMember = true; // assertMember 통과했으므로 true
                 // 멤버면 메모 작성 가능 (기획에 따라 다를 수 있음, 일단 true)
@@ -139,6 +158,8 @@ public class GroupService {
                                 memberInfos,
                                 memoPreviews,
                                 memoPreviews.size(),
+                                reportSummaries,
+                                (int) totalReportCount,
                                 canCreateMemo,
                                 canLeaveGroup);
         }
@@ -149,15 +170,80 @@ public class GroupService {
          * - 그룹 Soft Delete
          */
         public void deleteGroup(Long groupId, Long userId) {
-                // 1. 리더 권한 확인
+                // 1) 리더 권한 확인
                 groupAuthorizationService.assertLeader(groupId, userId);
 
-                // 2. 그룹 조회
+                // 2) 그룹 조회
                 StudyGroup group = studyGroupRepository.findById(groupId)
                                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 그룹입니다."));
 
-                // 3. 소프트 삭제
+                // 3) 소프트 삭제
                 group.softDelete();
+        }
+
+        /**
+         * 메인 페이지용 그룹 미리보기 (최신 6개)
+         */
+        @Transactional(readOnly = true)
+        public List<GroupSummaryResponse> getGroupPreview() {
+                Pageable pageable = PageRequest.of(0, 6);
+                Page<StudyGroup> groups = studyGroupRepository.findFilteredGroups(null, null, null, null, pageable);
+                return convertToGroupSummaryResponses(groups.getContent());
+        }
+
+        /**
+         * 로비용 그룹 목록 조회 (필터링 + 페이징)
+         */
+        @Transactional(readOnly = true)
+        public Page<GroupSummaryResponse> getGroupList(String high, String mid, String low, Long jobId,
+                        Pageable pageable) {
+                Page<StudyGroup> groups = studyGroupRepository.findFilteredGroups(high, mid, low, jobId, pageable);
+                List<GroupSummaryResponse> dtos = convertToGroupSummaryResponses(groups.getContent());
+                return new PageImpl<>(dtos, pageable, groups.getTotalElements());
+        }
+
+        /**
+         * StudyGroup 리스트를 GroupSummaryResponse 리스트로 변환 (N+1 방지)
+         */
+        private List<GroupSummaryResponse> convertToGroupSummaryResponses(List<StudyGroup> groups) {
+                if (groups.isEmpty()) {
+                        return List.of();
+                }
+
+                List<Long> groupIds = groups.stream().map(StudyGroup::getId).toList();
+
+                // 1) 멤버 수 벌크 조회
+                List<Object[]> memberCounts = groupMemberRepository.countByGroupIds(groupIds);
+                Map<Long, Long> memberCountMap = memberCounts.stream()
+                                .collect(Collectors.toMap(
+                                                row -> (Long) row[0],
+                                                row -> (Long) row[1]));
+
+                // 2) 직무 태그 벌크 조회
+                List<GroupJobMapping> mappings = groupJobMappingRepository.findAllByGroupIdsWithJob(groupIds);
+                Map<Long, List<String>> jobTagsMap = mappings.stream()
+                                .collect(Collectors.groupingBy(
+                                                m -> m.getGroup().getId(),
+                                                Collectors.mapping(m -> m.getJob().getJobName(), Collectors.toList())));
+
+                return groups.stream()
+                                .map(g -> {
+                                        long currentCount = memberCountMap.getOrDefault(g.getId(), 0L);
+                                        List<String> jobTags = jobTagsMap.getOrDefault(g.getId(), List.of());
+                                        // 중복 제거 (정의서 정책)
+                                        List<String> distinctJobTags = jobTags.stream().distinct().toList();
+
+                                        return GroupSummaryResponse.of(
+                                                        g.getId(),
+                                                        g.getTitle(),
+                                                        g.getDescription(),
+                                                        g.getLeader().getNickname(),
+                                                        (int) currentCount,
+                                                        g.getMaxMembers(),
+                                                        currentCount < g.getMaxMembers(),
+                                                        distinctJobTags);
+                                })
+                                .toList();
         }
 
         private void validateCreateRequest(CreateGroupRequest request) {
@@ -174,8 +260,32 @@ public class GroupService {
                 }
 
                 Integer maxMembers = request.getMaxMembers();
-                if (maxMembers == null || maxMembers < 2) {
-                        throw new IllegalArgumentException("최대 인원은 2 이상이어야 합니다.");
+                if (maxMembers == null || maxMembers < 1 || maxMembers > 4) {
+                        throw new IllegalArgumentException("최대 인원은 1 이상 4 이하이어야 합니다.");
                 }
+        }
+
+        /**
+         * 그룹 AI 분석 보고서 목록 조회 (페이징)
+         */
+        @Transactional(readOnly = true)
+        public Page<GroupPageResponse.ReportSummary> getGroupReports(Long groupId, Long userId, Pageable pageable) {
+                // 1) 권한 체크
+                groupAuthorizationService.assertMember(groupId, userId);
+
+                // 2) 페이징 조회
+                Page<Report> reportPage = reportRepository.findAllByGroupIdWithSession(groupId, pageable);
+
+                // 3) DTO 변환
+                List<GroupPageResponse.ReportSummary> dtos = reportPage.getContent().stream()
+                                .map(r -> GroupPageResponse.ReportSummary.of(
+                                                r.getId(),
+                                                r.getSession().getTitle(),
+                                                r.getSession().getStartTime(),
+                                                r.getSession().getEndTime(),
+                                                r.getCreatedAt()))
+                                .toList();
+
+                return new PageImpl<>(dtos, pageable, reportPage.getTotalElements());
         }
 }
