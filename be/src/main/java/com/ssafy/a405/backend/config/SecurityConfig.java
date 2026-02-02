@@ -48,16 +48,18 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource())) // CORS 설정
-                .csrf(csrf -> csrf.disable()) // API 서버이므로 CSRF 비활성화
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
-                        .permitAll() // Swagger UI 허용
-                        .anyRequest().authenticated() // 나머지는 인증 필요
-                );
-
+            .cors(cors -> cors.configurationSource(corsConfigurationSource())) // CORS 설정
+            .csrf(csrf -> csrf.disable()) // API 서버이므로 CSRF 비활성화
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger UI 허용
+                .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
+                .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
+                .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
+                .anyRequest().authenticated() // 나머지는 인증 필요
+            );
+        
         return http.build();
     }
 }
