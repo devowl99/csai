@@ -1,15 +1,8 @@
 // WebRTC Service - Mock implementation using BroadcastChannel
 
-// Mock types for signaling
-type SignalType = 'user-joined' | 'offer' | 'answer' | 'ice-candidate' | 'user-left' | 'chat-message';
-
-interface SignalMessage {
-    type: SignalType;
-    payload: any;
-    senderId?: string;
-    senderName?: string;
-    targetId?: string;
-}
+import { SignalingService, SignalMessage, SignalType } from './signaling/SignalingService';
+import { MockSignalingService } from './signaling/MockSignalingService';
+// SignalType and SignalMessage interfaces removed as they are imported
 
 // Mock configuration for WebRTC
 const RTC_CONFIG: RTCConfiguration = {
@@ -25,7 +18,9 @@ export class WebRTCService {
     // remoteStream is managed via remoteStreams array in WebRTCContext
     private onTrackCallback: ((stream: MediaStream) => void) | null = null;
     private onMessageCallback: ((message: any) => void) | null = null;
-    private mockChannel: BroadcastChannel | null = null;
+
+    private signalingService: SignalingService; // Standardized Signaling Interface
+
     private userId: string;
     private userName: string = "User";
     private roomId: string | null = null;
@@ -33,6 +28,12 @@ export class WebRTCService {
     constructor() {
         // Generate a random user ID for mock identity
         this.userId = `user-${Math.random().toString(36).substr(2, 9)}`;
+
+        // Initialize with Mock implementation by default (can be toggled later via config)
+        this.signalingService = new MockSignalingService();
+
+        // Register signal handler
+        this.signalingService.onSignal(this.handleSignalingMessage.bind(this));
     }
 
     /**
@@ -71,11 +72,7 @@ export class WebRTCService {
         this.roomId = roomId;
         console.log(`[WebRTC] Joining room: ${roomId} as ${this.userId}`);
 
-        // Use BroadcastChannel to simulate signaling within the same browser
-        // This allows testing with two tabs
-        this.mockChannel = new BroadcastChannel(`webrtc-room-${roomId}`);
-
-        this.mockChannel.onmessage = this.handleSignalingMessage.bind(this);
+        await this.signalingService.connect(roomId, this.userId, this.userName);
 
         // Announce join
         this.sendSignal('user-joined', { userId: this.userId });
@@ -98,10 +95,7 @@ export class WebRTCService {
             this.peerConnection.close();
             this.peerConnection = null;
         }
-        if (this.mockChannel) {
-            this.mockChannel.close();
-            this.mockChannel = null;
-        }
+        this.signalingService.disconnect();
         this.roomId = null;
         // Remote stream is managed in WebRTCContext
     }
@@ -141,22 +135,17 @@ export class WebRTCService {
     // --- Signaling Logic (Mock) ---
 
     private sendSignal(type: SignalType, payload: any, targetId?: string): void {
-        if (!this.mockChannel) return;
-
-        // Simulate network delay
-        setTimeout(() => {
-            this.mockChannel?.postMessage({
-                type,
-                payload,
-                senderId: this.userId,
-                senderName: this.userName,
-                targetId
-            } as SignalMessage);
-        }, 100);
+        this.signalingService.sendSignal({
+            type,
+            payload,
+            senderId: this.userId,
+            senderName: this.userName,
+            targetId
+        });
     }
 
-    private async handleSignalingMessage(event: MessageEvent<SignalMessage>): Promise<void> {
-        const { type, payload, senderId, targetId } = event.data;
+    private async handleSignalingMessage(message: SignalMessage): Promise<void> {
+        const { type, payload, senderId, targetId } = message;
 
         // Ignore own messages
         if (senderId === this.userId) return;
@@ -198,7 +187,7 @@ export class WebRTCService {
                 if (this.onMessageCallback) {
                     this.onMessageCallback({
                         senderId,
-                        senderName: event.data.senderName,
+                        senderName: message.senderName,
                         ...payload
                     });
                 }
