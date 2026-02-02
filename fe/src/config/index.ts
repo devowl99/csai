@@ -45,7 +45,7 @@ export const config = {
     features: {
         // useMockData 우선순위: URL -> localStorage -> Env -> Default(false)
         get useMockData() {
-            return getRuntimeConfig('useMockData', getEnvBoolean(import.meta.env.VITE_USE_MOCK_DATA, true));
+            return getRuntimeConfig('useMockData', getEnvBoolean(import.meta.env.VITE_USE_MOCK_DATA, false));
         },
         enableAIFeedback: getEnvBoolean(import.meta.env.VITE_ENABLE_AI_FEEDBACK, false),
         enableVideoRecording: getEnvBoolean(import.meta.env.VITE_ENABLE_VIDEO_RECORDING, false),
