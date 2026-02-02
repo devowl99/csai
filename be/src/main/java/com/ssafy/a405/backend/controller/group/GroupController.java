@@ -116,13 +116,46 @@ public class GroupController {
                         @PathVariable Long groupId,
                         @ParameterObject @PageableDefault(size = 10) Pageable pageable) {
 
+                Long userId = getCurrentUserId();
+                return ResponseEntity.ok(groupService.getGroupReports(groupId, userId, pageable));
+        }
+
+        @PostMapping("/{groupId}/join")
+        @Operation(summary = "그룹 가입 신청", description = "특정 그룹에 가입을 신청합니다. 모임장에게 알림이 전송됩니다.")
+        public ResponseEntity<Void> requestJoin(@PathVariable Long groupId) {
+                Long userId = getCurrentUserId();
+                groupService.requestJoin(groupId, userId);
+                return ResponseEntity.ok().build();
+        }
+
+        @PatchMapping("/{groupId}/requests/{requestId}/approve")
+        @Operation(summary = "가입 신청 승인", description = "대기 중인 가입 신청을 승인합니다. 신청자에게 알림이 전송됩니다. 모임장만 가능합니다.")
+        public ResponseEntity<Void> approveJoinRequest(
+                        @PathVariable Long groupId,
+                        @PathVariable Long requestId) {
+                Long userId = getCurrentUserId();
+                groupService.approveJoinRequest(requestId, userId);
+                return ResponseEntity.ok().build();
+        }
+
+        @PatchMapping("/{groupId}/requests/{requestId}/reject")
+        @Operation(summary = "가입 신청 거절", description = "대기 중인 가입 신청을 거절합니다. 신청자에게 알림이 전송됩니다. 모임장만 가능합니다.")
+        public ResponseEntity<Void> rejectJoinRequest(
+                        @PathVariable Long groupId,
+                        @PathVariable Long requestId) {
+                Long userId = getCurrentUserId();
+                groupService.rejectJoinRequest(requestId, userId);
+                return ResponseEntity.ok().build();
+        }
+
+        private Long getCurrentUserId() {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-                String email = auth.getName();
-                Long userId = userRepository.findByEmailAndDeletedAtIsNull(email)
+                if (auth == null || !auth.isAuthenticated()) {
+                        throw new IllegalArgumentException("인증 정보가 없습니다.");
+                }
+                return userRepository.findByEmailAndDeletedAtIsNull(auth.getName())
                                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."))
                                 .getId();
-
-                return ResponseEntity.ok(groupService.getGroupReports(groupId, userId, pageable));
         }
 
         @Getter
