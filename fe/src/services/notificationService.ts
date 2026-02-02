@@ -72,7 +72,11 @@ export const notificationService = {
             await new Promise((resolve) => setTimeout(resolve, 300));
             return [...MOCK_NOTIFICATIONS]; // Return copy to avoid mutation issues
         }
-        return apiGet<Notification[]>('/api/notifications');
+        const response = await apiGet<any[]>('/api/notifications');
+        return response.map(item => ({
+            ...item,
+            type: item.type.toLowerCase() as Notification['type']
+        }));
     },
 
     /**
