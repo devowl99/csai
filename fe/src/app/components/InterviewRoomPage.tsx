@@ -141,8 +141,66 @@ export function InterviewRoomPage() {
   const [currentTopic, setCurrentTopic] = useState<string>("");
   const [currentQuestion, setCurrentQuestion] = useState<string>("");
 
+  // STT & Analysis State
+  const [sttSocket, setSttSocket] = useState<WebSocket | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<any>(null);
+
   // 사용자가 방장인지 여부 (임시로 true 설정)
   const isHost = true;
+
+  // [New] STT WebSocket Connection & Audio Streaming
+  useEffect(() => {
+    if (!selectedGroupId || !user) return;
+
+    // 1. Connect to AI STT WebSocket
+    const participantId = user.id.toString();
+    const roomId = selectedGroupId.toString();
+    const ws = aiService.connectSTT(roomId, participantId);
+
+    ws.onopen = () => {
+      console.log("[InterviewRoom] STT WebSocket Connected");
+      setSttSocket(ws);
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      console.log("[InterviewRoom] STT Message:", data);
+      // Optional: Show subtitles
+    };
+
+    ws.onerror = (err) => {
+      console.error("[InterviewRoom] STT WebSocket Error:", err);
+    };
+
+    // 2. Start Audio Recording & Streaming
+    let mediaRecorder: MediaRecorder | null = null;
+    let audioStream: MediaStream | null = null;
+
+    const startStreaming = async () => {
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(audioStream, { mimeType: 'audio/webm' });
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+            ws.send(e.data); // Send raw audio chunk
+          }
+        };
+
+        mediaRecorder.start(250); // Send chunks every 250ms
+      } catch (e) {
+        console.error("Failed to start audio streaming", e);
+      }
+    };
+
+    startStreaming();
+
+    return () => {
+      if (ws) ws.close();
+      if (mediaRecorder) mediaRecorder.stop();
+      if (audioStream) audioStream.getTracks().forEach(track => track.stop());
+    };
+  }, [selectedGroupId, user]);
 
   const handleToggleMic = () => {
     setIsMuted(!isMuted);
@@ -169,7 +227,23 @@ export function InterviewRoomPage() {
     setIsEndDialogOpen(true);
   };
 
-  const handleConfirmEnd = () => {
+  const handleConfirmEnd = async () => {
+    if (selectedGroupId) {
+      try {
+        toast.info("AI 면접 분석을 요청중입니다...");
+        // 1. Trigger AI Analysis
+        const result = await aiService.analyzeRoom(selectedGroupId.toString());
+        setAnalysisResult(result);
+
+        // 2. Save Report (Future BE)
+        await aiService.saveReport(result);
+        toast.success("면접 분석이 완료되었습니다!");
+      } catch (e) {
+        console.error("Analysis failed:", e);
+        toast.error("분석 요청 실패 (AI 서버 확인 필요)");
+      }
+    }
+
     leaveRoom();
     setIsEndDialogOpen(false);
     navigateTo("mypage");

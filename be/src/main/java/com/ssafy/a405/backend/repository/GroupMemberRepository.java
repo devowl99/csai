@@ -35,9 +35,13 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
         @Query("select gm.group.id, count(gm) from GroupMember gm where gm.group.id in :groupIds group by gm.group.id")
         List<Object[]> countByGroupIds(@Param("groupIds") List<Long> groupIds);
 
-        // 그룹 멤버가 리더인지 아닌지 조회
-        boolean existsByGroupIdAndUserIdAndRole(
-                        Long groupId,
-                        Long userId,
-                        GroupRole role);
+    // 그룹 멤버가 리더인지 아닌지 조회
+    boolean existsByGroupIdAndUserIdAndRole(
+            Long groupId,
+            Long userId,
+            GroupRole role
+    );
+
+    // 유저 아이디로 유저의 그룹-멤버 매핑 정보를 가입최신순으로 정렬하여 조회
+    List<GroupMember> findByUserIdOrderByJoinedAtDesc(Long userId);
 }
