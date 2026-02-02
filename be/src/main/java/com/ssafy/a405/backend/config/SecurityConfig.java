@@ -57,9 +57,10 @@ public class SecurityConfig {
                 .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                 .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
                 .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
+                .requestMatchers("/api/notifications/**").permitAll()
                 .anyRequest().authenticated() // 나머지는 인증 필요
             );
-        
+
         return http.build();
     }
 }
