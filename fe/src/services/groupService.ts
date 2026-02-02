@@ -338,5 +338,25 @@ export const groupService = {
             })),
             totalCount: response.totalElements
         };
+    },
+
+    /**
+     * 내가 참여한 그룹 목록 조회
+     * Mock 모드: MOCK_GROUPS 중 내가 참여한 것(로직상 구현)
+     * @returns 참여 중인 그룹 목록
+     */
+    async getUserGroups(): Promise<Group[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기 or
+                    // MOCK_GROUPS 전체 리턴 (단순화) - 원본 MyPage도 MOCK_GROUPS 전체를 뿌리고 있었음
+                    resolve(MOCK_GROUPS); // MyPage 로직 유지
+                }, 500);
+            });
+        }
+
+        // 실제 API: /api/users/me/groups (예상 endpoint)
+        return apiGet<Group[]>('/api/users/me/groups');
     }
 };

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
 import { StompChat } from "@/app/components/StompChat";
@@ -28,6 +29,7 @@ import { useGroups } from "@/app/contexts/GroupContext";
 import { useWebRTC } from "@/app/contexts/WebRTCContext";
 
 import { groupService } from "@/services/groupService";
+import { aiService } from "@/services/aiService";
 import { GroupMember } from "@/types/api";
 
 export function InterviewRoomPage() {
@@ -173,30 +175,32 @@ export function InterviewRoomPage() {
     navigateTo("mypage");
   };
 
-  const handleGenerateTopic = () => {
-    // AI를 통한 주제 생성 (임시 로직)
-    const topics = [
-      "자료구조 - 해시테이블의 충돌 해결",
-      "운영체제 - 프로세스와 스레드",
-      "네트워크 - HTTP/HTTPS 프로토콜",
-      "알고리즘 - 정렬 알고리즘 비교",
-      "데이터베이스 - 인덱스 최적화",
-    ];
-    const randomTopic = topics[Math.floor(Math.random() * topics.length)];
-    setCurrentTopic(randomTopic);
+  const handleGenerateTopic = async () => {
+    if (!selectedGroupId) return;
+
+    try {
+      // AI를 통한 주제 생성 (API 연동)
+      const { content } = await aiService.consumeTopic(Number(selectedGroupId));
+      setCurrentTopic(content);
+      toast.success("새로운 주제가 생성되었습니다.");
+    } catch (error) {
+      console.error("Failed to generate topic:", error);
+      toast.error("사용 가능한 주제가 없습니다. 주제를 먼저 생성해주세요.");
+    }
   };
 
-  const handleGenerateQuestion = () => {
-    // AI를 통한 질문 생성 (임시 로직)
-    const questions = [
-      "해시 충돌을 해결하는 방법에는 어떤 것들이 있나요?",
-      "프로세스와 스레드의 차이점을 설명해주세요.",
-      "HTTP와 HTTPS의 차이점은 무엇인가요?",
-      "퀵소트와 머지소트의 시간복잡도를 비교해주세요.",
-      "데이터베이스 인덱스의 장단점은 무엇인가요?",
-    ];
-    const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
-    setCurrentQuestion(randomQuestion);
+  const handleGenerateQuestion = async () => {
+    if (!selectedGroupId) return;
+
+    try {
+      // AI를 통한 질문 생성 (API 연동)
+      const { content } = await aiService.consumeQuestion(Number(selectedGroupId));
+      setCurrentQuestion(content);
+      toast.success("새로운 질문이 생성되었습니다.");
+    } catch (error) {
+      console.error("Failed to generate question:", error);
+      toast.error("사용 가능한 질문이 없습니다. 질문을 먼저 생성해주세요.");
+    }
   };
 
   return (
