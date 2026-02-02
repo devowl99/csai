@@ -11,5 +11,3 @@ public class BackendApplication {
 	}
 
 }
-
-// Jira test

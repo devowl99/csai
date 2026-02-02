@@ -1,7 +1,6 @@
 package com.ssafy.a405.backend.service.video;
 
 import com.ssafy.a405.backend.dto.response.video.VideoTokenResponse;
-import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.service.chat.ChatRoomService;
 import io.livekit.server.AccessToken;
 import io.livekit.server.RoomJoin;
@@ -29,7 +28,6 @@ public class VideoTokenService {
     private String livekitApiSecret;
 
     private final ChatRoomService chatRoomService;
-    private final UserRepository userRepository;
 
     // 토큰 만료 시간: 2시간
     private static final int TOKEN_EXPIRATION_HOURS = 2;
@@ -38,17 +36,12 @@ public class VideoTokenService {
      * LiveKit Access Token 생성
      * 
      * @param sessionId 세션 ID
-     * @param userId 사용자 ID (인증된 사용자)
+     * @param userId 사용자 ID (인증된 사용자, Controller에서 이미 검증됨)
      * @return VideoTokenResponse (token, url, roomName)
      * @throws IllegalArgumentException 세션을 찾을 수 없거나, 참여하지 않은 경우
      */
     public VideoTokenResponse generateToken(Long sessionId, Long userId) {
-        // 1. 사용자 존재 확인
-        if (!userRepository.existsById(userId)) {
-            throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
-        }
-
-        // 2. 세션 참여 여부 검증 (채팅과 동일한 세션 사용)
+        // 1. 세션 참여 여부 검증 (채팅과 동일한 세션 사용)
         if (!chatRoomService.isParticipating(sessionId, userId)) {
             throw new IllegalArgumentException("세션에 참여하지 않았습니다. 먼저 채팅방에 입장해주세요.");
         }

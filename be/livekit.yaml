@@ -1,8 +1,0 @@
-port: 8880
-rtc:
-  tcp_port: 8881
-  udp_port: 8882
-  use_external_ip: false
-
-keys:
-  devkey: devsecretdevsecretdevsecretdevsecret12
