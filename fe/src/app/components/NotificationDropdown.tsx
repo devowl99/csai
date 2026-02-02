@@ -10,35 +10,44 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/ta
 import { Bell } from "lucide-react";
 import { NotificationItem, Notification } from "@/app/components/NotificationItem";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-
+import { useAuth } from "@/app/contexts/AuthContext"; // Import useAuth
 import { notificationService } from "@/services/notificationService";
-
-// Mock notifications removed - using service instead
 
 export function NotificationDropdown() {
   const { navigateTo, setSelectedGroupId } = useNavigation();
+  const { user } = useAuth(); // Get user
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Load notifications on mount
+  // Load notifications and Subscribe SSE
   useEffect(() => {
+    if (!user) return;
+
+    // 1. Initial Load
+    const loadNotifications = async () => {
+      try {
+        const data = await notificationService.getNotifications(user.id);
+        setNotifications(data);
+      } catch (error) {
+        console.error("Failed to load notifications:", error);
+      }
+    };
     loadNotifications();
-  }, []);
 
-  const loadNotifications = async () => {
-    try {
-      const data = await notificationService.getNotifications();
-      setNotifications(data);
-    } catch (error) {
-      console.error("Failed to load notifications:", error);
-    }
-  };
+    // 2. Subscribe SSE
+    const cleanup = notificationService.subscribeSSE(user.id, (newNoti) => {
+      setNotifications((prev) => [newNoti, ...prev]);
+    });
 
-
+    return () => {
+      cleanup();
+    };
+  }, [user]);
 
   const handleMarkAsRead = async (id: string) => {
+    if (!user) return;
     try {
-      await notificationService.markAsRead(id);
+      await notificationService.markAsRead(id, user.id);
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
@@ -48,12 +57,9 @@ export function NotificationDropdown() {
   };
 
   const handleDelete = async (id: string) => {
-    try {
-      await notificationService.deleteNotification(id);
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    } catch (error) {
-      console.error("Failed to delete notification", error);
-    }
+    // Backend doesn't support delete, so just remove directly from UI
+    // await notificationService.deleteNotification(id);
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
   const handleAction = (notification: Notification, action?: "approve" | "reject") => {
@@ -97,10 +103,6 @@ export function NotificationDropdown() {
       return;
     }
   };
-
-
-
-
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
