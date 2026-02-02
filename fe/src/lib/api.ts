@@ -87,6 +87,15 @@ export async function apiPut<T>(
     return apiCall<T>(endpoint, { method: 'PUT', data, ...config });
 }
 
+// PATCH 요청
+export async function apiPatch<T>(
+    endpoint: string,
+    data?: unknown,
+    config?: AxiosRequestConfig
+): Promise<T> {
+    return apiCall<T>(endpoint, { method: 'PATCH', data, ...config });
+}
+
 // DELETE 요청
 export async function apiDelete<T>(endpoint: string, config?: AxiosRequestConfig): Promise<T> {
     return apiCall<T>(endpoint, { method: 'DELETE', ...config });
