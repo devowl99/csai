@@ -54,7 +54,7 @@
         @media (max-width:1024px){ .main-content { grid-template-columns:1fr; } }
         #videoGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:15px; margin-top:15px; }
         .video-container { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; }
-        .video-container video { width:100%; height:100%; object-fit:cover; }
+        .video-container video { width:100%; height:100%; object-fit:cover; background:#000; }
         .video-label { position:absolute; bottom:10px; left:10px; background:rgba(0,0,0,0.7); color:#fff; padding:5px 10px; border-radius:4px; font-size:12px; z-index: 20; }
         .muted-indicator { position:absolute; bottom:10px; right:10px; background:rgba(220,53,69,0.9); color:#fff; padding:8px 12px; border-radius:50%; font-size:16px; display:none; z-index:20; }
         .muted-indicator.show { display:block; }
@@ -123,11 +123,9 @@
 </div>
 
 <script>
-    /**
-     * ✅ 배포/로컬 모두 대응:
-     * - 배포(https://도메인): window.location.origin 사용
-     * - 로컬에서 file:// 로 열어도 되게 하려면 아래 FORCE_LOCAL_BASE를 true로 바꿔서 localhost 강제 가능
-     */
+    // ✅ 배포/로컬 모두 대응
+    // - 배포(https://도메인): window.location.origin 사용
+    // - 로컬에서 file:// 로 열어도 되게 하려면 아래 FORCE_LOCAL_BASE를 true로 바꿔서 localhost 강제 가능
     const FORCE_LOCAL_BASE = false;
     const BASE = FORCE_LOCAL_BASE ? "http://localhost:8080" : window.location.origin;
 
@@ -137,6 +135,12 @@
 
     let room = null;
     let isVideoConnecting = false;
+
+    // 페이지 종료 시 방/소켓 정리 (유령 참가자 방지)
+    window.addEventListener("beforeunload", () => {
+        try { room?.disconnect(); } catch(_) {}
+        try { stompClient?.disconnect(); } catch(_) {}
+    });
 
     // ---------------------------
     // LOGIN
@@ -260,22 +264,20 @@
         const tokenData = await resp.json();
 
         // 2) Room 생성 + 이벤트 연결
-        room = new LiveKitSDK.Room({
-            // (선택) 디버깅에 도움:
-            // adaptiveStream: true,
-            // dynacast: true,
-        });
-
+        room = new LiveKitSDK.Room();
         attachLiveKitListeners(room, LiveKitSDK);
 
         // 3) connect 시도
         await room.connect(tokenData.url, tokenData.token);
 
-        // 4) 로컬 오디오/비디오 enable (LiveKit 정석)
+        // ✅ 혹시 과거 로직으로 만들어진 "participant-내identity" 타일 제거
+        removeParticipantContainer(room.localParticipant.identity);
+
+        // 4) 로컬 오디오/비디오 enable
         await room.localParticipant.setMicrophoneEnabled(true);
         await room.localParticipant.setCameraEnabled(true);
 
-        // 5) 로컬 미리보기 컨테이너 생성 + 현재 상태 동기화
+        // 5) 로컬 컨테이너 생성 + 현재 상태 동기화
         ensureLocalContainer(room.localParticipant.identity);
         syncLocalUIFromParticipant(room.localParticipant);
 
@@ -287,54 +289,69 @@
     function attachLiveKitListeners(room, LiveKitSDK) {
         const { RoomEvent, Track } = LiveKitSDK;
 
+        const isLocal = (identity) => room && identity === room.localParticipant.identity;
+
         room.on(RoomEvent.Disconnected, (reason) => {
             console.error("❌ LiveKit Disconnected:", reason);
             enableMediaButtons(false);
         });
 
         room.on(RoomEvent.ParticipantConnected, (p) => {
+            // ✅ 로컬을 원격으로 만들지 않음
+            if (isLocal(p.identity)) return;
+
             addChatMessage(`${p.identity}님이 화상회의에 참가했습니다.`, "system");
             ensureRemoteContainer(p.identity);
             syncRemoteUIFromParticipant(p);
         });
 
         room.on(RoomEvent.ParticipantDisconnected, (p) => {
+            if (isLocal(p.identity)) return;
             addChatMessage(`${p.identity}님이 화상회의에서 나갔습니다.`, "system");
             removeParticipantContainer(p.identity);
         });
 
-        // 원격 트랙 구독되면 비디오/오디오 붙임
         room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
+            // ✅ 로컬 트랙을 원격 처리하지 않음
+            if (isLocal(participant.identity)) return;
+
             if (track.kind === Track.Kind.Video) {
                 attachRemoteVideo(track, participant.identity);
-                // 구독 직후 mute 상태 반영
-                syncRemoteUIFromParticipant(participant);
             } else if (track.kind === Track.Kind.Audio) {
                 attachRemoteAudio(track, participant.identity);
-                syncRemoteUIFromParticipant(participant);
             }
+            syncRemoteUIFromParticipant(participant);
         });
 
         room.on(RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
+            if (isLocal(participant.identity)) return;
+
             if (track.kind === Track.Kind.Video) {
                 detachRemoteVideo(participant.identity);
-                syncRemoteUIFromParticipant(participant);
             } else if (track.kind === Track.Kind.Audio) {
                 detachRemoteAudio(participant.identity);
-                syncRemoteUIFromParticipant(participant);
             }
+            syncRemoteUIFromParticipant(participant);
         });
 
-        // 🔥 핵심: 마이크/카메라 mute/unmute 이벤트로 UI 반영
+        // 🔥 핵심: mute/unmute 이벤트
         room.on(RoomEvent.TrackMuted, (pub, participant) => {
+            if (isLocal(participant.identity)) {
+                syncLocalUIFromParticipant(room.localParticipant);
+                return;
+            }
             syncRemoteUIFromParticipant(participant);
         });
 
         room.on(RoomEvent.TrackUnmuted, (pub, participant) => {
+            if (isLocal(participant.identity)) {
+                syncLocalUIFromParticipant(room.localParticipant);
+                return;
+            }
             syncRemoteUIFromParticipant(participant);
         });
 
-        // 로컬도 동일 이벤트로 UI 동기화(안전)
+        // 로컬 트랙 변동 시에도 다시 붙임
         room.on(RoomEvent.LocalTrackPublished, () => syncLocalUIFromParticipant(room.localParticipant));
         room.on(RoomEvent.LocalTrackUnpublished, () => syncLocalUIFromParticipant(room.localParticipant));
     }
@@ -393,7 +410,6 @@
         video.autoplay = true;
         video.playsInline = true;
 
-        // 원격 오디오는 별도 audio 태그로 재생(숨김)
         const audio = document.createElement("audio");
         audio.autoplay = true;
         audio.style.display = "none";
@@ -450,7 +466,6 @@
         const audio = document.getElementById(`audio-${identity}`);
         if (!audio) return;
         audio.srcObject = new MediaStream([track.mediaStreamTrack]);
-        // autoplay가 정책에 막히면, 사용자가 버튼 클릭 후부터 재생 가능해질 수 있음
         audio.play().catch(() => {});
     }
 
@@ -460,15 +475,20 @@
         audio.srcObject = null;
     }
 
-    // 로컬 비디오 트랙은 SDK가 관리하므로 publication에서 찾아서 붙임
+    // ✅ 로컬 비디오 publication에서 안전하게 선택(ON 복귀 시 검은 화면 방지)
     function attachLocalVideoFromPublication(localParticipant) {
         const container = document.getElementById("local-video");
         if (!container) return;
         const videoEl = container.querySelector("video");
 
-        // localParticipant.videoTrackPublications는 Map 형태
         const pubs = Array.from(localParticipant.videoTrackPublications.values());
-        const pub = pubs.find(p => p.track);
+
+        // 1순위: track 있고 muted 아닌 것
+        let pub = pubs.find(p => p.track && !p.isMuted);
+
+        // 2순위: track 있는 아무 것
+        if (!pub) pub = pubs.find(p => p.track);
+
         if (!pub || !pub.track) {
             videoEl.srcObject = null;
             return;
@@ -483,7 +503,6 @@
     // ---------------------------
     function syncLocalUIFromParticipant(localParticipant) {
         ensureLocalContainer(localParticipant.identity);
-        attachLocalVideoFromPublication(localParticipant);
 
         const micOn = !!localParticipant.isMicrophoneEnabled;
         const camOn = !!localParticipant.isCameraEnabled;
@@ -492,30 +511,39 @@
         container.querySelector(".muted-indicator").classList.toggle("show", !micOn);
         container.querySelector(".camera-off-overlay").classList.toggle("show", !camOn);
 
+        const videoEl = container.querySelector("video");
+        if (camOn) {
+            attachLocalVideoFromPublication(localParticipant);
+        } else {
+            // ✅ OFF면 영상 비워서 "검은 프레임 고정" 방지
+            videoEl.srcObject = null;
+        }
+
         document.getElementById("micBtn").textContent = micOn ? "마이크 끄기" : "마이크 켜기";
         document.getElementById("cameraBtn").textContent = camOn ? "카메라 끄기" : "카메라 켜기";
     }
 
     function syncRemoteUIFromParticipant(participant) {
+        // ✅ 로컬 참가자는 원격 타일 만들지 않음
+        if (room && participant.identity === room.localParticipant.identity) {
+            syncLocalUIFromParticipant(room.localParticipant);
+            return;
+        }
+
         ensureRemoteContainer(participant.identity);
         const container = document.getElementById(`participant-${participant.identity}`);
         if (!container) return;
 
-        // 마이크 상태: audio publication이 muted인지 기준 (없으면 꺼진 것으로 처리)
         const audioPubs = Array.from(participant.audioTrackPublications.values());
         const audioPub = audioPubs[0];
         const micOn = !!(audioPub && !audioPub.isMuted);
 
-        // 카메라 상태: video publication이 muted인지 / track 존재 여부
         const videoPubs = Array.from(participant.videoTrackPublications.values());
         const videoPub = videoPubs[0];
         const camOn = !!(videoPub && !videoPub.isMuted);
 
         container.querySelector(".muted-indicator").classList.toggle("show", !micOn);
         container.querySelector(".camera-off-overlay").classList.toggle("show", !camOn);
-
-        // 카메라가 꺼졌다면, 비디오 엘리먼트는 보통 마지막 프레임을 유지할 수 있어
-        // overlay로 UX를 확실하게 처리
     }
 
     // ---------------------------
@@ -538,7 +566,6 @@
         try {
             const next = !room.localParticipant.isCameraEnabled;
             await room.localParticipant.setCameraEnabled(next);
-            // 카메라 다시 켜면 새 트랙이 생길 수 있으니 publication에서 다시 붙임
             syncLocalUIFromParticipant(room.localParticipant);
         } catch (e) {
             console.error("toggleCamera failed:", e);
