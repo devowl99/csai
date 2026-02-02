@@ -1,0 +1,148 @@
+import { apiGet, apiPost, apiPatch } from '@/lib/api';
+import { config } from '@/config';
+import { Notification } from '@/app/components/NotificationItem';
+
+// ============================================
+// Mock 데이터 (Fallback)
+// ============================================
+const MOCK_NOTIFICATIONS: Notification[] = [
+    {
+        id: "1", type: "join_request", title: "새로운 참여 신청",
+        message: "이영희님이 '네이버 백엔드 면접 스터디' 그룹에 참여를 신청했습니다.",
+        timestamp: "5분 전", isRead: false, actionUrl: "/group/1", groupId: "1", userName: "이영희",
+    },
+    // ... other mocks (omitted for brevity)
+];
+
+// ============================================
+// Helper: Backend Response -> Frontend Model
+// ============================================
+function mapToFrontendNotification(item: any): Notification {
+    // 1. Title & Action URL Derivation
+    let title = "알림";
+    let actionUrl = "/lobby";
+
+    switch (item.notiType) {
+        case "JOIN_REQUEST":
+            title = "새로운 참여 신청";
+            actionUrl = item.requestId ? `/group/${item.requestId}` : "/lobby"; // Note: requestId might not be groupId. Adjust validation needed.
+            break;
+        case "JOIN_APPROVED":
+            title = "참여 신청 승인";
+            actionUrl = item.requestId ? `/group/${item.requestId}` : "/lobby";
+            break;
+        case "JOIN_REJECTED":
+            title = "참여 신청 거절";
+            actionUrl = "/lobby";
+            break;
+        case "REPORT_READY":
+            title = "분석 보고서 도착";
+            actionUrl = "/mypage?tab=reports";
+            break;
+    }
+
+    // 2. Format Timestamp (Simple relative time or iso string)
+    // Backend sends ISO string probably.
+    const timestamp = item.createdAt ? new Date(item.createdAt).toLocaleString() : "방금 전";
+
+    return {
+        id: String(item.id),
+        type: item.notiType.toLowerCase(), // BE: JOIN_REQUEST -> FE: join_request
+        title: title,
+        message: item.message,
+        timestamp: timestamp,
+        isRead: item.isRead,
+        actionUrl: actionUrl,
+        userName: item.senderName,
+        // groupId: ... // Backend doesn't send groupId directly? might be in message or relation. 
+    };
+}
+
+// ============================================
+// Notification API 서비스
+// ============================================
+
+export const notificationService = {
+    /**
+     * [New] SSE 실시간 알림 구독
+     * @param userId - 로그인한 사용자 ID
+     * @param onMessage - 알림 수신 시 실행할 콜백
+     * @returns cleanup function (연결 종료)
+     */
+    subscribeSSE(userId: number, onMessage: (noti: Notification) => void): () => void {
+        const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
+        console.log(`[Notification] Subscribing SSE: ${url}`);
+
+        const eventSource = new EventSource(url);
+
+        eventSource.addEventListener("notification", (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                console.log("[Notification] SSE Received:", data);
+                const noti = mapToFrontendNotification(data);
+                onMessage(noti);
+            } catch (e) {
+                console.error("[Notification] SSE Parse Error:", e);
+            }
+        });
+
+        eventSource.onerror = (err) => {
+            console.error("[Notification] SSE Error:", err);
+            eventSource.close();
+        };
+
+        // Return cleanup function
+        return () => {
+            console.log("[Notification] Closing SSE");
+            eventSource.close();
+        };
+    },
+
+    /**
+     * 알림 목록 조회
+     */
+    async getNotifications(userId: number): Promise<Notification[]> {
+        if (config.features.useMockData) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            return [...MOCK_NOTIFICATIONS];
+        }
+
+        const response = await apiGet<any[]>(`/api/notifications?userId=${userId}`);
+        return response.map(mapToFrontendNotification);
+    },
+
+    /**
+     * 알림 읽음 처리
+     * Method: POST -> PATCH 변경 / userId 파라미터 추가
+     */
+    async markAsRead(id: string, userId: number): Promise<void> {
+        if (config.features.useMockData) {
+            const index = MOCK_NOTIFICATIONS.findIndex((n) => n.id === id);
+            if (index !== -1) MOCK_NOTIFICATIONS[index].isRead = true;
+            return;
+        }
+        // PATCH /api/notifications/{id}?userId={userId}
+        return apiPatch<void>(`/api/notifications/${id}?userId=${userId}`);
+    },
+
+    /**
+     * 모든 알림 읽음 처리 (Backend 미지원)
+     */
+    async markAllAsRead(): Promise<void> {
+        console.warn("[Notification] markAllAsRead is not supported by Backend.");
+        if (config.features.useMockData) {
+            MOCK_NOTIFICATIONS.forEach((n) => (n.isRead = true));
+        }
+    },
+
+    /**
+     * 알림 삭제 (Backend 미지원)
+     */
+    async deleteNotification(id: string): Promise<void> {
+        console.warn("[Notification] deleteNotification is not supported by Backend.");
+        if (config.features.useMockData) {
+            const index = MOCK_NOTIFICATIONS.findIndex((n) => n.id === id);
+            if (index !== -1) MOCK_NOTIFICATIONS.splice(index, 1);
+        }
+    },
+};

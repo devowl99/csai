@@ -7,6 +7,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Separator } from "@/app/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/app/components/ui/tabs";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import {
   Edit,
   Mail,
@@ -19,72 +20,66 @@ import { EditProfileDialog } from "@/app/components/EditProfileDialog";
 import { ReportCard, Report } from "@/app/components/ReportCard";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 
+import { groupService } from "@/services/groupService";
+import { reportService } from "@/services/reportService";
+
 // Mock data
 const MOCK_USER = {
   name: "김철수",
   email: "chulsoo@example.com",
 };
 
-const MOCK_GROUPS = [
-  {
-    id: "1",
-    name: "네이버 백엔드 면접 스터디",
-    role: "leader",
-    members: 3,
-    status: "active",
-    lastSession: "2026-01-21",
-  },
-  {
-    id: "2",
-    name: "카카오 풀스택 준비반",
-    role: "member",
-    members: 4,
-    status: "active",
-    lastSession: "2026-01-20",
-  },
-  {
-    id: "3",
-    name: "삼성전자 SW 직군 대비",
-    role: "member",
-    members: 2,
-    status: "completed",
-    lastSession: "2026-01-18",
-  },
-];
-
-const MOCK_REPORTS: Report[] = [
-  {
-    id: "1",
-    sessionDate: "2026-01-21",
-    groupName: "네이버 백엔드 면접 스터디",
-    duration: "45분",
-  },
-  {
-    id: "2",
-    sessionDate: "2026-01-20",
-    groupName: "카카오 풀스택 준비반",
-    duration: "50분",
-  },
-  {
-    id: "3",
-    sessionDate: "2026-01-18",
-    groupName: "삼성전자 SW 직군 대비",
-    duration: "40분",
-  },
-];
+// MOCK_GROUPS and MOCK_REPORTS removed - using services instead
 
 export function MyPage() {
   const { isLoggedIn, logout } = useAuth();
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(MOCK_USER);
+  const [groups, setGroups] = useState<any[]>([]); // Using any[] temporarily for simplicity or define specific type
+  const [reports, setReports] = useState<Report[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
+  // 로그인 체크 & 데이터 로딩
   useEffect(() => {
     if (!isLoggedIn) {
       alert("로그인이 필요합니다.");
       navigateTo("home");
+      return;
     }
+
+    const loadData = async () => {
+      try {
+        const [groupsData, reportsData] = await Promise.all([
+          groupService.getUserGroups(),
+          reportService.getUserReports()
+        ]);
+
+        // Transform group data to match UI needs if necessary. 
+        // groupService returns Group[] which might need mapping to the shape used in MyPage
+        // For now, let's map it based on what groupService actually returns vs what MyPage expects.
+        // MyPage MOCK_GROUPS had: id, name, role, members, status, lastSession
+        // groupService returns Group interface: id, title, description...
+
+        const mappedGroups = groupsData.map((g: any) => ({
+          id: g.id,
+          name: g.title,
+          role: g.createdBy === "김철수" ? "leader" : "member", // Simple assumption for demo
+          members: g.currentMembers,
+          status: g.status === "recruiting" ? "active" : "completed", // Mapping status
+          lastSession: g.createdAt // using createdAt as placeholder for lastSession
+        }));
+
+        setGroups(mappedGroups);
+        setReports(reportsData);
+      } catch (error) {
+        console.error("Failed to load MyPage data:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
   }, [isLoggedIn, navigateTo]);
 
   const handleSaveProfile = (profile: { name: string }) => {
@@ -141,11 +136,15 @@ export function MyPage() {
               {/* Stats */}
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <div className="text-center p-4 bg-blue-50/50 rounded-xl border border-blue-100/50">
-                  <div className="text-2xl font-bold text-blue-600">{MOCK_GROUPS.length}</div>
+                  <div className="text-2xl font-bold text-blue-600">
+                    {isLoading ? <Skeleton className="h-8 w-8 mx-auto" /> : groups.length}
+                  </div>
                   <div className="text-xs text-gray-500 font-bold mt-1 uppercase tracking-tight">참여 그룹</div>
                 </div>
                 <div className="text-center p-4 bg-green-50/50 rounded-xl border border-green-100/50">
-                  <div className="text-2xl font-bold text-green-600">{MOCK_REPORTS.length}</div>
+                  <div className="text-2xl font-bold text-green-600">
+                    {isLoading ? <Skeleton className="h-8 w-8 mx-auto" /> : reports.length}
+                  </div>
                   <div className="text-xs text-gray-500 font-bold mt-1 uppercase tracking-tight">분석 보고서</div>
                 </div>
               </div>
@@ -176,64 +175,98 @@ export function MyPage() {
               <TabsContent value="groups" className="space-y-4 focus-visible:outline-none">
                 <div className="flex items-center justify-between mb-4 px-2">
                   <h3 className="text-xl font-bold text-gray-900 tracking-tight">
-                    참여 중인 그룹 ({MOCK_GROUPS.filter(g => g.status === "active").length})
+                    참여 중인 그룹 ({isLoading ? "-" : groups.filter(g => g.status === "active").length})
                   </h3>
                 </div>
 
-                {MOCK_GROUPS.map((group) => (
-                  <Card
-                    key={group.id}
-                    className="p-6 hover:shadow-md transition-all cursor-pointer border-none shadow-sm ring-1 ring-gray-100 hover:ring-blue-200 group/card"
-                    onClick={() => handleGroupClick(group.id)}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
-                          {group.role === "leader" && (
-                            <Badge className="bg-yellow-100 text-yellow-700 border-none font-bold">그룹장</Badge>
-                          )}
-                          {group.status === "active" ? (
-                            <Badge className="bg-green-100 text-green-700 border-none font-bold">
-                              <Radio className="size-3 mr-1 animate-pulse" />
-                              세션 진행 중
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="border-none font-bold">종료</Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-5 text-sm text-gray-500 font-medium">
-                          <div className="flex items-center gap-1.5">
-                            <Users className="size-4 opacity-70" />
-                            <span>{group.members}명</span>
+                {isLoading ? (
+                  // Skeleton Loader for Groups
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <Card key={i} className="p-6 border-none shadow-sm ring-1 ring-gray-100">
+                      <div className="flex justify-between">
+                        <div className="space-y-3 w-full">
+                          <Skeleton className="h-6 w-1/3" />
+                          <div className="flex gap-2">
+                            <Skeleton className="h-5 w-16" />
+                            <Skeleton className="h-5 w-16" />
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="size-4 opacity-70" />
-                            <span>마지막 세션: {group.lastSession}</span>
-                          </div>
+                          <Skeleton className="h-4 w-1/2" />
                         </div>
+                        <Skeleton className="h-8 w-20" />
                       </div>
-                      <Button size="sm" variant="ghost" className="font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  ))
+                ) : (
+                  groups.map((group) => (
+                    <Card
+                      key={group.id}
+                      className="p-6 hover:shadow-md transition-all cursor-pointer border-none shadow-sm ring-1 ring-gray-100 hover:ring-blue-200 group/card"
+                      onClick={() => handleGroupClick(group.id)}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
+                            {group.role === "leader" && (
+                              <Badge className="bg-yellow-100 text-yellow-700 border-none font-bold">그룹장</Badge>
+                            )}
+                            {group.status === "active" ? (
+                              <Badge className="bg-green-100 text-green-700 border-none font-bold">
+                                <Radio className="size-3 mr-1 animate-pulse" />
+                                세션 진행 중
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="border-none font-bold">종료</Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-5 text-sm text-gray-500 font-medium">
+                            <div className="flex items-center gap-1.5">
+                              <Users className="size-4 opacity-70" />
+                              <span>{group.members}명</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="size-4 opacity-70" />
+                              <span>마지막 세션: {group.lastSession}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <Button size="sm" variant="ghost" className="font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
+                      </div>
+                    </Card>
+                  ))
+                )}
               </TabsContent>
 
               {/* Reports Tab */}
               <TabsContent value="reports" className="space-y-4 focus-visible:outline-none">
                 <div className="flex items-center justify-between mb-4 px-2">
                   <h3 className="text-xl font-bold text-gray-900 tracking-tight">
-                    AI 분석 보고서 ({MOCK_REPORTS.length})
+                    AI 분석 보고서 ({reports.length})
                   </h3>
                 </div>
 
-                {MOCK_REPORTS.map((report) => (
-                  <ReportCard
-                    key={report.id}
-                    report={report}
-                    onViewDetails={handleViewReport}
-                  />
-                ))}
+                {isLoading ? (
+                  // Skeleton Loader for Reports
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <Card key={i} className="p-6 w-full">
+                      <div className="space-y-3">
+                        <Skeleton className="h-6 w-3/4" />
+                        <div className="flex gap-4">
+                          <Skeleton className="h-4 w-24" />
+                          <Skeleton className="h-4 w-24" />
+                        </div>
+                      </div>
+                    </Card>
+                  ))
+                ) : (
+                  reports.map((report) => (
+                    <ReportCard
+                      key={report.id}
+                      report={report}
+                      onViewDetails={handleViewReport}
+                    />
+                  ))
+                )}
               </TabsContent>
             </Tabs>
           </div>

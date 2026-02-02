@@ -22,8 +22,19 @@ export const aiService = {
      * POST /api/groups/{groupId}/topics
      */
     async generateTopics(groupId: number): Promise<void> {
-        // 202 Accepted returns no body, so we use void
         return apiPost<void>(`/api/groups/${groupId}/topics`);
+    },
+
+    /**
+     * AI 주제 1개 소비
+     * POST /api/groups/{groupId}/topics/consume
+     */
+    async consumeTopic(groupId: number): Promise<{ topicId: number; content: string }> {
+        if (config.features.useMockData) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return { topicId: 101, content: "Mock Topic: Explain DI in Spring" };
+        }
+        return apiPost<{ topicId: number; content: string }>(`/api/groups/${groupId}/topics/consume`);
     },
 
     /**
@@ -31,61 +42,80 @@ export const aiService = {
      * POST /api/groups/{groupId}/questions
      */
     async generateQuestions(groupId: number): Promise<void> {
-        // 202 Accepted returns no body, so we use void
         return apiPost<void>(`/api/groups/${groupId}/questions`);
     },
 
     /**
-     * AI 질문 1개 소비 (랜덤으로 미사용 질문 가져오기)
-     * POST /api/groups/{groupId}/questions/consume
-     * @param groupId - 그룹 ID
-     * @returns 질문 ID와 내용
-     * @throws {ApiError} 사용 가능한 질문이 없음 (409 Conflict)
+     * AI 질문 소비
      */
-    async consumeQuestion(groupId: number): Promise<{
-        questionId: number;
-        content: string;
-    }> {
-        const response = await apiPost<{
-            questionId: number;
-            content: string;
-        }>(`/api/groups/${groupId}/questions/consume`);
-
-        return response;
-    },
-
-    /**
-     * STT (Speech-to-Text) 음성 텍스트 변환
-     * Mock 모드: 즉시 샘플 텍스트 반환
-     * @param audioData - 음성 데이터 (Blob 또는 File)
-     * @returns 변환된 텍스트
-     * @throws {ApiError} STT 처리 실패 시
-     */
-    async stt(audioData: Blob): Promise<string> {
+    async consumeQuestion(groupId: number): Promise<{ questionId: number; content: string }> {
         if (config.features.useMockData) {
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            return '이것은 모의 음성 텍스트 변환 결과입니다.';
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return { questionId: 202, content: "Mock Question: What is N+1 problem?" };
         }
-
-        const formData = new FormData();
-        formData.append('audio', audioData);
-        // TODO: AI 서버 연동
-        throw new Error('AI STT 서비스 연동 대기 중');
+        return apiPost<{ questionId: number; content: string }>(`/api/groups/${groupId}/questions/consume`);
     },
 
     /**
-     * 면접 피드백 분석
-     * Mock 모드: 사전 정의된 피드백 반환
-     * @param interviewId - 면접 세션 ID
-     * @returns AI 분석 피드백 (점수, 강점, 개선점)
-     * @throws {ApiError} 분석 실패 시
+     * [New] STT WebSocket 연결
+     * AI 서버의 WebSocket 엔드포인트에 접속하여 오디오 스트림을 전송할 준비를 합니다.
+     * @param roomId - 방 ID
+     * @param participantId - 참가자 ID
+     * @returns WebSocket 객체
+     */
+    connectSTT(roomId: string, participantId: string): WebSocket {
+        // config.api.aiUrl (http/https) -> ws/wss 변환
+        let wsBaseUrl = config.api.aiUrl.replace(/^http/, 'ws');
+        const url = `${wsBaseUrl}/ws/stt?room_id=${roomId}&participant_id=${participantId}`;
+        console.log(`[aiService] Connecting to STT: ${url}`);
+        return new WebSocket(url);
+    },
+
+    /**
+     * [New] 면접 분석 요청 (AI 서버 직접 호출)
+     * 면접 종료 시 호출하여 분석을 시작하고 결과를 받아옵니다.
+     * POST {AI_URL}/api/rooms/{room_id}/analyze
+     */
+    async analyzeRoom(roomId: string): Promise<any> {
+        const url = `${config.api.aiUrl}/api/rooms/${roomId}/analyze`;
+        console.log(`[aiService] Requesting analysis: ${url}`);
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (!response.ok) {
+                throw new Error(`Analysis failed: ${response.statusText}`);
+            }
+            return await response.json();
+        } catch (error) {
+            console.error("[aiService] Analyze Error:", error);
+            // Fallback for demo if AI offline
+            if (config.features.useMockData) {
+                return { status: "queued", job_id: "mock-job-id" };
+            }
+            throw error;
+        }
+    },
+
+    /**
+     * [Future] 분석 결과 저장 (Backend API)
+     * Backend에 리포트 저장 API가 생기면 이곳을 구현합니다.
+     */
+    async saveReport(reportData: any): Promise<void> {
+        console.log("[aiService] Saving report to BE (Simulated):", reportData);
+        // await apiPost('/api/reports', reportData); 
+    },
+
+    /**
+     * 면접 피드백 분석 (Legacy/Mock)
      */
     async getFeedback(interviewId: string): Promise<typeof MOCK_FEEDBACK> {
         if (config.features.useMockData) {
             await new Promise(resolve => setTimeout(resolve, 800));
             return MOCK_FEEDBACK;
         }
-
         return apiGet(`/api/ai/feedback/${interviewId}`);
     },
 };
