@@ -3,6 +3,7 @@ import { Plus, X, Filter } from "lucide-react";
 import { GroupCardSkeletonGrid } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
+import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
 import { GroupCard, Group } from "@/app/components/GroupCard";
 import { LoginDialog } from "@/app/components/LoginDialog";
@@ -166,170 +167,172 @@ export function LobbyPage() {
   }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user]);
 
   return (
-    <div className="min-h-screen bg-gray-50/50">
+    <div className="min-h-screen bg-gray-50/50 flex flex-col">
       <Header />
 
-      {/* Hero & Filters Section */}
-      <div className="bg-white border-b shadow-sm">
-        <div className="max-w-6xl mx-auto px-6 py-10 md:py-14">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-10">
-            <div>
-              <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-3 tracking-tight">스터디 그룹 로비</h1>
-              <p className="text-gray-500 text-lg font-medium">
-                원하는 직무의 스터디 그룹을 찾거나, 새로운 그룹을 만들어보세요.
-              </p>
-            </div>
-            <Button
-              size="lg"
-              className="gap-2 px-8 h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform"
-              onClick={() => {
-                if (!isLoggedIn) {
-                  setIsLoginDialogOpen(true);
-                  return;
-                }
-                setIsCreateDialogOpen(true);
-              }}
-            >
-              <Plus className="size-5" />
-              그룹 생성
-            </Button>
-          </div>
-
-          {/* Search and Filters - 그리드 최적화 */}
-          <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Select value={majorCategory} onValueChange={setMajorCategory}>
-                <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
-                  <Filter className="size-4 mr-2 text-blue-500" />
-                  <SelectValue placeholder="대분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">전체</SelectItem>
-                  {Object.keys(NCS_HIERARCHY).map((major) => (
-                    <SelectItem key={major} value={major}>{major}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={middleCategory} onValueChange={setMiddleCategory}>
-                <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
-                  <SelectValue placeholder="중분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">전체</SelectItem>
-                  {majorCategory && majorCategory !== "all" &&
-                    Object.keys(NCS_HIERARCHY[majorCategory]).map((middle) => (
-                      <SelectItem key={middle} value={middle}>{middle}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={minorCategory} onValueChange={setMinorCategory}>
-                <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
-                  <SelectValue placeholder="소분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">전체</SelectItem>
-                  {majorCategory && middleCategory && middleCategory !== "all" &&
-                    Object.keys(NCS_HIERARCHY[majorCategory][middleCategory]).map((minor) => (
-                      <SelectItem key={minor} value={minor}>{minor}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={detailCategory} onValueChange={setDetailCategory}>
-                <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
-                  <SelectValue placeholder="세분류" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">전체</SelectItem>
-                  {majorCategory && middleCategory && minorCategory && minorCategory !== "all" &&
-                    NCS_HIERARCHY[majorCategory][middleCategory][minorCategory].map((detail: string) => (
-                      <SelectItem key={detail} value={detail}>{detail}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Active Filters */}
-            {(majorCategory && majorCategory !== "all") || (middleCategory && middleCategory !== "all") || (minorCategory && minorCategory !== "all") || (detailCategory && detailCategory !== "all") ? (
-              <div className="flex flex-wrap items-center gap-2 mt-6 pt-6 border-t border-gray-200/60">
-                <span className="text-sm font-bold text-gray-400 mr-2 uppercase tracking-tight">Active Filters</span>
-                {majorCategory && majorCategory !== "all" && (
-                  <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                    {majorCategory}
-                    <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMajorCategory("")} />
-                  </Badge>
-                )}
-                {/* 중/소/세분류 배지 동일 스타일 적용 */}
-                {middleCategory && middleCategory !== "all" && (
-                   <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                     {middleCategory}
-                     <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMiddleCategory("")} />
-                   </Badge>
-                )}
-                {minorCategory && minorCategory !== "all" && (
-                   <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                     {minorCategory}
-                     <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMinorCategory("")} />
-                   </Badge>
-                )}
-                {detailCategory && detailCategory !== "all" && (
-                   <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                     {detailCategory}
-                     <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setDetailCategory("")} />
-                   </Badge>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-gray-400 font-bold hover:text-gray-900"
-                  onClick={() => {
-                    setMajorCategory("");
-                    setMiddleCategory("");
-                    setMinorCategory("");
-                    setDetailCategory("");
-                  }}
-                >
-                  전체 초기화
-                </Button>
+      <div className="flex-1">
+        {/* Hero & Filters Section */}
+        <div className="bg-white border-b shadow-sm">
+          <div className="max-w-6xl mx-auto px-6 py-10 md:py-14">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-10">
+              <div>
+                <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-3 tracking-tight">스터디 그룹 로비</h1>
+                <p className="text-gray-500 text-lg font-medium">
+                  원하는 직무의 스터디 그룹을 찾거나, 새로운 그룹을 만들어보세요.
+                </p>
               </div>
-            ) : null}
+              <Button
+                size="lg"
+                className="gap-2 px-8 h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform"
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    setIsLoginDialogOpen(true);
+                    return;
+                  }
+                  setIsCreateDialogOpen(true);
+                }}
+              >
+                <Plus className="size-5" />
+                그룹 생성
+              </Button>
+            </div>
+
+            <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Select value={majorCategory} onValueChange={setMajorCategory}>
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                    <Filter className="size-4 mr-2 text-blue-500" />
+                    <SelectValue placeholder="대분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">전체</SelectItem>
+                    {Object.keys(NCS_HIERARCHY).map((major) => (
+                      <SelectItem key={major} value={major}>{major}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={middleCategory} onValueChange={setMiddleCategory}>
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                    <SelectValue placeholder="중분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">전체</SelectItem>
+                    {majorCategory && majorCategory !== "all" &&
+                      Object.keys(NCS_HIERARCHY[majorCategory]).map((middle) => (
+                        <SelectItem key={middle} value={middle}>{middle}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={minorCategory} onValueChange={setMinorCategory}>
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                    <SelectValue placeholder="소분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">전체</SelectItem>
+                    {majorCategory && middleCategory && middleCategory !== "all" &&
+                      Object.keys(NCS_HIERARCHY[majorCategory][middleCategory]).map((minor) => (
+                        <SelectItem key={minor} value={minor}>{minor}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={detailCategory} onValueChange={setDetailCategory}>
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                    <SelectValue placeholder="세분류" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">전체</SelectItem>
+                    {majorCategory && middleCategory && minorCategory && minorCategory !== "all" &&
+                      NCS_HIERARCHY[majorCategory][middleCategory][minorCategory].map((detail: string) => (
+                        <SelectItem key={detail} value={detail}>{detail}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {(majorCategory && majorCategory !== "all") || (middleCategory && middleCategory !== "all") || (minorCategory && minorCategory !== "all") || (detailCategory && detailCategory !== "all") ? (
+                <div className="flex flex-wrap items-center gap-2 mt-6 pt-6 border-t border-gray-200/60">
+                  <span className="text-sm font-bold text-gray-400 mr-2 uppercase tracking-tight">Active Filters</span>
+                  {majorCategory && majorCategory !== "all" && (
+                    <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                      {majorCategory}
+                      <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMajorCategory("")} />
+                    </Badge>
+                  )}
+                  {middleCategory && middleCategory !== "all" && (
+                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                       {middleCategory}
+                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMiddleCategory("")} />
+                     </Badge>
+                  )}
+                  {minorCategory && minorCategory !== "all" && (
+                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                       {minorCategory}
+                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMinorCategory("")} />
+                     </Badge>
+                  )}
+                  {detailCategory && detailCategory !== "all" && (
+                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                       {detailCategory}
+                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setDetailCategory("")} />
+                     </Badge>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-gray-400 font-bold hover:text-gray-900"
+                    onClick={() => {
+                      setMajorCategory("");
+                      setMiddleCategory("");
+                      setMinorCategory("");
+                      setDetailCategory("");
+                    }}
+                  >
+                    전체 초기화
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </div>
+        </div>
+
+        {/* Group List Section */}
+        <div className="max-w-6xl mx-auto px-6 py-12">
+          <div className="mb-8 flex items-center justify-between">
+            <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">
+              {filteredGroups.length} 스터디 그룹 발견
+            </span>
+          </div>
+
+          {isLoading ? (
+            <GroupCardSkeletonGrid count={6} />
+          ) : filteredGroups.length === 0 ? (
+            <div className="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-200 shadow-sm">
+              <p className="text-gray-400 text-lg mb-6 font-medium">일치하는 검색 결과가 없습니다.</p>
+              <Button variant="outline" className="font-bold border-gray-200" onClick={() => setIsCreateDialogOpen(true)}>
+                새 그룹 만들기
+              </Button>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {filteredGroups.map((group) => (
+                <GroupCard
+                  key={group.id}
+                  group={group}
+                  onJoinRequest={handleJoinRequest}
+                  isLoggedIn={isLoggedIn}
+                  onLoginRequired={() => setIsLoginDialogOpen(true)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Group List Section */}
-      <div className="max-w-6xl mx-auto px-6 py-12">
-        <div className="mb-8 flex items-center justify-between">
-          <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">
-            {filteredGroups.length} 스터디 그룹 발견
-          </span>
-        </div>
-
-        {isLoading ? (
-          <GroupCardSkeletonGrid count={6} />
-        ) : filteredGroups.length === 0 ? (
-          <div className="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-200 shadow-sm">
-            <p className="text-gray-400 text-lg mb-6 font-medium">일치하는 검색 결과가 없습니다.</p>
-            <Button variant="outline" className="font-bold border-gray-200" onClick={() => setIsCreateDialogOpen(true)}>
-              새 그룹 만들기
-            </Button>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredGroups.map((group) => (
-              <GroupCard
-                key={group.id}
-                group={group}
-                onJoinRequest={handleJoinRequest}
-                isLoggedIn={isLoggedIn}
-                onLoginRequired={() => setIsLoginDialogOpen(true)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {/* [변경 포인트] 최하단 푸터 추가 */}
+      <Footer />
 
       <CreateGroupDialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} onSave={handleCreateGroup} />
       <LoginDialog open={isLoginDialogOpen} onOpenChange={setIsLoginDialogOpen} />
