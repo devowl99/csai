@@ -46,14 +46,14 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
   const handleCardClick = () => {
     setSelectedGroupId(group.id);
-    // [수정] 단순히 "group"이 아닌 실제 id를 포함한 경로로 이동합니다.
-    navigateTo(`groups/${group.id}`);
+    // [핵심 수정] App.tsx의 라우트 설정(/groups/:groupId)과 일치하도록 경로를 수정합니다.
+    // 슬래시(/)를 앞에 붙여 절대 경로로 이동하게 함으로써 라우팅 미스매치를 방지합니다.
+    navigateTo(`/groups/${group.id}`);
   };
 
   const handleJoinClick = (e: React.MouseEvent) => {
     e.stopPropagation();
 
-    // 로그인 체크
     if (!isLoggedIn) {
       toast.error("로그인이 필요합니다.");
       if (onLoginRequired) {
@@ -62,13 +62,11 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       return;
     }
 
-    // 모집 완료 체크
     if (isFull) {
       toast.warning("모집이 완료된 그룹입니다.");
       return;
     }
 
-    // 진행 중 체크
     if (isInProgress) {
       toast.warning("이미 진행 중인 그룹입니다.");
       return;
@@ -93,7 +91,6 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
         </div>
       </div>
 
-      {/* 카테고리 */}
       <div className="flex flex-wrap gap-2 mb-4">
         {(group.categories || []).map((category) => (
           <Badge key={category} variant="outline" className="text-xs whitespace-nowrap">
@@ -102,7 +99,6 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
         ))}
       </div>
 
-      {/* 하단 정보 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t mt-auto">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
           <div className="flex items-center gap-1 whitespace-nowrap">
