@@ -46,7 +46,8 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
   const handleCardClick = () => {
     setSelectedGroupId(group.id);
-    navigateTo("group");
+    // [수정] 단순히 "group"이 아닌 실제 id를 포함한 경로로 이동합니다.
+    navigateTo(`groups/${group.id}`);
   };
 
   const handleJoinClick = (e: React.MouseEvent) => {

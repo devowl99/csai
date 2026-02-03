@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom"; // URL 파라미터 읽기 위해 추가
+import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
@@ -20,7 +20,6 @@ export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
   
-  // URL 주소창에서 직접 groupId를 가져옵니다 (예: /groups/123 -> 123)
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
@@ -33,8 +32,12 @@ export function GroupDetailPage() {
   };
 
   const loadGroupDetail = async () => {
-    // URL에서 가져온 groupId를 사용합니다.
-    if (!groupId) return;
+    // [수정] groupId가 없거나 문자열 "undefined"인 경우 예외 처리
+    if (!groupId || groupId === "undefined") {
+      navigateTo("lobby");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const data = await groupService.getGroupDetail(groupId);
@@ -48,19 +51,16 @@ export function GroupDetailPage() {
     }
   };
 
-  // Fetch group data - 의존성을 selectedGroupId에서 groupId로 변경
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || groupId === "undefined") {
       navigateTo("lobby");
       return;
     }
     loadGroupDetail();
   }, [groupId, navigateTo]);
 
-  // 나머지 로직은 그대로 유지됩니다.
   const members = group?.members || [];
   const isMember = isLoggedIn && members.some((member) => member.id === CURRENT_USER_ID);
-
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -76,7 +76,6 @@ export function GroupDetailPage() {
   };
 
   const handleStartSession = () => {
-    // 인터뷰 페이지 이동 시에도 현재 groupId를 활용합니다.
     navigateTo("interview-prep");
   };
 
@@ -123,7 +122,6 @@ export function GroupDetailPage() {
 
   if (!group) return null;
 
-  // 비회원 접근 제한 UI (전체 코드 유지)
   if (!isMember) {
     return (
       <>
@@ -166,7 +164,6 @@ export function GroupDetailPage() {
     );
   }
 
-  // 회원 전용 상세 정보 UI (전체 코드 유지)
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
@@ -277,7 +274,6 @@ export function GroupDetailPage() {
       </div>
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
-          {/* props 전달 시에도 URL 파라미터에서 가져온 groupId를 사용합니다. */}
           <GroupNotes groupId={groupId!} />
         </div>
       </div>
