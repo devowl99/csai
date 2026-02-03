@@ -260,16 +260,36 @@
     }
     
     function handleNotification(notification) {
+        console.log("새 알림 수신:", notification);
+        
         // JOIN_REQUEST 알림인 경우
         if (notification.notiType === "JOIN_REQUEST") {
+            // 알림 표시
+            const senderName = notification.senderName || "사용자";
+            alert(`새로운 참여 신청이 있습니다!\n${senderName}님이 그룹 참여를 신청했습니다.`);
+            
             // 현재 그룹 상세 페이지에 있고, 해당 그룹의 알림이면 자동 새로고침
             if (currentGroupId && notification.groupId === currentGroupId) {
                 loadJoinRequests();
+            } else {
+                // 그룹 상세 페이지가 아니면 해당 그룹으로 이동하도록 안내
+                if (notification.groupId) {
+                    if (confirm(`${senderName}님이 그룹 참여를 신청했습니다. 해당 그룹 상세 페이지로 이동하시겠습니까?`)) {
+                        openGroup(notification.groupId);
+                    }
+                }
             }
+        } else if (notification.notiType === "JOIN_APPROVED") {
+            // 참여 승인 알림
+            alert("그룹 참여가 승인되었습니다!");
+            // 그룹 목록 새로고침
+            if (document.getElementById("groupListSection").style.display !== "none") {
+                loadGroups();
+            }
+        } else if (notification.notiType === "JOIN_REJECTED") {
+            // 참여 거절 알림
+            alert("그룹 참여 신청이 거절되었습니다.");
         }
-        
-        // 알림 표시 (선택사항)
-        console.log("새 알림 수신:", notification);
     }
 
     // ---------------------------
