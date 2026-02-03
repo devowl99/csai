@@ -368,17 +368,19 @@ export const groupService = {
      * @returns 참여 중인 그룹 목록
      */
     async getUserGroups(): Promise<Group[]> {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기
-                const myGroupIds = Object.entries(MOCK_MEMBERS_DATA)
-                    .filter(([_, members]) => members.some(m => m.id === "1"))
-                    .map(([groupId]) => groupId);
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기
+                    const myGroupIds = Object.entries(MOCK_MEMBERS_DATA)
+                        .filter(([_, members]) => members.some(m => m.id === "1"))
+                        .map(([groupId]) => groupId);
 
-                const myGroups = MOCK_GROUPS.filter(g => myGroupIds.includes(g.id));
-                resolve(myGroups);
-            }, 500);
-        });
+                    const myGroups = MOCK_GROUPS.filter(g => myGroupIds.includes(g.id));
+                    resolve(myGroups);
+                }, 500);
+            });
+        }
 
         // 실제 API: /api/users/me/groups
         const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/users/me/groups');

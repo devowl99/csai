@@ -97,17 +97,37 @@ export function GroupDetailPage() {
   };
 
   const handleLeaveGroup = async () => {
-    if (!group) return;
-    if (confirm("정말로 이 그룹을 나가시겠습니까?")) {
-      setIsLoading(true);
-      try {
-        await groupService.leaveGroup(group.id);
-        await loadGroupDetail();
-        alert("그룹에서 나갔습니다.");
-      } catch (error) {
-        alert("그룹 나가기에 실패했습니다.");
-        setIsLoading(false);
+    if (!group || !user) return;
+
+    // 리더는 탈퇴 불가
+    const currentUserMember = members.find(
+      (m) => m.id === String(user.id) || m.id === user.id
+    );
+
+    if (currentUserMember?.role === "leader") {
+      alert("그룹장은 탈퇴할 수 없습니다.\n그룹을 삭제하거나 리더를 위임해주세요.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "정말 이 그룹에서 탈퇴하시겠습니까?\n탈퇴 후에는 그룹 정보에 접근할 수 없습니다."
+    );
+
+    if (!confirmed) return;
+
+    setIsLoading(true);
+    try {
+      await groupService.leaveGroup(group.id);
+      alert("그룹에서 탈퇴했습니다.");
+      navigateTo("lobby"); // 탈퇴 성공 시 로비로 이동
+    } catch (error: any) {
+      console.error("Failed to leave group:", error);
+      if (error.message?.includes('리더') || error.message?.includes('그룹장')) {
+        alert("그룹장은 탈퇴할 수 없습니다. 그룹을 삭제해주세요.");
+      } else {
+        alert("그룹 탈퇴 중 오류가 발생했습니다.");
       }
+      setIsLoading(false);
     }
   };
 
@@ -216,6 +236,18 @@ export function GroupDetailPage() {
                     <Button size="lg" variant="outline" className="gap-2 border-purple-500 text-purple-600 hover:bg-purple-50" onClick={handleGenerateTopics}>
                       <Crown className="size-5" />
                       AI 주제 생성 요청
+                    </Button>
+                  )}
+                  {/* 그룹 탈퇴 버튼 - 리더가 아닌 멤버만 표시 */}
+                  {isMember && group.createdBy !== user?.nickname && (
+                    <Button
+                      size="lg"
+                      variant="destructive"
+                      className="gap-2"
+                      onClick={handleLeaveGroup}
+                    >
+                      <LogOut className="size-5" />
+                      그룹 탈퇴
                     </Button>
                   )}
                 </>

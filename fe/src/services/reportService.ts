@@ -116,4 +116,31 @@ export const reportService = {
         const { apiGet } = await import('@/lib/api');
         return apiGet<import('@/types/api').ReportDetail>(`/api/reports/${reportId}`);
     },
+
+    /**
+     * 보고서 스크랩
+     */
+    async scrapReport(reportId: string | number): Promise<void> {
+        const { apiPost } = await import('@/lib/api');
+        await apiPost(`/api/reports/${reportId}/scrap`);
+    },
+
+    /**
+     * 스크랩 취소
+     */
+    async unscrapReport(reportId: string | number): Promise<void> {
+        const { apiDelete } = await import('@/lib/api');
+        await apiDelete(`/api/reports/${reportId}/scrap`);
+    },
+
+    /**
+     * 스크랩 여부 확인
+     */
+    async checkScrapStatus(reportId: string | number): Promise<boolean> {
+        const { apiGet } = await import('@/lib/api');
+        const response = await apiGet<import('@/types/api').SavedReportStatusResponse>(
+            `/api/reports/${reportId}/scrap`
+        );
+        return response.scrapped;
+    },
 };
