@@ -236,6 +236,30 @@ export interface ReportListResponse {
     totalPages: number;
 }
 
+// 보고서 스크랩 상태 응답
+export interface SavedReportStatusResponse {
+    scrapped: boolean;
+}
+
+// 그룹 보고서 목록 응답 (백엔드 반환 타입)
+export interface GroupReportSummary {
+    reportId: number;
+    sessionTitle: string;
+    startTime: string;
+    endTime: string;
+    createdAt: string;
+}
+
+export interface GroupReportsResponse {
+    content: GroupReportSummary[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+}
+
 // ============================================
 // 페이지네이션 공통 타입
 // ============================================

@@ -12,7 +12,8 @@ import {
   ArrowLeft,
   Loader2,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  Bookmark
 } from "lucide-react";
 import { reportService } from "@/services/reportService";
 import type { ReportDetail, ReportStatus } from "@/types/api";
@@ -25,6 +26,8 @@ export function ReportDetailPage() {
   const [report, setReport] = useState<ReportDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isScrapped, setIsScrapped] = useState(false);
+  const [isScrapLoading, setIsScrapLoading] = useState(false);
 
   // 로그인 체크
   useEffect(() => {
@@ -54,6 +57,45 @@ export function ReportDetailPage() {
 
     loadReport();
   }, [reportId]);
+
+  // 스크랩 상태 로드
+  useEffect(() => {
+    if (!reportId || !isLoggedIn) return;
+
+    const loadScrapStatus = async () => {
+      try {
+        const scrapped = await reportService.checkScrapStatus(reportId);
+        setIsScrapped(scrapped);
+      } catch (error) {
+        console.error('Failed to check scrap status:', error);
+      }
+    };
+
+    loadScrapStatus();
+  }, [reportId, isLoggedIn]);
+
+  // 스크랩 토글 핸들러
+  const handleScrapToggle = async () => {
+    if (!reportId) return;
+
+    setIsScrapLoading(true);
+    try {
+      if (isScrapped) {
+        await reportService.unscrapReport(reportId);
+        toast.success('스크랩이 취소되었습니다.');
+        setIsScrapped(false);
+      } else {
+        await reportService.scrapReport(reportId);
+        toast.success('보고서를 스크랩했습니다.');
+        setIsScrapped(true);
+      }
+    } catch (error) {
+      console.error('Failed to toggle scrap:', error);
+      toast.error('스크랩 처리 중 오류가 발생했습니다.');
+    } finally {
+      setIsScrapLoading(false);
+    }
+  };
 
   const getStatusBadge = (status: ReportStatus) => {
     switch (status) {
@@ -121,7 +163,23 @@ export function ReportDetailPage() {
                       })}
                     </p>
                   </div>
-                  {getStatusBadge(report.status)}
+                  <div className="flex items-center gap-3">
+                    {getStatusBadge(report.status)}
+                    <Button
+                      variant={isScrapped ? "default" : "outline"}
+                      size="sm"
+                      onClick={handleScrapToggle}
+                      disabled={isScrapLoading}
+                      className="gap-2"
+                    >
+                      {isScrapLoading ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Bookmark className={`size-4 ${isScrapped ? 'fill-current' : ''}`} />
+                      )}
+                      {isScrapped ? '스크랩됨' : '스크랩'}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
