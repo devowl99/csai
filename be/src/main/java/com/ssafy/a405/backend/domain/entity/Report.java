@@ -1,12 +1,16 @@
 package com.ssafy.a405.backend.domain.entity;
 
+import com.ssafy.a405.backend.domain.enums.ReportStatus;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+
+import lombok.*;
 
 @Getter
+@Setter
+@AllArgsConstructor
 @NoArgsConstructor
+@Builder
 @Entity
 @Table(name = "reports")
 public class Report {
@@ -24,9 +28,13 @@ public class Report {
     @JoinColumn(name = "group_id")
     private StudyGroup group;
 
-    @Lob
-    @Column(name = "content")
-    private String content;
+    @Enumerated(EnumType.STRING) // 보고서 상태 (CREATING, FAILED, COMPLETED 중 1)
+    @Column(name = "status")
+    private ReportStatus status;
+
+//    @Lob
+//    @Column(name = "content")
+//    private String content;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
