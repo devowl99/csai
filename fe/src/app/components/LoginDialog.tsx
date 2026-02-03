@@ -18,26 +18,19 @@ import { Logo } from "@/app/components/Logo";
 interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // 기존 onSignupClick은 내부에서 처리하므로 호환성을 위해 유지하거나 생략 가능합니다.
 }
 
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   const { login, signup } = useAuth();
 
-  // 'login' 또는 'signup' 모드를 관리
   const [mode, setMode] = useState<"login" | "signup">("login");
-
-  // 공통 상태
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-
-  // 회원가입 전용 상태
   const [nickname, setNickname] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
 
-  // 팝업이 닫힐 때 상태 초기화
   useEffect(() => {
     if (!open) {
       setTimeout(() => {
@@ -70,23 +63,26 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
     try {
       if (mode === "login") {
         await login({ email, password });
-        toast.success("로그인되었습니다.");
+        // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
+        toast.success("로그인되었습니다.", { duration: 2000 });
       } else {
         await signup({ email, password, nickname });
-        toast.success("회원가입이 완료되었습니다!");
+        // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
+        toast.success("회원가입이 완료되었습니다!", { duration: 2000 });
       }
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "인증에 실패했습니다.";
       setError(message);
-      toast.error(message);
+      // 에러 알림도 가독성을 위해 시간을 3초로 적절히 설정
+      toast.error(message, { duration: 3000 });
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSocialLogin = (provider: string) => {
-    toast.info(`${provider} 로그인은 현재 준비 중입니다. 일반 회원가입을 이용해주세요.`);
+    toast.info(`${provider} 로그인은 현재 준비 중입니다. 일반 회원가입을 이용해주세요.`, { duration: 3000 });
   };
 
   return (
@@ -106,7 +102,6 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
-        {/* 스크롤 가능 영역 */}
         <div className="flex-1 overflow-y-auto pr-2 py-4 custom-scrollbar">
           {error && (
             <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm mb-4">
@@ -214,11 +209,9 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
               </svg>
               카카오로 시작하기
             </Button>
-
           </div>
         </div>
 
-        {/* 하단 전환 영역 - 고정 */}
         <div className="shrink-0 pt-4 border-t text-center text-sm">
           {mode === "login" ? (
             <p className="text-gray-600">
