@@ -4,7 +4,7 @@ import com.ssafy.a405.backend.domain.entity.Session;
 import com.ssafy.a405.backend.domain.entity.SessionParticipantStatus;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.repository.SessionParticipantStatusRepository;
-import com.ssafy.a405.backend.repository.SessionRepository;
+import com.ssafy.a405.backend.repository.VideoSessionRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,7 +24,7 @@ public class ChatRoomService {
     // 최대 4명 제한
     private static final int MAX_PARTICIPANTS = 4;
 
-    private final SessionRepository sessionRepository;
+    private final VideoSessionRepository videoSessionRepository;
     private final SessionParticipantStatusRepository participantStatusRepository;
     private final UserRepository userRepository;
 
@@ -35,7 +35,7 @@ public class ChatRoomService {
     // - 참가자 목록 반환
     public List<Long> joinRoom(Long sessionId, Long userId) {
         // 세션 존재 확인
-        Session session = sessionRepository.findById(sessionId)
+        Session session = videoSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("세션을 찾을 수 없습니다."));
 
         // 사용자 존재 확인

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface SessionRepository extends JpaRepository<Session, Long> {
+public interface VideoSessionRepository extends JpaRepository<Session, Long> {
     
     /**
      * 그룹의 활성 세션 조회 (READY, LIVE 상태)
