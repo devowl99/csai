@@ -176,11 +176,13 @@
 
     let room = null;
     let isVideoConnecting = false;
+    let sseEventSource = null; // SSE 알림 구독
 
     // 페이지 종료 시 방/소켓 정리 (유령 참가자 방지)
     window.addEventListener("beforeunload", () => {
         try { room?.disconnect(); } catch(_) {}
         try { stompClient?.disconnect(); } catch(_) {}
+        try { sseEventSource?.close(); } catch(_) {}
     });
 
     // ---------------------------
@@ -213,10 +215,61 @@
             // 로그인 성공 시 그룹 목록 자동 로드
             if (isLoggedIn) {
                 loadGroups();
+                // SSE 알림 구독 시작
+                subscribeNotifications();
             }
         } catch (e) {
             statusDiv.innerHTML = `<span style="color:red;">✗ 오류: ${e.message}</span>`;
         }
+    }
+
+    // ---------------------------
+    // NOTIFICATION (SSE)
+    // ---------------------------
+    function subscribeNotifications() {
+        if (!isLoggedIn) return;
+        
+        // 기존 연결이 있으면 닫기
+        if (sseEventSource) {
+            sseEventSource.close();
+        }
+        
+        // SSE 구독 (EventSource는 기본적으로 쿠키를 포함함)
+        sseEventSource = new EventSource(`${BASE}/api/notifications/subscribe`);
+        
+        sseEventSource.onmessage = (event) => {
+            try {
+                const notification = JSON.parse(event.data);
+                handleNotification(notification);
+            } catch (e) {
+                console.error("알림 파싱 실패:", e);
+            }
+        };
+        
+        sseEventSource.onerror = (error) => {
+            console.error("SSE 연결 오류:", error);
+            // 재연결 시도 (3초 후)
+            setTimeout(() => {
+                if (isLoggedIn) {
+                    subscribeNotifications();
+                }
+            }, 3000);
+        };
+        
+        console.log("알림 구독 시작");
+    }
+    
+    function handleNotification(notification) {
+        // JOIN_REQUEST 알림인 경우
+        if (notification.notiType === "JOIN_REQUEST") {
+            // 현재 그룹 상세 페이지에 있고, 해당 그룹의 알림이면 자동 새로고침
+            if (currentGroupId && notification.groupId === currentGroupId) {
+                loadJoinRequests();
+            }
+        }
+        
+        // 알림 표시 (선택사항)
+        console.log("새 알림 수신:", notification);
     }
 
     // ---------------------------
