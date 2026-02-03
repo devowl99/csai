@@ -341,6 +341,28 @@ export const groupService = {
     },
 
     /**
+     * 가입 신청 승인 (모임장 전용)
+     * PATCH /api/groups/{groupId}/requests/{requestId}/approve
+     */
+    async approveJoinRequest(requestId: number, groupId: number): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        return apiPost<void>(`/api/groups/${groupId}/requests/${requestId}/approve`, {}, { method: 'PATCH' });
+    },
+
+    /**
+     * 가입 신청 거절 (모임장 전용)
+     * PATCH /api/groups/{groupId}/requests/{requestId}/reject
+     */
+    async rejectJoinRequest(requestId: number, groupId: number): Promise<void> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        return apiPost<void>(`/api/groups/${groupId}/requests/${requestId}/reject`, {}, { method: 'PATCH' });
+    },
+
+    /**
      * 내가 참여한 그룹 목록 조회
      * Mock 모드: MOCK_GROUPS 중 내가 참여한 것(로직상 구현)
      * @returns 참여 중인 그룹 목록
@@ -356,7 +378,21 @@ export const groupService = {
             });
         }
 
-        // 실제 API: /api/users/me/groups (예상 endpoint)
-        return apiGet<Group[]>('/api/users/me/groups');
+        // 실제 API: /api/users/me/groups
+        const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/users/me/groups');
+
+        // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
+        return response.map(item => ({
+            id: String(item.groupId),
+            title: item.groupName, // MyGroupResponse 필드명 확인 필요 (보통 groupName or title)
+            description: "", // 목록에서는 없을 수 있음
+            categories: item.tags || [],
+            currentMembers: item.currentMemberCount,
+            maxMembers: item.maxMembers,
+            createdBy: "", // 리스트 뷰에서 불필요하거나 별도 처리
+            createdAt: item.createdAt,
+            status: item.recruiting ? "recruiting" : "full",
+            hasActiveSession: false
+        }));
     }
 };

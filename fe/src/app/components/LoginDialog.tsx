@@ -23,10 +23,10 @@ interface LoginDialogProps {
 
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   const { login, signup } = useAuth();
-  
+
   // 'login' 또는 'signup' 모드를 관리
   const [mode, setMode] = useState<"login" | "signup">("login");
-  
+
   // 공통 상태
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,7 +86,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   };
 
   const handleSocialLogin = (provider: string) => {
-    toast.info(`${provider} 로그인은 준비 중입니다.`);
+    toast.info(`${provider} 로그인은 현재 준비 중입니다. 일반 회원가입을 이용해주세요.`);
   };
 
   return (
@@ -100,8 +100,8 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
             {mode === "login" ? "로그인" : "회원가입"}
           </DialogTitle>
           <DialogDescription className="text-center">
-            {mode === "login" 
-              ? "면접 스터디를 시작하려면 로그인하세요" 
+            {mode === "login"
+              ? "면접 스터디를 시작하려면 로그인하세요"
               : "CS-AI와 함께 면접 스터디를 시작하세요"}
           </DialogDescription>
         </DialogHeader>
@@ -188,8 +188,8 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
 
             <Button type="submit" className="w-full gap-2 mt-2" disabled={isLoading}>
               {mode === "login" ? <LogIn className="size-4" /> : <UserPlus className="size-4" />}
-              {isLoading 
-                ? (mode === "login" ? "로그인 중..." : "가입 중...") 
+              {isLoading
+                ? (mode === "login" ? "로그인 중..." : "가입 중...")
                 : (mode === "login" ? "로그인" : "회원가입")}
             </Button>
           </form>
