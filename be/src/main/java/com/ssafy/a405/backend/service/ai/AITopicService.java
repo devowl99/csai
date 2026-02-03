@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AITopicService {
@@ -33,6 +34,7 @@ public class AITopicService {
 
     @Transactional
     public void generateTopics(Long groupId) {
+        System.out.println("주제 생성 서비스 시작: groupId=");
         log.info("주제 생성 서비스 시작: groupId={}", groupId); // 로그 추가
         // 멱등성 체크 - 그룹 생성 시 1회만 토픽 생성
         if (aiTopicRepository.existsByGroupId(groupId)) return;
