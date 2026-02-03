@@ -15,6 +15,7 @@ from typing import Optional, Dict, Any, Literal
 from pprint import pprint
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from stt.stt_process import stt_processing_thread
@@ -31,6 +32,10 @@ from nlp.analyzer import Analyzer
 # PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", Path.cwd())).resolve()
 # LOG_DIR = Path(os.getenv("LOG_DIR", PROJECT_ROOT / "logs")).resolve()
 # LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+
+
 
 PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", Path(__file__).resolve().parent)).resolve()
 
@@ -216,7 +221,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # 테스트용. 운영에선 정적 서버 도메인만 허용
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # -----------------------------
 # Helpers: transcript 저장
 # -----------------------------
