@@ -35,6 +35,12 @@ class NLP:
 
     DEVICE = None
 
+    SENTIMENT_ID2LABEL = {
+        0: "negative",
+        1: "neutral",
+        2: "positive",
+    }
+
     INTENT_LABEL_MAP = {
         "0": "업무 태도 – 창의성",
         "1": "업무 태도 – 표현력",

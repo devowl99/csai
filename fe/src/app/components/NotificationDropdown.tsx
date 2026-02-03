@@ -12,6 +12,8 @@ import { NotificationItem, Notification } from "@/app/components/NotificationIte
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useAuth } from "@/app/contexts/AuthContext"; // Import useAuth
 import { notificationService } from "@/services/notificationService";
+import { groupService } from "@/services/groupService";
+import { toast } from "sonner";
 
 export function NotificationDropdown() {
   const { navigateTo, setSelectedGroupId } = useNavigation();
@@ -62,17 +64,34 @@ export function NotificationDropdown() {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const handleAction = (notification: Notification, action?: "approve" | "reject") => {
+  const handleAction = async (notification: Notification, action?: "approve" | "reject") => {
     // 참여 신청 처리
     if (notification.type === "join_request") {
-      if (action === "approve") {
-        console.log(`${notification.userName}님의 참여 신청을 승인했습니다.`);
-        // TODO: API 호출하여 승인 처리
-      } else if (action === "reject") {
-        console.log(`${notification.userName}님의 참여 신청을 거절했습니다.`);
-        // TODO: API 호출하여 거절 처리
+      const requestId = Number(notification.relatedId); // 알림에 request ID가 포함되어 있다고 가정
+      const groupId = Number(notification.groupId);
+
+      if (!requestId || !groupId) {
+        toast.error("잘못된 요청 데이터입니다.");
+        return;
       }
-      // 알림 삭제
+
+      try {
+        if (action === "approve") {
+          await groupService.approveJoinRequest(requestId, groupId);
+          toast.success(`${notification.userName}님의 신청을 승인했습니다.`);
+          console.log(`${notification.userName}님의 참여 신청을 승인했습니다.`);
+        } else if (action === "reject") {
+          await groupService.rejectJoinRequest(requestId, groupId);
+          toast.success(`${notification.userName}님의 신청을 거절했습니다.`);
+          console.log(`${notification.userName}님의 참여 신청을 거절했습니다.`);
+        }
+      } catch (error) {
+        console.error("Failed to process join request:", error);
+        toast.error("요청 처리에 실패했습니다.");
+        return; // 실패 시 알림 삭제 안 함
+      }
+
+      // 성공 시 알림 삭제
       handleDelete(notification.id);
       return;
     }
