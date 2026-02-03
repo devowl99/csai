@@ -53,6 +53,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
+                        .requestMatchers("/api/ai/callback/**").permitAll() // ai 콜백 함수
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger UI 허용
                         .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                         .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
