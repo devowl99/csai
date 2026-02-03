@@ -65,9 +65,6 @@ public class GroupService {
                 }
                 // - 정원 초과 여부
                 long currentCount = groupMemberRepository.countByGroupId(groupId);
-                log.info("Group join request check - GroupId: {}, currentMembers: {}, maxMembers: {}",
-                                groupId, currentCount, group.getMaxMembers());
-
                 if (currentCount >= group.getMaxMembers()) {
                         throw new IllegalArgumentException("그룹 정원이 가득 찼습니다.");
                 }
@@ -407,5 +404,24 @@ public class GroupService {
                                 .toList();
 
                 return new PageImpl<>(dtos, pageable, reportPage.getTotalElements());
+        }
+
+        /**
+         * 그룹 탈퇴
+         * - 리더는 탈퇴 불가 (그룹 삭제 필요)
+         * - 일반 멤버는 탈퇴 처리 (GroupMember 삭제)
+         */
+        public void leaveGroup(Long groupId, Long userId) {
+                // 1) 멤버 정보 조회
+                GroupMember member = groupMemberRepository.findByGroup_IdAndUser_Id(groupId, userId)
+                                .orElseThrow(() -> new IllegalArgumentException("그룹 멤버가 아닙니다."));
+
+                // 2) 권한 체크 (리더 탈퇴 불가)
+                if (member.getRole() == GroupRole.LEADER) {
+                        throw new IllegalStateException("그룹장은 탈퇴할 수 없습니다. 그룹을 삭제하거나 리더를 위임해주세요.");
+                }
+
+                // 3) 탈퇴 처리 (삭제)
+                groupMemberRepository.delete(member);
         }
 }
