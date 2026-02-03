@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-import { CURRENT_USER_ID } from "@/app/contexts/GroupContext";
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
 import { GroupDetail } from "@/types/api";
@@ -32,7 +31,6 @@ export function GroupDetailPage() {
   };
 
   const loadGroupDetail = async () => {
-    // [수정] groupId가 없거나 문자열 "undefined"인 경우 예외 처리
     if (!groupId || groupId === "undefined") {
       navigateTo("lobby");
       return;
@@ -57,10 +55,11 @@ export function GroupDetailPage() {
       return;
     }
     loadGroupDetail();
-  }, [groupId, navigateTo]);
+  }, [groupId]);
 
+  // [수정] 권한 체크 로직 강화: 타입 불일치 방지를 위해 String으로 변환 후 비교
   const members = group?.members || [];
-  const isMember = isLoggedIn && members.some((member) => member.id === CURRENT_USER_ID);
+  const isMember = isLoggedIn && user && members.some((member) => String(member.id) === String(user.id));
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -122,6 +121,7 @@ export function GroupDetailPage() {
 
   if (!group) return null;
 
+  // 비회원용 '비공개' UI 처리 로직 (이동시키지 않고 UI만 교체)
   if (!isMember) {
     return (
       <>
@@ -164,6 +164,7 @@ export function GroupDetailPage() {
     );
   }
 
+  // 회원용 전체 상세 정보 UI
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
