@@ -36,7 +36,7 @@ export function MyPage() {
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(MOCK_USER);
-  const [groups, setGroups] = useState<any[]>([]); 
+  const [groups, setGroups] = useState<import('@/types/api').Group[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -55,13 +55,13 @@ export function MyPage() {
           reportService.getUserReports()
         ]);
 
-        const mappedGroups = groupsData.map((g: any) => ({
+        const mappedGroups = groupsData.map((g) => ({
           id: g.id,
           name: g.title,
-          role: g.createdBy === userProfile.name ? "leader" : "member",
+          role: g.createdBy === userProfile.name ? "leader" : "member", // Note: createdBy might want to use ID check if available
           members: g.currentMembers,
           status: g.status === "recruiting" ? "active" : "completed",
-          lastSession: g.createdAt 
+          lastSession: g.createdAt
         }));
 
         setGroups(mappedGroups);
@@ -104,7 +104,7 @@ export function MyPage() {
         {/* [변경 포인트] max-w-6xl 적용 및 레이아웃 정렬 */}
         <div className="max-w-6xl mx-auto px-6 py-10">
           <div className="grid lg:grid-cols-12 gap-10">
-            
+
             {/* Left Sidebar - Profile */}
             <div className="lg:col-span-4">
               <Card className="p-8 sticky top-24 border-none shadow-sm ring-1 ring-gray-200/60 bg-white rounded-3xl">
@@ -179,9 +179,9 @@ export function MyPage() {
                     ))
                   ) : (
                     groups.map((group) => (
-                      <Card 
-                        key={group.id} 
-                        className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl" 
+                      <Card
+                        key={group.id}
+                        className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
                         onClick={() => handleGroupClick(group.id)}
                       >
                         <div className="flex items-center justify-between">
