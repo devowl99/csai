@@ -93,12 +93,24 @@ export function LobbyPage() {
     alert("그룹이 생성되었습니다!");
   };
 
-  const handleJoinRequest = (groupId: string) => {
+  const handleJoinRequest = async (groupId: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
       return;
     }
-    alert(`그룹 ${groupId}에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
+
+    try {
+      await groupService.joinGroup(groupId);
+
+      // 성공 시 참여 중인 그룹 목록 업데이트
+      const updatedMyGroups = await groupService.getUserGroups();
+      setJoinedGroupIds(new Set(updatedMyGroups.map(g => g.id)));
+
+      alert("그룹에 참여했습니다!");
+    } catch (error: any) {
+      console.error("Failed to join group:", error);
+      alert(error.message || "그룹 참여 중 오류가 발생했습니다.");
+    }
   };
 
   const handleSignupClick = () => {
