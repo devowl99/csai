@@ -1,7 +1,7 @@
 package com.ssafy.a405.backend.controller.notification;
 
 import com.ssafy.a405.backend.domain.entity.User;
-import com.ssafy.a405.backend.dto.response.NotificationResponse;
+import com.ssafy.a405.backend.dto.response.notification.NotificationResponse;
 import com.ssafy.a405.backend.service.notification.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -1,4 +1,4 @@
-package com.ssafy.a405.backend.dto.response;
+package com.ssafy.a405.backend.dto.response.notification;
 
 import com.ssafy.a405.backend.domain.entity.Notification;
 import com.ssafy.a405.backend.domain.enums.NotificationType;
