@@ -47,21 +47,33 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
 
     // Initialize service callback
     useEffect(() => {
-        webrtcService.onRemoteTrack((stream) => {
+        // Track Added (Wait for identity to be useful if needed, here we simplify)
+        webrtcService.onRemoteTrack((stream, identity) => {
             setRemoteStreams((prev) => {
-                // Simple check to avoid duplicates for this mock
-                if (prev.find(s => s.id === stream.id)) return prev;
-                return [...prev, stream];
+                // Remove existing stream if any for same identity or track ID to update
+                const filtered = prev.filter(s => (s as any).identity !== identity);
+                // Attach identity to stream object roughly (or just trust array)
+                // Better: rely on unique stream ID, but LiveKit streams might change.
+                (stream as any).identity = identity;
+                return [...filtered, stream];
             });
         });
+
+        // Track Removed assignment if method exists (we added it)
+        if (webrtcService.onRemoteTrackRemoved) {
+            webrtcService.onRemoteTrackRemoved((identity) => {
+                setRemoteStreams((prev) => prev.filter(s => (s as any).identity !== identity));
+            });
+        }
 
         webrtcService.onChatMessage((data) => {
             const newMessage: ChatMessage = {
                 id: Date.now().toString() + Math.random().toString(),
-                senderId: data.senderId,
-                sender: data.senderName || 'Unknown',
-                message: data.message,
-                timestamp: new Date(data.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+                senderId: data.senderId || 'unknown',
+                sender: data.nickname || data.senderName || 'Unknown',
+                message: data.content,
+                timestamp: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+                isSystem: data.type === 'ENTER' || data.type === 'LEAVE'
             };
             setMessages(prev => [...prev, newMessage]);
         });

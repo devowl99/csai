@@ -233,7 +233,7 @@ export function MyPage() {
                         <Button size="sm" variant="ghost" className="font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
                       </div>
                     </Card>
-                  ))}
+                  ))
                 )}
               </TabsContent>
 

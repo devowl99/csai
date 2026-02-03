@@ -1,4 +1,5 @@
 import os
+import sys  
 import asyncio
 import json
 import queue
@@ -8,8 +9,10 @@ import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
+import time
 from pathlib import Path
 from typing import Optional, Dict, Any, Literal
+from pprint import pprint
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
@@ -22,8 +25,27 @@ from nlp.analyzer import Analyzer
 # -----------------------------
 # Settings
 # -----------------------------
-LOG_DIR = Path(__file__).parent / "logs"
-LOG_DIR.mkdir(parents=True, exist_ok=True)
+# PROJECT_ROOT = Path(__file__).resolve().parents[0]  # main.py 기준
+# LOG_DIR = Path(os.getenv("LOG_DIR", PROJECT_ROOT / "logs"))
+# LOG_DIR.mkdir(parents=True, exist_ok=True)
+# PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", Path.cwd())).resolve()
+# LOG_DIR = Path(os.getenv("LOG_DIR", PROJECT_ROOT / "logs")).resolve()
+# LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", Path(__file__).resolve().parent)).resolve()
+
+def _resolve_log_dir() -> Path:
+    raw = os.getenv("LOG_DIR", str(PROJECT_ROOT / "logs"))
+    p = Path(raw)
+    if not p.is_absolute():
+        p = (PROJECT_ROOT / p).resolve()
+    else:
+        p = p.resolve()
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+LOG_DIR: Path | None = None  # ✅ import 시점엔 확정하지 않는다
+print("[LOG_DIR]", str(LOG_DIR))
 
 ROOM_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 PARTICIPANT_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
@@ -118,6 +140,24 @@ class AnalyzeJob:
     result: Optional[dict] = None
     error: Optional[str] = None
 
+    # ✅ 추가
+    stage: str = "queued"
+    progress: float = 0.0
+    heartbeat_ts: float = 0.0
+
+
+def _set_job(job_id: str, **kwargs):
+    with analyze_jobs_lock:
+        job = analyze_jobs.get(job_id)
+        if not job:
+            return
+
+        # ✅ heartbeat는 항상 갱신
+        job.heartbeat_ts = time.time()
+
+        for k, v in kwargs.items():
+            if hasattr(job, k):
+                setattr(job, k, v)
 
 analyze_jobs_lock = threading.Lock()
 analyze_jobs: dict[str, AnalyzeJob] = {}
@@ -129,14 +169,16 @@ analyzer: Optional[Analyzer] = None
 # -----------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global analyzer
-    print("[LOG_DIR]", LOG_DIR.resolve())
+    global analyzer, LOG_DIR
+
+    LOG_DIR = _resolve_log_dir()
+    print("[LOG_DIR]", str(LOG_DIR))
 
     analyzer = Analyzer(
         intent_repo=NLP.INTENT_MODEL,
         sentiment_repo=NLP.SENTIMENT_MODEL,
-        intent_label_map=NLP.INTENT_LABEL_MAP,   # ✅ 추가
-        sentiment_label_order=["positive", "neutral", "negative"],  # 모델 라벨명이 다르면 config에서 조정
+        intent_label_map=NLP.INTENT_DISPLAY_MAP,
+        sentiment_label_order=["negative", "neutral", "positive"],
         device=NLP.DEVICE,
         sent_max_tokens=NLP.SENT_MAX_TOKENS,
         sent_overlap=NLP.SENT_OVERLAP,
@@ -145,8 +187,23 @@ async def lifespan(app: FastAPI):
         intent_merge_adjacent=True,
     )
 
+    # ✅ 여기서 warmup을 "완료될 때까지" 기다린다
+    async def _warmup():
+        from stt.stt_whisper import get_asr_pipe
+        print("[ASR] warmup start")
+        await asyncio.to_thread(get_asr_pipe, "ko")
+        print("[ASR] warmup done")
+
+    try:
+        await _warmup()
+    except Exception as e:
+        # warmup 실패해도 앱은 뜨게 할지, 바로 죽일지 선택
+        # 테스트 안정성 원하면 여기서 raise 하는 게 맞음
+        print("[ASR] warmup failed:", repr(e))
+        raise
+
     yield
-    # shutdown: 세션 정리
+
     with sessions_lock:
         for sess in sessions.values():
             sess.stop_event.set()
@@ -179,53 +236,72 @@ def append_jsonl(path: Path, record: Dict[str, Any]) -> None:
 # -----------------------------
 # WS sender: queue -> ws + file
 # -----------------------------
-async def session_sender(
-    ws: WebSocket,
-    trans_q: "queue.Queue[dict]",
-    stop_event: threading.Event,
-    room_id: str,
-    participant_id: str,
-):
-    log_path = _log_path(room_id, participant_id)
+async def session_sender(ws, trans_q, stop_event, room_id, participant_id, stt_thread):
+    idle_after_stop_sec = 0.8
+    max_wait_after_stop_sec = 30.0  # ✅ 추가: stop 이후 최대 대기
+    last_sent_ts = time.time()
+    stop_set_ts = None
 
     try:
-        while not stop_event.is_set():
-            await asyncio.sleep(0.01)
-            try:
-                msg = trans_q.get_nowait()
-            except queue.Empty:
-                continue
+        while True:
+            sent_any = False
 
-            # 1) 저장
-            if msg.get("type") == "transcript":
-                record = {
-                    "ts": msg.get("ts") or _now_iso(),
-                    "room_id": room_id,
-                    "participant_id": participant_id,
-                    "text": msg.get("text", ""),
-                    "lang": msg.get("lang", "ko"),
-                }
-                append_jsonl(log_path, record)
+            while True:
+                try:
+                    item = trans_q.get_nowait()
+                except queue.Empty:
+                    break
 
-            # 2) 클라이언트 전송
-            await ws.send_json(msg)
-            trans_q.task_done()
+                sent_any = True
+                last_sent_ts = time.time()
+                try:
+                    trans_q.task_done()
+                except Exception:
+                    pass
 
-    except asyncio.CancelledError:
-        return
-    except Exception as e:
-        print("[SENDER ERROR]", repr(e))
-        return
+                if item.get("type") == "transcript":
+                    record = {
+                        **item,
+                        "room_id": room_id,
+                        "participant_id": participant_id,
+                    }
+                    append_jsonl(_log_path(room_id, participant_id), record)
+                    await ws.send_json(record)
+                else:
+                    await ws.send_json(item)
+
+            if stop_event.is_set():
+                if stop_set_ts is None:
+                    stop_set_ts = time.time()
+
+                # ✅ thread가 살아있어도 너무 오래 기다리진 말자
+                if (time.time() - stop_set_ts) >= max_wait_after_stop_sec:
+                    break
+
+                if stt_thread.is_alive():
+                    await asyncio.sleep(0.01)
+                    continue
+
+                if (time.time() - last_sent_ts) >= idle_after_stop_sec and trans_q.empty():
+                    break
+
+            if not sent_any:
+                await asyncio.sleep(0.01)
+
+        await ws.send_json({"type": "stopped"})
+        # ✅ 정상 close 프레임 보내기 (중요!)
+        await ws.close(code=1000)
+    except Exception:
+        pass
+
 
 
 # -----------------------------
 # WebSocket endpoint
 # -----------------------------
+# main.py
 @app.websocket("/ws/stt")
 async def websocket_endpoint(ws: WebSocket):
-    """
-    ws://host/ws/stt?room_id=ROOM123&participant_id=user01
-    """
     await ws.accept()
 
     room_id = _validate_id(ws.query_params.get("room_id", ""), ROOM_ID_RE, "room_id")
@@ -236,6 +312,15 @@ async def websocket_endpoint(ws: WebSocket):
     trans_q: "queue.Queue[dict]" = queue.Queue(maxsize=200)
     stop_event = threading.Event()
 
+    # ✅ 1) 먼저 "session"을 보내서 TestClient __enter__를 즉시 풀어준다
+    await ws.send_json({
+        "type": "session",
+        "session_id": session_id,
+        "room_id": room_id,
+        "participant_id": participant_id
+    })
+
+    # ✅ 2) 그 다음에야 무거운 것들(모델 로드 스레드/송신 task)을 시작
     stt_thread = threading.Thread(
         target=stt_processing_thread,
         args=(audio_q, trans_q, stop_event, "ko"),
@@ -243,7 +328,9 @@ async def websocket_endpoint(ws: WebSocket):
     )
     stt_thread.start()
 
-    sender_task = asyncio.create_task(session_sender(ws, trans_q, stop_event, room_id, participant_id))
+    sender_task = asyncio.create_task(
+        session_sender(ws, trans_q, stop_event, room_id, participant_id, stt_thread)  # stt_thread 넘기기 권장
+    )
 
     with sessions_lock:
         sessions[session_id] = Session(
@@ -257,35 +344,80 @@ async def websocket_endpoint(ws: WebSocket):
             sender_task=sender_task,
         )
 
-    await ws.send_json({"type": "session", "session_id": session_id, "room_id": room_id, "participant_id": participant_id})
-
     try:
         while True:
-            data = await ws.receive_bytes()
-            # drop policy
-            try:
-                audio_q.put_nowait(data)
-            except queue.Full:
-                try:
-                    _ = audio_q.get_nowait()
-                    audio_q.task_done()
-                except queue.Empty:
-                    pass
+            msg = await ws.receive()
+
+            if msg["type"] == "websocket.disconnect":
+                break
+            if msg["type"] != "websocket.receive":
+                continue
+
+            data = msg.get("bytes")
+            if data is not None:
                 try:
                     audio_q.put_nowait(data)
                 except queue.Full:
-                    pass
+                    try:
+                        _ = audio_q.get_nowait()
+                        audio_q.task_done()
+                    except queue.Empty:
+                        pass
+                    try:
+                        audio_q.put_nowait(data)
+                    except queue.Full:
+                        pass
+                continue
+
+            text = msg.get("text")
+            if text:
+                try:
+                    payload = json.loads(text)
+                except Exception:
+                    continue
+
+                if payload.get("type") == "stop":
+                    stop_event.set()
+                    try:
+                        audio_q.put_nowait(None)
+                    except queue.Full:
+                        try:
+                            _ = audio_q.get_nowait()
+                            audio_q.task_done()
+                        except queue.Empty:
+                            pass
+                        try:
+                            audio_q.put_nowait(None)
+                        except Exception:
+                            pass
+                    break
 
     except WebSocketDisconnect:
         pass
+
     finally:
         stop_event.set()
         try:
-            sender_task.cancel()
+            audio_q.put_nowait(None)
         except Exception:
             pass
+        
+        # ✅ sender_task는 cancel하지 말고 끝까지 기다린다
+        try:
+            await sender_task
+        except Exception:
+            pass
+        # ✅ sender_task에 "drain + stopped" 보낼 시간을 줘
+        # try:
+        #     await asyncio.wait_for(sender_task, timeout=20.0)
+        # except asyncio.TimeoutError:
+        #     sender_task.cancel()
+
         with sessions_lock:
             sessions.pop(session_id, None)
+
+
+
 
 
 # -----------------------------
@@ -346,7 +478,7 @@ async def summarize_room(room_id: str):
 @app.post("/api/rooms/{room_id}/analyze", response_model=AnalyzeResponse)
 async def analyze_room(room_id: str):
     """
-    ✅ 녹음 종료(Stop) 버튼 누른 뒤 호출하는 API로 사용하면 됨.
+    녹음 종료(Stop) 버튼 누른 뒤 호출하는 API로 사용하면 됨.
     room_id 폴더에 쌓인 jsonl 기반으로 STT 텍스트를 합치고
     chunk -> sentiment/intent 분석 결과를 반환(Job)
     """
@@ -357,13 +489,38 @@ async def analyze_room(room_id: str):
         raise HTTPException(status_code=404, detail="No transcripts found for this room_id.")
 
     job_id = str(uuid.uuid4())
-    job = AnalyzeJob(job_id=job_id, room_id=room_id, status="queued", created_at=_now_iso())
+    job = AnalyzeJob(
+        job_id=job_id,
+        room_id=room_id,
+        status="queued",
+        created_at=_now_iso(),
+        stage="queued",
+        progress=0.0,
+        heartbeat_ts=time.time(),
+    )
     with analyze_jobs_lock:
         analyze_jobs[job_id] = job
 
-    asyncio.create_task(_run_analyze_job(job_id, room_id))
+    asyncio.create_task(_run_analyze_job(job_id, room_id)).add_done_callback(
+        lambda t: _on_analyze_task_done(job_id, t)
+    )
     return AnalyzeResponse(job_id=job_id, room_id=room_id, status="queued")
+def _on_analyze_task_done(job_id: str, task: asyncio.Task):
+    # task 예외가 나면 job을 failed로 바꿔서 폴링이 끝나게 함
+    try:
+        exc = task.exception()
+    except Exception as e:
+        exc = e
 
+    if exc is not None:
+        _set_job(
+            job_id,
+            status="failed",
+            finished_at=_now_iso(),
+            stage="task_crashed",
+            progress=1.0,
+            error=repr(exc),
+        )
 
 @app.get("/api/analyze_jobs/{job_id}", response_model=AnalyzeJobResponse)
 async def get_analyze_job(job_id: str):
@@ -380,34 +537,73 @@ async def get_analyze_job(job_id: str):
             finished_at=job.finished_at,
             result=job.result,
             error=job.error,
+            stage=job.stage,
+            progress=job.progress,
+            heartbeat_ts=job.heartbeat_ts,
         )
 
+def _safe(msg: str):
+    try:
+        print(msg)
+    except Exception:
+        sys.stdout.write(msg.encode("utf-8", "backslashreplace").decode("utf-8") + "\n")
 
 async def _run_analyze_job(job_id: str, room_id: str):
-    with analyze_jobs_lock:
-        job = analyze_jobs[job_id]
-        job.status = "running"
-        job.started_at = _now_iso()
+    _set_job(job_id, status="running", started_at=_now_iso(), stage="start", progress=0.01)
+
+    t0 = time.time()
+    _safe(f"[ANALYZE] start job_id={job_id} room_id={room_id}")
 
     try:
-        result = await asyncio.to_thread(_analyze_room_sync, room_id)
+        # ✅ thread로 돌리기 (event loop 안 막게)
+        result = await asyncio.wait_for(
+            asyncio.to_thread(_analyze_room_sync, job_id, room_id),
+            timeout=240.0,   # 테스트 timeout_sec=300 고려해서 여유 있게
+        )
+        _set_job(job_id, status="done", finished_at=_now_iso(), stage="done", progress=1.0, result=result, error=None)
+        _safe(f"[ANALYZE] done job_id={job_id} elapsed={time.time()-t0:.1f}s")
 
-        # (선택) 분석 결과도 room 폴더에 저장하고 싶으면:
+        print("\n========== ANALYZE RESULT ==========")
+        pprint(result)
+        print("====================================\n")
+
         analysis_path = (LOG_DIR / room_id) / "analysis.json"
         with open(analysis_path, "w", encoding="utf-8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
 
-        with analyze_jobs_lock:
-            job = analyze_jobs[job_id]
-            job.status = "done"
-            job.finished_at = _now_iso()
-            job.result = result
+        _set_job(
+            job_id,
+            status="done",
+            finished_at=_now_iso(),
+            stage="done",
+            progress=1.0,
+            result=result,
+            error=None,
+        )
+    except asyncio.TimeoutError:
+        _set_job(job_id, status="failed", finished_at=_now_iso(), stage="timeout", progress=1.0, error="analyze timeout")
+
     except Exception as e:
+        _safe(f"[ANALYZE] failed job_id={job_id} elapsed={time.time()-t0:.1f}s err={repr(e)}")
+        _set_job(
+            job_id,
+            status="failed",
+            finished_at=_now_iso(),
+            stage="failed",
+            progress=1.0,
+            error=repr(e),
+        )
+
+    finally:
+        # ✅ running으로 남는 경우만 가드
         with analyze_jobs_lock:
-            job = analyze_jobs[job_id]
-            job.status = "failed"
-            job.finished_at = _now_iso()
-            job.error = repr(e)
+            job = analyze_jobs.get(job_id)
+            if job and job.status == "running":
+                job.status = "failed"
+                job.stage = "finally_guard"
+                job.finished_at = _now_iso()
+                job.error = job.error or "job ended without terminal status"
+
 
 
 
@@ -481,31 +677,31 @@ def _load_room_transcripts(room_id: str) -> tuple[list[str], str]:
                 all_lines.append((ts, pid, text))
 
     all_lines.sort(key=lambda x: x[0])
-    full_text = "\n".join([f"[{ts}]({pid}) {txt}" for ts, pid, txt in all_lines])
+    full_text = "\n".join([f"{txt}" for _, _, txt in all_lines])
     return participants, full_text
 
 
-def _analyze_room_sync(room_id: str) -> dict:
+def _analyze_room_sync(job_id: str, room_id: str) -> dict:
     global analyzer
     if analyzer is None:
         raise RuntimeError("Analyzer is not initialized")
 
+    _set_job(job_id, stage="load_logs", progress=0.10)
     participants, full_text = _load_room_transcripts(room_id)
 
-    res = analyzer.analyze_text(
+    _set_job(job_id, stage="analyze", progress=0.50)
+    result = analyzer.analyze_text(
         room_id=room_id,
         participants=participants,
         full_text=full_text,
     )
 
-    # dict로 변환(응답/저장용)
-    return {
-        "room_id": res.room_id,
-        "participants": res.participants,
-        "aggregate": res.aggregate,
-        "chunks": res.chunks,
-        "full_transcript": res.full_transcript,
-    }
+    _set_job(job_id, stage="serialize", progress=0.90)
+    payload = result.to_dict()
+
+    return payload
+
+
 
 
 def _summarize_room_sync(room_id: str) -> dict:
@@ -554,4 +750,6 @@ def _summarize_room_sync(room_id: str) -> dict:
 
 
 
-
+@app.get("/api/test")
+async def test_request():
+    return {"result":"Hi, there"}
