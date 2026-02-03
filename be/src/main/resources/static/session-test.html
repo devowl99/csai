@@ -95,6 +95,12 @@
         .notification-item-type { font-weight:bold; font-size:14px; }
         .notification-item-time { color:#999; font-size:12px; }
         .notification-item-message { color:#666; font-size:13px; }
+        .notification-item-actions { display:flex; gap:8px; margin-top:10px; }
+        .notification-item-actions button { flex:1; padding:8px; font-size:13px; border:none; border-radius:4px; cursor:pointer; }
+        .notification-item-actions .btn-approve { background:#4CAF50; color:#fff; }
+        .notification-item-actions .btn-approve:hover { background:#45a049; }
+        .notification-item-actions .btn-reject { background:#f44336; color:#fff; }
+        .notification-item-actions .btn-reject:hover { background:#d32f2f; }
     </style>
 </head>
 
@@ -404,6 +410,16 @@
             const typeLabel = typeLabels[noti.notiType] || noti.notiType;
             const timeAgo = formatTimeAgo(noti.createdAt);
             
+            // JOIN_REQUEST 타입이면 수락/거절 버튼 추가
+            const actionButtons = noti.notiType === "JOIN_REQUEST" && noti.requestId && noti.groupId
+                ? `
+                    <div class="notification-item-actions" onclick="event.stopPropagation();">
+                        <button class="btn-approve" onclick="approveJoinRequestFromNotification(${noti.requestId}, ${noti.groupId}, ${noti.id})">승인</button>
+                        <button class="btn-reject" onclick="rejectJoinRequestFromNotification(${noti.requestId}, ${noti.groupId}, ${noti.id})">거절</button>
+                    </div>
+                `
+                : '';
+            
             return `
                 <div class="notification-item ${noti.isRead ? '' : 'unread'}" onclick="handleNotificationClick(${noti.id}, '${noti.notiType}', ${noti.groupId || 'null'}, ${noti.requestId || 'null'})">
                     <div class="notification-item-header">
@@ -411,6 +427,7 @@
                         <span class="notification-item-time">${timeAgo}</span>
                     </div>
                     <div class="notification-item-message">${noti.message || ''}</div>
+                    ${actionButtons}
                 </div>
             `;
         }).join("");
@@ -470,6 +487,79 @@
             // 참여 승인/거절 알림 → 그룹 목록으로 이동
             backToGroupList();
             toggleNotificationPanel(); // 패널 닫기
+        }
+    }
+    
+    async function approveJoinRequestFromNotification(requestId, groupId, notificationId) {
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}/requests/${requestId}/approve`, {
+                method: "PATCH",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`승인 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            // 알림 읽음 처리
+            try {
+                await fetch(`${BASE}/api/notifications/${notificationId}`, {
+                    method: "PATCH",
+                    credentials: "include"
+                });
+            } catch (e) {}
+            
+            alert("참여 신청을 승인했습니다.");
+            loadNotificationList();
+            
+            // 그룹 상세 페이지에 있으면 참여 신청 목록도 새로고침
+            if (currentGroupId === groupId) {
+                loadJoinRequests();
+                loadGroupDetail();
+            }
+        } catch (e) {
+            console.error("승인 실패:", e);
+            alert("승인 중 오류가 발생했습니다.");
+        }
+    }
+    
+    async function rejectJoinRequestFromNotification(requestId, groupId, notificationId) {
+        if (!confirm("참여 신청을 거절하시겠습니까?")) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}/requests/${requestId}/reject`, {
+                method: "PATCH",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`거절 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            // 알림 읽음 처리
+            try {
+                await fetch(`${BASE}/api/notifications/${notificationId}`, {
+                    method: "PATCH",
+                    credentials: "include"
+                });
+            } catch (e) {}
+            
+            alert("참여 신청을 거절했습니다.");
+            loadNotificationList();
+            
+            // 그룹 상세 페이지에 있으면 참여 신청 목록도 새로고침
+            if (currentGroupId === groupId) {
+                loadJoinRequests();
+            }
+        } catch (e) {
+            console.error("거절 실패:", e);
+            alert("거절 중 오류가 발생했습니다.");
         }
     }
     
