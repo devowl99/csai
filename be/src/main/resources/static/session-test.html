@@ -87,12 +87,50 @@
         <div id="loginStatus"></div>
     </div>
 
-    <div class="section">
-        <h2>2. 세션 연결</h2>
+    <div class="section" id="groupListSection">
+        <h2>2. 그룹 목록</h2>
         <div class="controls">
-            <input type="number" id="sessionId" placeholder="세션 ID" value="1" />
-            <button onclick="connectSession()" id="connectBtn">세션 입장</button>
-            <button onclick="disconnectSession()" id="disconnectBtn" disabled>세션 퇴장</button>
+            <button onclick="loadGroups()">그룹 목록 새로고침</button>
+            <button onclick="showCreateGroupForm()">그룹 생성</button>
+        </div>
+        <div id="groupList"></div>
+    </div>
+
+    <div class="section" id="createGroupSection" style="display:none;">
+        <h2>그룹 생성</h2>
+        <div class="controls">
+            <input type="text" id="groupTitle" placeholder="그룹 제목" />
+            <input type="text" id="groupDescription" placeholder="그룹 설명" />
+            <input type="number" id="groupMaxMembers" placeholder="최대 인원" value="4" min="1" max="4" />
+            <input type="text" id="groupJobIds" placeholder="직무 ID (쉼표로 구분, 예: 1,2)" />
+            <button onclick="createGroup()">생성</button>
+            <button onclick="hideCreateGroupForm()">취소</button>
+        </div>
+    </div>
+
+    <div class="section" id="groupDetailSection" style="display:none;">
+        <h2>3. 그룹 상세</h2>
+        <div id="groupDetailInfo"></div>
+        <div class="controls">
+            <button onclick="loadGroupDetail()">새로고침</button>
+            <button onclick="backToGroupList()">그룹 목록으로</button>
+        </div>
+        <div id="joinRequestsSection" style="margin-top:15px; display:none;">
+            <h3>참여 신청 목록</h3>
+            <button onclick="loadJoinRequests()">참여 신청 새로고침</button>
+            <div id="joinRequestsList"></div>
+        </div>
+        <div id="sessionControls" style="margin-top:10px;">
+            <button onclick="startSession()" id="startSessionBtn" style="display:none;">세션 시작</button>
+            <button onclick="joinSession()" id="joinSessionBtn" style="display:none;">세션 참여</button>
+        </div>
+    </div>
+
+    <div class="section" id="sessionSection" style="display:none;">
+        <h2>4. 세션</h2>
+        <div class="controls">
+            <button onclick="leaveSession()" id="leaveSessionBtn">세션 나가기</button>
+            <button onclick="endSession()" id="endSessionBtn" style="display:none;">세션 종료</button>
         </div>
         <div id="connectionStatus" class="status disconnected">연결 안 됨</div>
         <div class="info-box">
@@ -131,6 +169,9 @@
 
     let stompClient = null;
     let currentSessionId = null;
+    let currentGroupId = null;
+    let currentHostId = null; // 세션 호스트 ID (세션 종료 버튼 표시용)
+    let currentUserId = null; // 현재 로그인한 사용자 ID
     let isLoggedIn = false;
 
     let room = null;
@@ -167,8 +208,474 @@
             const data = await response.json();
             statusDiv.innerHTML = `<span style="color:green;">✓ 로그인 성공: ${data.user?.nickname || "OK"}</span>`;
             isLoggedIn = true;
+            currentUserId = data.user?.id || null;
+            
+            // 로그인 성공 시 그룹 목록 자동 로드
+            if (isLoggedIn) {
+                loadGroups();
+            }
         } catch (e) {
             statusDiv.innerHTML = `<span style="color:red;">✗ 오류: ${e.message}</span>`;
+        }
+    }
+
+    // ---------------------------
+    // GROUP MANAGEMENT
+    // ---------------------------
+    async function loadGroups() {
+        if (!isLoggedIn) return alert("먼저 로그인하세요.");
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups?size=20`, {
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`그룹 목록 조회 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            const data = await response.json();
+            displayGroupList(data.content || []);
+        } catch (e) {
+            console.error("그룹 목록 조회 실패:", e);
+            alert("그룹 목록 조회 중 오류가 발생했습니다.");
+        }
+    }
+
+    function displayGroupList(groups) {
+        const listDiv = document.getElementById("groupList");
+        if (groups.length === 0) {
+            listDiv.innerHTML = "<p>그룹이 없습니다.</p>";
+            return;
+        }
+        
+        listDiv.innerHTML = groups.map(group => `
+            <div style="padding:10px; border:1px solid #ddd; border-radius:4px; margin:5px 0; cursor:pointer;" 
+                 onclick="openGroup(${group.groupId})">
+                <strong>${group.title}</strong> (${group.currentMemberCount}/${group.maxMembers}명)
+                <br><small>${group.description || ""}</small>
+            </div>
+        `).join("");
+    }
+
+    async function openGroup(groupId) {
+        if (!isLoggedIn) return alert("먼저 로그인하세요.");
+        
+        currentGroupId = groupId;
+        
+        // 그룹 상세 조회 시도 (그룹원이면 성공, 아니면 403)
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}`, {
+                credentials: "include"
+            });
+            
+            if (response.status === 403) {
+                // 그룹원이 아님 → 참여 신청
+                if (confirm("그룹 멤버가 아닙니다. 참여 신청을 하시겠습니까?")) {
+                    await requestJoinGroup(groupId);
+                }
+                return;
+            }
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`그룹 조회 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            // 그룹원임 → 그룹 상세 페이지 표시
+            const groupData = await response.json();
+            displayGroupDetail(groupData);
+            
+            // 활성 세션 조회
+            const sessionResponse = await fetch(`${BASE}/api/groups/${groupId}/sessions/active`, {
+                credentials: "include"
+            });
+            
+            if (sessionResponse.ok) {
+                const sessionData = await sessionResponse.json();
+                updateSessionButtons(sessionData.activeSession || sessionData);
+            } else if (sessionResponse.status !== 404) {
+                // 404는 정상 (활성 세션이 없음), 다른 에러만 로그
+                console.error("활성 세션 조회 실패:", sessionResponse.status);
+            }
+        } catch (e) {
+            console.error("그룹 조회 실패:", e);
+            alert("그룹 조회 중 오류가 발생했습니다.");
+        }
+    }
+
+    function showCreateGroupForm() {
+        document.getElementById("createGroupSection").style.display = "block";
+    }
+
+    function hideCreateGroupForm() {
+        document.getElementById("createGroupSection").style.display = "none";
+        document.getElementById("groupTitle").value = "";
+        document.getElementById("groupDescription").value = "";
+        document.getElementById("groupMaxMembers").value = "4";
+        document.getElementById("groupJobIds").value = "";
+    }
+
+    async function createGroup() {
+        if (!isLoggedIn) return alert("먼저 로그인하세요.");
+        
+        const title = document.getElementById("groupTitle").value;
+        const description = document.getElementById("groupDescription").value;
+        const maxMembers = parseInt(document.getElementById("groupMaxMembers").value);
+        const jobIdsStr = document.getElementById("groupJobIds").value;
+        
+        if (!title || !maxMembers) {
+            return alert("그룹 제목과 최대 인원은 필수입니다.");
+        }
+        
+        const jobIds = jobIdsStr ? jobIdsStr.split(",").map(id => parseInt(id.trim())).filter(id => !isNaN(id)) : [];
+        if (jobIds.length === 0) {
+            return alert("직무 ID를 최소 1개 이상 입력하세요. (예: 1,2)");
+        }
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ title, description, maxMembers, jobIds })
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`그룹 생성 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            const data = await response.json();
+            alert(`그룹 생성 성공! 그룹 ID: ${data.groupId}`);
+            hideCreateGroupForm();
+            loadGroups();
+        } catch (e) {
+            console.error("그룹 생성 실패:", e);
+            alert("그룹 생성 중 오류가 발생했습니다.");
+        }
+    }
+
+    async function requestJoinGroup(groupId) {
+        if (!isLoggedIn) return alert("먼저 로그인하세요.");
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}/join`, {
+                method: "POST",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`참여 신청 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            alert("그룹 참여 신청이 완료되었습니다. 그룹장의 승인을 기다려주세요.");
+        } catch (e) {
+            console.error("참여 신청 실패:", e);
+            alert("참여 신청 중 오류가 발생했습니다.");
+        }
+    }
+
+    async function loadGroupDetail() {
+        if (!currentGroupId || !isLoggedIn) return;
+        
+        try {
+            // 그룹 상세 정보 조회
+            const groupResponse = await fetch(`${BASE}/api/groups/${currentGroupId}`, {
+                credentials: "include"
+            });
+            
+            if (!groupResponse.ok) {
+                if (groupResponse.status === 403) {
+                    alert("그룹 멤버만 접근할 수 있습니다.");
+                    backToGroupList();
+                    return;
+                }
+                const err = await safeJson(groupResponse);
+                alert(`그룹 상세 조회 실패: ${err.message || groupResponse.status}`);
+                return;
+            }
+            
+            const groupData = await groupResponse.json();
+            displayGroupDetail(groupData);
+            
+            // 활성 세션 조회
+            const sessionResponse = await fetch(`${BASE}/api/groups/${currentGroupId}/sessions/active`, {
+                credentials: "include"
+            });
+            
+            if (sessionResponse.ok) {
+                const sessionData = await sessionResponse.json();
+                updateSessionButtons(sessionData.activeSession || sessionData);
+            } else if (sessionResponse.status !== 404) {
+                // 404는 정상 (활성 세션이 없음), 다른 에러만 로그
+                console.error("활성 세션 조회 실패:", sessionResponse.status);
+            }
+        } catch (e) {
+            console.error("그룹 상세 조회 실패:", e);
+            alert("그룹 상세 조회 중 오류가 발생했습니다.");
+        }
+    }
+
+    function displayGroupDetail(group) {
+        const infoDiv = document.getElementById("groupDetailInfo");
+        
+        // isLeader 필드가 없으면 리더 ID와 현재 사용자 ID를 비교
+        const isLeader = group.isLeader !== undefined 
+            ? group.isLeader 
+            : (group.leader?.userId === currentUserId);
+        
+        infoDiv.innerHTML = `
+            <h3>${group.title}</h3>
+            <p>${group.description || ""}</p>
+            <p>멤버: ${group.currentMemberCount}/${group.maxMembers}명</p>
+            <p>리더: ${group.leader?.nickname || ""}</p>
+            <p>리더 여부: ${isLeader ? "예" : "아니오"}</p>
+        `;
+        
+        document.getElementById("groupDetailSection").style.display = "block";
+        document.getElementById("groupListSection").style.display = "none";
+        
+        // 그룹장이면 참여 신청 섹션 표시
+        if (isLeader) {
+            document.getElementById("joinRequestsSection").style.display = "block";
+            loadJoinRequests();
+        } else {
+            document.getElementById("joinRequestsSection").style.display = "none";
+        }
+    }
+
+    async function loadJoinRequests() {
+        if (!currentGroupId || !isLoggedIn) return;
+        
+        try {
+            const response = await fetch(`${BASE}/api/notifications`, {
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                console.error("알림 조회 실패:", response.status);
+                return;
+            }
+            
+            const notifications = await response.json();
+            
+            // JOIN_REQUEST 타입이고 현재 그룹의 알림만 필터링
+            const joinRequests = notifications.filter(n => 
+                n.notiType === "JOIN_REQUEST" && 
+                n.groupId === currentGroupId &&
+                !n.isRead
+            );
+            
+            displayJoinRequests(joinRequests);
+        } catch (e) {
+            console.error("참여 신청 목록 조회 실패:", e);
+        }
+    }
+
+    function displayJoinRequests(requests) {
+        const listDiv = document.getElementById("joinRequestsList");
+        
+        if (requests.length === 0) {
+            listDiv.innerHTML = "<p>대기 중인 참여 신청이 없습니다.</p>";
+            return;
+        }
+        
+        listDiv.innerHTML = requests.map(noti => `
+            <div style="padding:10px; border:1px solid #ddd; border-radius:4px; margin:5px 0;">
+                <strong>${noti.senderName}</strong>님이 참여를 신청했습니다.
+                <div style="margin-top:5px;">
+                    <button onclick="approveJoinRequest(${noti.requestId}, ${noti.groupId})" 
+                            style="background:#4CAF50; margin-right:5px;">승인</button>
+                    <button onclick="rejectJoinRequest(${noti.requestId}, ${noti.groupId})" 
+                            style="background:#f44336;">거절</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    async function approveJoinRequest(requestId, groupId) {
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}/requests/${requestId}/approve`, {
+                method: "PATCH",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`승인 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            alert("참여 신청을 승인했습니다.");
+            loadJoinRequests();
+            loadGroupDetail(); // 그룹 정보 새로고침
+        } catch (e) {
+            console.error("승인 실패:", e);
+            alert("승인 중 오류가 발생했습니다.");
+        }
+    }
+
+    async function rejectJoinRequest(requestId, groupId) {
+        if (!confirm("참여 신청을 거절하시겠습니까?")) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups/${groupId}/requests/${requestId}/reject`, {
+                method: "PATCH",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`거절 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            alert("참여 신청을 거절했습니다.");
+            loadJoinRequests();
+        } catch (e) {
+            console.error("거절 실패:", e);
+            alert("거절 중 오류가 발생했습니다.");
+        }
+    }
+
+    function updateSessionButtons(activeSession) {
+        const startBtn = document.getElementById("startSessionBtn");
+        const joinBtn = document.getElementById("joinSessionBtn");
+        
+        // activeSession이 null이거나 sessionId가 없으면 활성 세션 없음
+        if (activeSession && activeSession.sessionId) {
+            // 활성 세션이 있음
+            startBtn.style.display = "none";
+            joinBtn.style.display = "block";
+            joinBtn.dataset.sessionId = String(activeSession.sessionId);
+            currentHostId = activeSession.hostId;
+        } else {
+            // 활성 세션이 없음
+            startBtn.style.display = "block";
+            joinBtn.style.display = "none";
+            joinBtn.dataset.sessionId = "";
+        }
+    }
+
+    function backToGroupList() {
+        currentGroupId = null;
+        document.getElementById("groupDetailSection").style.display = "none";
+        document.getElementById("sessionSection").style.display = "none";
+        document.getElementById("groupListSection").style.display = "block";
+        loadGroups();
+    }
+
+    async function startSession() {
+        if (!currentGroupId || !isLoggedIn) return alert("그룹을 선택하세요.");
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups/${currentGroupId}/sessions/start`, {
+                method: "POST",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`세션 시작 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            const data = await response.json();
+            currentSessionId = data.sessionId;
+            currentHostId = currentUserId; // 세션 시작한 사람이 호스트
+            
+            // 세션 페이지로 이동
+            showSessionPage();
+            await connectChat();
+        } catch (e) {
+            console.error("세션 시작 실패:", e);
+            alert("세션 시작 중 오류가 발생했습니다.");
+        }
+    }
+
+    async function joinSession() {
+        const joinBtn = document.getElementById("joinSessionBtn");
+        const sessionId = joinBtn.dataset.sessionId;
+        
+        if (!sessionId) return alert("세션 ID가 없습니다.");
+        
+        currentSessionId = Number(sessionId);
+        
+        // 활성 세션 정보에서 호스트 ID 가져오기
+        try {
+            const response = await fetch(`${BASE}/api/groups/${currentGroupId}/sessions/active`, {
+                credentials: "include"
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                // 응답이 { activeSession: {...} } 형태일 수도 있고, 직접 객체일 수도 있음
+                const sessionData = data.activeSession || data;
+                currentHostId = sessionData.hostId;
+            }
+        } catch (e) {
+            console.error("활성 세션 정보 조회 실패:", e);
+        }
+        
+        // 세션 페이지로 이동
+        showSessionPage();
+        await connectChat();
+    }
+
+    function showSessionPage() {
+        document.getElementById("sessionSection").style.display = "block";
+        document.getElementById("groupDetailSection").style.display = "none";
+        document.getElementById("groupListSection").style.display = "none";
+        
+        // 세션 종료 버튼은 호스트만 표시
+        const endBtn = document.getElementById("endSessionBtn");
+        if (currentHostId === currentUserId) {
+            endBtn.style.display = "block";
+        } else {
+            endBtn.style.display = "none";
+        }
+    }
+
+    async function leaveSession() {
+        await disconnectSession();
+        backToGroupList();
+    }
+
+    async function endSession() {
+        if (!currentGroupId || !currentSessionId) return alert("세션 정보가 없습니다.");
+        if (currentHostId !== currentUserId) return alert("세션 호스트만 종료할 수 있습니다.");
+        
+        if (!confirm("세션을 종료하시겠습니까? 모든 참가자가 퇴장합니다.")) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`${BASE}/api/groups/${currentGroupId}/sessions/${currentSessionId}/end`, {
+                method: "DELETE",
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                const err = await safeJson(response);
+                alert(`세션 종료 실패: ${err.message || response.status}`);
+                return;
+            }
+            
+            alert("세션을 종료했습니다.");
+            await disconnectSession();
+            backToGroupList();
+        } catch (e) {
+            console.error("세션 종료 실패:", e);
+            alert("세션 종료 중 오류가 발생했습니다.");
         }
     }
 
@@ -176,8 +683,7 @@
     // SESSION CONNECT
     // ---------------------------
     async function connectSession() {
-        currentSessionId = document.getElementById("sessionId").value;
-        if (!currentSessionId) return alert("세션 ID를 입력하세요.");
+        if (!currentSessionId) return alert("세션 ID가 없습니다.");
         if (!isLoggedIn) return alert("먼저 로그인하세요.");
 
         try {
@@ -595,8 +1101,21 @@
             return;
         }
 
+        if (data.type === "END") {
+            // 세션 종료 메시지
+            addChatMessage(`[시스템] ${data.nickname || "세션이 종료되었습니다."}`, "system");
+            
+            // 세션 종료 처리
+            setTimeout(async () => {
+                await disconnectSession();
+                backToGroupList();
+                alert("세션이 종료되었습니다.");
+            }, 1000);
+            return;
+        }
+
         if (data.type === "ERROR") {
-            addChatMessage(`[오류] ${data.message}`, "error");
+            addChatMessage(`[오류] ${data.nickname || data.message}`, "error");
             return;
         }
 
@@ -655,23 +1174,17 @@
     // ---------------------------
     function updateConnectionStatus(connected) {
         const statusDiv = document.getElementById("connectionStatus");
-        const connectBtn = document.getElementById("connectBtn");
-        const disconnectBtn = document.getElementById("disconnectBtn");
         const messageInput = document.getElementById("messageInput");
         const sendBtn = document.getElementById("sendBtn");
 
         if (connected) {
             statusDiv.className = "status connected";
             statusDiv.textContent = `✓ 연결됨 (세션: ${currentSessionId})`;
-            connectBtn.disabled = true;
-            disconnectBtn.disabled = false;
             messageInput.disabled = false;
             sendBtn.disabled = false;
         } else {
             statusDiv.className = "status disconnected";
             statusDiv.textContent = "✗ 연결 안 됨";
-            connectBtn.disabled = false;
-            disconnectBtn.disabled = true;
             messageInput.disabled = true;
             sendBtn.disabled = true;
         }
