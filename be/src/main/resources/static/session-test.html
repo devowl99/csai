@@ -70,10 +70,47 @@
         .chat-input-area { display:flex; gap:10px; }
         .chat-input-area input { flex:1; }
         .info-box { background:#e3f2fd; padding:10px; border-radius:4px; margin:10px 0; font-size:13px; }
+        .notification-container { position:fixed; top:20px; right:20px; z-index:1000; max-width:400px; }
+        .notification { background:#fff; border-left:4px solid #4CAF50; box-shadow:0 4px 6px rgba(0,0,0,0.1); padding:15px; margin-bottom:10px; border-radius:4px; animation:slideIn 0.3s ease-out; }
+        .notification.error { border-left-color:#f44336; }
+        .notification.warning { border-left-color:#ff9800; }
+        .notification-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+        .notification-title { font-weight:bold; font-size:16px; color:#333; }
+        .notification-close { background:none; border:none; font-size:20px; cursor:pointer; color:#999; padding:0; width:24px; height:24px; }
+        .notification-close:hover { color:#333; }
+        .notification-message { color:#666; font-size:14px; line-height:1.5; }
+        @keyframes slideIn { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+        .notification-bell { position:fixed; top:20px; right:20px; z-index:999; background:#4CAF50; color:#fff; border:none; border-radius:50%; width:50px; height:50px; font-size:24px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+        .notification-bell:hover { background:#45a049; }
+        .notification-badge { position:absolute; top:-5px; right:-5px; background:#f44336; color:#fff; border-radius:50%; width:20px; height:20px; font-size:12px; display:flex; align-items:center; justify-content:center; font-weight:bold; }
+        .notification-panel { position:fixed; top:80px; right:20px; z-index:998; background:#fff; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.15); width:400px; max-height:600px; overflow-y:auto; display:none; }
+        .notification-panel.show { display:block; }
+        .notification-panel-header { padding:15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; }
+        .notification-panel-title { font-weight:bold; font-size:18px; }
+        .notification-panel-close { background:none; border:none; font-size:24px; cursor:pointer; color:#999; }
+        .notification-item { padding:15px; border-bottom:1px solid #eee; cursor:pointer; }
+        .notification-item:hover { background:#f5f5f5; }
+        .notification-item.unread { background:#e3f2fd; }
+        .notification-item-header { display:flex; justify-content:space-between; margin-bottom:5px; }
+        .notification-item-type { font-weight:bold; font-size:14px; }
+        .notification-item-time { color:#999; font-size:12px; }
+        .notification-item-message { color:#666; font-size:13px; }
     </style>
 </head>
 
 <body>
+<button class="notification-bell" onclick="toggleNotificationPanel()" id="notificationBell">
+    🔔
+    <span class="notification-badge" id="notificationBadge" style="display:none;">0</span>
+</button>
+<div class="notification-panel" id="notificationPanel">
+    <div class="notification-panel-header">
+        <span class="notification-panel-title">알림</span>
+        <button class="notification-panel-close" onclick="toggleNotificationPanel()">×</button>
+    </div>
+    <div id="notificationList"></div>
+</div>
+<div class="notification-container" id="notificationContainer"></div>
 <div class="container">
     <h1>통합 세션 테스트 (채팅 + LiveKit)</h1>
 
@@ -217,6 +254,8 @@
                 loadGroups();
                 // SSE 알림 구독 시작
                 subscribeNotifications();
+                // 알림 목록 로드
+                loadNotificationList();
             }
         } catch (e) {
             statusDiv.innerHTML = `<span style="color:red;">✗ 오류: ${e.message}</span>`;
@@ -256,17 +295,25 @@
             }, 3000);
         };
         
-        console.log("알림 구독 시작");
     }
     
     function handleNotification(notification) {
-        console.log("새 알림 수신:", notification);
+        // 읽지 않은 알림 개수 증가
+        unreadNotificationCount++;
+        updateNotificationBadge();
+        
+        // 알림 목록 새로고침
+        loadNotificationList();
         
         // JOIN_REQUEST 알림인 경우
         if (notification.notiType === "JOIN_REQUEST") {
-            // 알림 표시
             const senderName = notification.senderName || "사용자";
-            alert(`새로운 참여 신청이 있습니다!\n${senderName}님이 그룹 참여를 신청했습니다.`);
+            showNotification(
+                "새로운 참여 신청",
+                `${senderName}님이 그룹 참여를 신청했습니다.`,
+                "info",
+                5000
+            );
             
             // 현재 그룹 상세 페이지에 있고, 해당 그룹의 알림이면 자동 새로고침
             if (currentGroupId && notification.groupId === currentGroupId) {
@@ -274,24 +321,189 @@
             } else {
                 // 그룹 상세 페이지가 아니면 해당 그룹으로 이동하도록 안내
                 if (notification.groupId) {
-                    if (confirm(`${senderName}님이 그룹 참여를 신청했습니다. 해당 그룹 상세 페이지로 이동하시겠습니까?`)) {
-                        openGroup(notification.groupId);
-                    }
+                    setTimeout(() => {
+                        if (confirm(`${senderName}님이 그룹 참여를 신청했습니다. 해당 그룹 상세 페이지로 이동하시겠습니까?`)) {
+                            openGroup(notification.groupId);
+                        }
+                    }, 500);
                 }
             }
         } else if (notification.notiType === "JOIN_APPROVED") {
             // 참여 승인 알림
-            alert("그룹 참여가 승인되었습니다!");
+            showNotification(
+                "그룹 참여 승인",
+                "그룹 참여가 승인되었습니다!",
+                "success",
+                5000
+            );
             // 그룹 목록 새로고침
             if (document.getElementById("groupListSection").style.display !== "none") {
                 loadGroups();
             }
         } else if (notification.notiType === "JOIN_REJECTED") {
             // 참여 거절 알림
-            alert("그룹 참여 신청이 거절되었습니다.");
+            showNotification(
+                "그룹 참여 거절",
+                "그룹 참여 신청이 거절되었습니다.",
+                "error",
+                5000
+            );
         }
     }
-
+    
+    function toggleNotificationPanel() {
+        const panel = document.getElementById("notificationPanel");
+        panel.classList.toggle("show");
+        
+        // 패널이 열릴 때 알림 목록 새로고침
+        if (panel.classList.contains("show")) {
+            loadNotificationList();
+        }
+    }
+    
+    async function loadNotificationList() {
+        if (!isLoggedIn) return;
+        
+        try {
+            const response = await fetch(`${BASE}/api/notifications`, {
+                credentials: "include"
+            });
+            
+            if (!response.ok) {
+                console.error("알림 목록 조회 실패:", response.status);
+                return;
+            }
+            
+            const notifications = await response.json();
+            displayNotificationList(notifications);
+            
+            // 읽지 않은 알림 개수 업데이트
+            unreadNotificationCount = notifications.filter(n => !n.isRead).length;
+            updateNotificationBadge();
+        } catch (e) {
+            console.error("알림 목록 조회 실패:", e);
+        }
+    }
+    
+    function displayNotificationList(notifications) {
+        const listDiv = document.getElementById("notificationList");
+        
+        if (notifications.length === 0) {
+            listDiv.innerHTML = "<div style='padding:20px; text-align:center; color:#999;'>알림이 없습니다.</div>";
+            return;
+        }
+        
+        listDiv.innerHTML = notifications.map(noti => {
+            const typeLabels = {
+                "JOIN_REQUEST": "참여 신청",
+                "JOIN_APPROVED": "참여 승인",
+                "JOIN_REJECTED": "참여 거절",
+                "REPORT_READY": "보고서 준비"
+            };
+            
+            const typeLabel = typeLabels[noti.notiType] || noti.notiType;
+            const timeAgo = formatTimeAgo(noti.createdAt);
+            
+            return `
+                <div class="notification-item ${noti.isRead ? '' : 'unread'}" onclick="handleNotificationClick(${noti.id}, '${noti.notiType}', ${noti.groupId || 'null'}, ${noti.requestId || 'null'})">
+                    <div class="notification-item-header">
+                        <span class="notification-item-type">${typeLabel}</span>
+                        <span class="notification-item-time">${timeAgo}</span>
+                    </div>
+                    <div class="notification-item-message">${noti.message || ''}</div>
+                </div>
+            `;
+        }).join("");
+    }
+    
+    function formatTimeAgo(dateString) {
+        if (!dateString) return "";
+        const date = new Date(dateString);
+        const now = new Date();
+        const diff = now - date;
+        const minutes = Math.floor(diff / 60000);
+        const hours = Math.floor(minutes / 60);
+        const days = Math.floor(hours / 24);
+        
+        if (minutes < 1) return "방금 전";
+        if (minutes < 60) return `${minutes}분 전`;
+        if (hours < 24) return `${hours}시간 전`;
+        return `${days}일 전`;
+    }
+    
+    function updateNotificationBadge() {
+        const badge = document.getElementById("notificationBadge");
+        if (unreadNotificationCount > 0) {
+            badge.style.display = "flex";
+            badge.textContent = unreadNotificationCount > 99 ? "99+" : unreadNotificationCount;
+        } else {
+            badge.style.display = "none";
+        }
+    }
+    
+    async function handleNotificationClick(notificationId, notiType, groupId, requestId) {
+        // 알림 읽음 처리
+        try {
+            await fetch(`${BASE}/api/notifications/${notificationId}`, {
+                method: "PATCH",
+                credentials: "include"
+            });
+            
+            // 읽지 않은 알림 개수 감소
+            if (unreadNotificationCount > 0) {
+                unreadNotificationCount--;
+                updateNotificationBadge();
+            }
+            
+            // 알림 목록 새로고침
+            loadNotificationList();
+        } catch (e) {
+            console.error("알림 읽음 처리 실패:", e);
+        }
+        
+        // 알림 타입에 따라 동작
+        if (notiType === "JOIN_REQUEST" && groupId) {
+            // 참여 신청 알림 → 그룹 상세 페이지로 이동
+            openGroup(groupId);
+            toggleNotificationPanel(); // 패널 닫기
+        } else if (notiType === "JOIN_APPROVED" || notiType === "JOIN_REJECTED") {
+            // 참여 승인/거절 알림 → 그룹 목록으로 이동
+            backToGroupList();
+            toggleNotificationPanel(); // 패널 닫기
+        }
+    }
+    
+    function showNotification(title, message, type = "info", duration = 5000) {
+        const container = document.getElementById("notificationContainer");
+        if (!container) {
+            console.error("알림 컨테이너를 찾을 수 없습니다!");
+            return;
+        }
+        
+        const notification = document.createElement("div");
+        notification.className = `notification ${type}`;
+        
+        notification.innerHTML = `
+            <div class="notification-header">
+                <span class="notification-title">${title}</span>
+                <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+            </div>
+            <div class="notification-message">${message}</div>
+        `;
+        
+        container.appendChild(notification);
+        
+        // 자동으로 사라지기
+        if (duration > 0) {
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.style.animation = "slideIn 0.3s ease-out reverse";
+                    setTimeout(() => notification.remove(), 300);
+                }
+            }, duration);
+        }
+    }
+    
     // ---------------------------
     // GROUP MANAGEMENT
     // ---------------------------
