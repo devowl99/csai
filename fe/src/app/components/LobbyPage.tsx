@@ -144,7 +144,7 @@ export function LobbyPage() {
         });
       return matchesCategory;
     });
-  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user]);
+  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user, joinedGroupIds]);
 
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col">
