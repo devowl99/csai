@@ -64,7 +64,7 @@ export function NotificationDropdown() {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const handleAction = (notification: Notification, action?: "approve" | "reject") => {
+  const handleAction = async (notification: Notification, action?: "approve" | "reject") => {
     // 참여 신청 처리
     if (notification.type === "join_request") {
       const requestId = Number(notification.relatedId); // 알림에 request ID가 포함되어 있다고 가정
