@@ -59,6 +59,8 @@ public class AIServerClient {
                                         ))
                                 )
                 )
-                .bodyToMono(Void.class);
+                .bodyToMono(Void.class)
+                .doOnSuccess(v -> log.info("AI 서버로의 HTTP 요청 발송 성공: requestId={}", request.requestId()))       
+                .doOnError(e -> log.error("AI 서버 요청 중 비동기 에러 발생: {}", e.getMessage()));     // 로그 추가
     }
 }

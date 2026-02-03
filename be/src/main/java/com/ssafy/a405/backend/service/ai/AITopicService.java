@@ -33,14 +33,14 @@ public class AITopicService {
 
     @Transactional
     public void generateTopics(Long groupId) {
-
+        log.info("주제 생성 서비스 시작: groupId={}", groupId); // 로그 추가
         // 멱등성 체크 - 그룹 생성 시 1회만 토픽 생성
         if (aiTopicRepository.existsByGroupId(groupId)) return;
-
+        log.info("이미 생성된 주제 없음. 진행합니다: groupId={}", groupId);     // 로그 추가
         // group-job mapping 가져오기 with fetch join
         List<GroupJobMapping> mappings =
                 groupJobMappingRepository.findByGroupIdWithJob(groupId);
-
+        log.info("매핑된 직무 발견: count={}, jobIds={}", mappings.size(), jobIds);     // 로그 추가
         // group-job mapping 내역이 없다면 return
         if (mappings.isEmpty()) return;
 
@@ -77,7 +77,7 @@ public class AITopicService {
                                 .build()
                         )
                         .toList();
-
+        log.info("AI 서버에 주제 생성 요청을 보냅니다: requestId={}", request.requestId());     // 로그 추가
         // AI 서버 요청 DTO 생성
         AITopicGenerateRequest request =
                 AITopicGenerateRequest.builder()

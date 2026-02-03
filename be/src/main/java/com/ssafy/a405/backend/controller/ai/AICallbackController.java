@@ -36,6 +36,7 @@ public class AICallbackController {
     public ResponseEntity<Void> topicCallback(
             @RequestBody AITopicCallbackRequest request
     ) {
+        log.info("AI 서버로부터 콜백 수신: groupId={}, status={}", request.groupId(), request.status());        // 로그 추가
         topicCallbackService.handle(request);
         return ResponseEntity.ok().build();
     }
