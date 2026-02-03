@@ -215,16 +215,6 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
               카카오로 시작하기
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white border-0"
-              onClick={() => handleSocialLogin("ssafy")}
-              disabled={isLoading}
-            >
-              <span className="font-bold">SSAFY</span>
-              SSAFY 계정으로 시작하기
-            </Button>
           </div>
         </div>
 

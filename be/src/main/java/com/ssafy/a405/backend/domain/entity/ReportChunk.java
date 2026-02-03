@@ -1,10 +1,12 @@
 package com.ssafy.a405.backend.domain.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Getter
+@Setter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(name = "report_chunk")
@@ -26,6 +28,9 @@ public class ReportChunk {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id", nullable = false)
     private Session session;
+
+    @Column(name = "chunk_order") // 보고서 내 청크 순서
+    private Integer order;
 
     @Lob
     @Column(name = "question_topic")
