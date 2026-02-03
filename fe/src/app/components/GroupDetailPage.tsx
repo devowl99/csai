@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom"; // URL 파라미터 읽기 위해 추가
+import { useParams } from "react-router-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
+import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
@@ -19,7 +20,6 @@ export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
 
-  // URL 주소창에서 직접 groupId를 가져옵니다 (예: /groups/123 -> 123)
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
@@ -32,7 +32,6 @@ export function GroupDetailPage() {
   };
 
   const loadGroupDetail = async () => {
-    // URL에서 가져온 groupId를 사용합니다.
     if (!groupId) return;
     setIsLoading(true);
     try {
@@ -47,7 +46,6 @@ export function GroupDetailPage() {
     }
   };
 
-  // Fetch group data - 의존성을 selectedGroupId에서 groupId로 변경
   useEffect(() => {
     if (!groupId) {
       navigateTo("lobby");
@@ -56,12 +54,10 @@ export function GroupDetailPage() {
     loadGroupDetail();
   }, [groupId, navigateTo]);
 
-  // 나머지 로직은 그대로 유지됩니다.
   const members = group?.members || [];
   const isMember = isLoggedIn && user && members.some((member) =>
     member.id === String(user.id) || member.id === user.id
   );
-
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -77,7 +73,6 @@ export function GroupDetailPage() {
   };
 
   const handleStartSession = () => {
-    // 인터뷰 페이지 이동 시에도 현재 groupId를 활용합니다.
     navigateTo("interview-prep");
   };
 
@@ -99,7 +94,6 @@ export function GroupDetailPage() {
   const handleLeaveGroup = async () => {
     if (!group || !user) return;
 
-    // 리더는 탈퇴 불가
     const currentUserMember = members.find(
       (m) => m.id === String(user.id) || m.id === user.id
     );
@@ -119,7 +113,7 @@ export function GroupDetailPage() {
     try {
       await groupService.leaveGroup(group.id);
       alert("그룹에서 탈퇴했습니다.");
-      navigateTo("lobby"); // 탈퇴 성공 시 로비로 이동
+      navigateTo("lobby");
     } catch (error: any) {
       console.error("Failed to leave group:", error);
       if (error.message?.includes('리더') || error.message?.includes('그룹장')) {
@@ -133,187 +127,211 @@ export function GroupDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50 flex flex-col">
         <Header />
-        <div className="flex justify-center items-center h-[calc(100vh-64px)]">
+        <div className="flex-1 flex justify-center items-center">
           <Loader2 className="h-12 w-12 animate-spin text-blue-500" />
         </div>
+        <Footer />
       </div>
     );
   }
 
   if (!group) return null;
 
-  // 비회원 접근 제한 UI (전체 코드 유지)
+  // 1. 비회원 접근 제한 UI (디자인 통일성 적용)
   if (!isMember) {
     return (
-      <>
-        <div className="min-h-screen bg-gray-50">
-          <Header />
-          <div className="container mx-auto px-4 py-8">
+      <div className="min-h-screen bg-gray-50/50 flex flex-col">
+        <Header />
+        <main className="flex-1">
+          {/* max-w-6xl 적용 */}
+          <div className="max-w-6xl mx-auto px-6 py-10">
+            <Button variant="ghost" className="gap-2 mb-8 font-bold text-gray-600" onClick={() => navigateTo("lobby")}>
+              <ArrowLeft className="size-4" />
+              로비로 돌아가기
+            </Button>
+            
             <div className="max-w-2xl mx-auto">
-              <Button variant="ghost" className="gap-2 mb-6" onClick={() => navigateTo("lobby")}>
-                <ArrowLeft className="size-4" />
-                로비로 돌아가기
-              </Button>
-              <Card className="p-12 text-center">
-                <div className="flex justify-center mb-6">
-                  <div className="size-20 rounded-full bg-gray-100 flex items-center justify-center">
-                    <Lock className="size-10 text-gray-500" />
+              <Card className="p-16 text-center border-none shadow-sm ring-1 ring-gray-200/60 bg-white rounded-[32px]">
+                <div className="flex justify-center mb-8">
+                  <div className="size-24 rounded-full bg-gray-50 flex items-center justify-center ring-1 ring-gray-100">
+                    <Lock className="size-10 text-gray-400" />
                   </div>
                 </div>
-                <h1 className="text-2xl font-bold text-gray-900 mb-3">비공개 그룹입니다</h1>
-                <p className="text-gray-600 mb-8">
+                <h1 className="text-3xl font-black text-gray-900 mb-4 tracking-tight">비공개 그룹입니다</h1>
+                <p className="text-gray-500 mb-10 text-lg leading-relaxed font-medium">
                   이 스터디 그룹의 멤버만 상세 정보를 확인할 수 있습니다.<br />
-                  스터디에 참여하여 함께 준비해보세요!
+                  지금 바로 참여하여 함께 면접을 준비해보세요!
                 </p>
                 {isLoggedIn ? (
-                  <Button size="lg" className="gap-2 w-full max-w-xs" onClick={handleJoinGroup}>
-                    <LogIn className="size-4" />
+                  <Button size="lg" className="gap-2 w-full max-w-xs h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleJoinGroup}>
+                    <LogIn className="size-5" />
                     그룹 참여하기
                   </Button>
                 ) : (
-                  <Button size="lg" className="gap-2 w-full max-w-xs" onClick={() => setIsLoginDialogOpen(true)}>
-                    <LogIn className="size-4" />
+                  <Button size="lg" className="gap-2 w-full max-w-xs h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={() => setIsLoginDialogOpen(true)}>
+                    <LogIn className="size-5" />
                     로그인하고 참여하기
                   </Button>
                 )}
               </Card>
             </div>
           </div>
-        </div>
-        <LoginDialog open={isLoginDialogOpen} onOpenChange={setIsLoginDialogOpen} onSignupClick={handleSignupClick} />
-      </>
+        </main>
+        <Footer />
+        <LoginDialog open={isLoginDialogOpen} onOpenChange={setIsLoginDialogOpen} />
+      </div>
     );
   }
 
-  // 회원 전용 상세 정보 UI (전체 코드 유지)
+  // 2. 회원 전용 상세 정보 UI (디자인 통일성 적용)
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50/50 flex flex-col">
       <Header />
-      <div className="bg-white border-b">
-        <div className="container mx-auto px-4 py-6">
-          <Button variant="ghost" className="gap-2 mb-4" onClick={() => navigateTo("lobby")}>
-            <ArrowLeft className="size-4" />
-            로비로 돌아가기
-          </Button>
-          <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-3xl font-bold text-gray-900">{group.title}</h1>
-                {group.hasActiveSession && (
-                  <Badge className="bg-green-100 text-green-700 border-green-300 gap-1 px-2 py-1">
-                    <Radio className="size-3 animate-pulse" />
-                    세션 진행 중
-                  </Badge>
+      
+      <main className="flex-1">
+        {/* 상단 타이틀 영역: 배경색은 유지, 콘텐츠는 max-w-6xl */}
+        <div className="bg-white border-b shadow-sm">
+          <div className="max-w-6xl mx-auto px-6 py-10 md:py-12">
+            <Button variant="ghost" className="gap-2 mb-6 font-bold text-gray-500 hover:text-gray-900 transition-colors" onClick={() => navigateTo("lobby")}>
+              <ArrowLeft className="size-4" />
+              로비로 돌아가기
+            </Button>
+            
+            <div className="flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <h1 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{group.title}</h1>
+                  {group.hasActiveSession && (
+                    <Badge className="bg-green-100 text-green-700 border-green-200 gap-1.5 px-3 py-1.5 font-bold rounded-lg">
+                      <Radio className="size-3.5 animate-pulse" />
+                      실시간 세션 진행 중
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-gray-600 text-lg mb-6 leading-relaxed font-medium line-clamp-2 max-w-3xl">{group.description}</p>
+                <div className="flex flex-wrap gap-2">
+                  {group.categories.map((category) => (
+                    <Badge key={category} variant="secondary" className="px-3 py-1 font-bold bg-blue-50 text-blue-600 border-none rounded-md">
+                      {category}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
+                {group.hasActiveSession ? (
+                  <>
+                    <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
+                      <Video className="size-5" />
+                      세션 즉시 참여
+                    </Button>
+                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 rounded-xl border border-green-100">
+                      <p>{group.sessionStartedAt} 시작 · {group.activeParticipants}명 참여 중</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Button size="lg" className="gap-2 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
+                      <Video className="size-5" />
+                      면접 세션 시작
+                    </Button>
+                    {isMember && group.createdBy === user?.nickname && (
+                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
+                        <Crown className="size-5" />
+                        AI 주제 생성 요청
+                      </Button>
+                    )}
+                  </>
                 )}
               </div>
-              <p className="text-gray-600 mb-3">{group.description}</p>
-              <div className="flex flex-wrap gap-2">
-                {group.categories.map((category) => (
-                  <Badge key={category} variant="outline">{category}</Badge>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              {group.hasActiveSession ? (
-                <>
-                  <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700" onClick={handleStartSession}>
-                    <Video className="size-5" />
-                    세션 참여하기
-                  </Button>
-                  <div className="text-center text-sm text-gray-600">
-                    <p>{group.sessionStartedAt} 시작 · {group.activeParticipants}명 참여 중</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Button size="lg" className="gap-2" onClick={handleStartSession}>
-                    <Video className="size-5" />
-                    면접 세션 시작
-                  </Button>
-                  {isMember && group.createdBy === user?.nickname && (
-                    <Button size="lg" variant="outline" className="gap-2 border-purple-500 text-purple-600 hover:bg-purple-50" onClick={handleGenerateTopics}>
-                      <Crown className="size-5" />
-                      AI 주제 생성 요청
-                    </Button>
-                  )}
-                  {/* 그룹 탈퇴 버튼 - 리더가 아닌 멤버만 표시 */}
-                  {isMember && group.createdBy !== user?.nickname && (
-                    <Button
-                      size="lg"
-                      variant="destructive"
-                      className="gap-2"
-                      onClick={handleLeaveGroup}
-                    >
-                      <LogOut className="size-5" />
-                      그룹 탈퇴
-                    </Button>
-                  )}
-                </>
-              )}
             </div>
           </div>
         </div>
-      </div>
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto">
-          <div className="grid lg:grid-cols-3 gap-6">
-            <Card className="p-6 lg:col-span-2">
-              <div className="flex items-center gap-2 mb-4">
-                <Users className="size-5 text-blue-600" />
-                <h3 className="font-bold text-lg">멤버 ({members.length}/{group.maxMembers})</h3>
+
+        {/* 하단 상세 그리드 영역: max-w-6xl */}
+        <div className="max-w-6xl mx-auto px-6 py-12">
+          <div className="grid lg:grid-cols-12 gap-10">
+            {/* 멤버 리스트 (8칸) */}
+            <Card className="lg:col-span-8 p-8 border-none shadow-sm ring-1 ring-gray-100 bg-white rounded-[32px]">
+              <div className="flex items-center justify-between mb-8">
+                <div className="flex items-center gap-3">
+                  <div className="bg-blue-50 p-2 rounded-xl">
+                    <Users className="size-6 text-blue-600" />
+                  </div>
+                  <h3 className="font-black text-2xl text-gray-900 tracking-tight">멤버 ({members.length}/{group.maxMembers})</h3>
+                </div>
               </div>
-              <div className="space-y-3">
+              
+              <div className="grid sm:grid-cols-2 gap-4">
                 {members.map((member) => (
-                  <div key={member.id} className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarFallback className="bg-blue-100 text-blue-600">{member.name.charAt(0)}</AvatarFallback>
+                  <div key={member.id} className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50/50 border border-gray-100 transition-all hover:bg-white hover:shadow-md group">
+                    <Avatar className="size-12 ring-2 ring-white shadow-sm">
+                      <AvatarFallback className="bg-white text-blue-600 font-bold border border-blue-100">{member.name.charAt(0)}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm">{member.name}</span>
-                        {member.role === "leader" && <Crown className="size-4 text-yellow-500" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-bold text-gray-900 truncate">{member.name}</span>
+                        {member.role === "leader" && <Crown className="size-4 text-yellow-500 fill-yellow-500" />}
                       </div>
-                      <p className="text-xs text-gray-500">{member.joinedAt} 가입</p>
+                      <p className="text-xs text-gray-400 font-bold">{member.joinedAt} 가입</p>
                     </div>
                   </div>
                 ))}
               </div>
             </Card>
-            <Card className="p-6">
-              <h3 className="font-bold text-lg mb-4">그룹 정보</h3>
-              <div className="space-y-3 text-sm">
-                <div className="flex items-start gap-2">
-                  <User className="size-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">그룹장</p>
-                    <p className="font-medium">{group.createdBy}</p>
+
+            {/* 그룹 메타 정보 (4칸) */}
+            <div className="lg:col-span-4 space-y-6">
+              <Card className="p-8 border-none shadow-sm ring-1 ring-gray-100 bg-white rounded-[32px]">
+                <h3 className="font-black text-xl text-gray-900 mb-8 tracking-tight">그룹 상세 정보</h3>
+                <div className="space-y-6">
+                  <div className="flex items-start gap-4">
+                    <div className="bg-gray-50 p-2.5 rounded-xl text-gray-400">
+                      <User className="size-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">그룹장</p>
+                      <p className="font-bold text-gray-900 text-lg">{group.createdBy}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-4">
+                    <div className="bg-gray-50 p-2.5 rounded-xl text-gray-400">
+                      <Clock className="size-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">그룹 생성일</p>
+                      <p className="font-bold text-gray-900 text-lg">{group.createdAt}</p>
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Clock className="size-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">생성일</p>
-                    <p className="font-medium">{group.createdAt}</p>
-                  </div>
-                </div>
-              </div>
-              <Separator className="my-4" />
-              <Button variant="destructive" className="w-full gap-2" size="sm" onClick={handleLeaveGroup}>
-                <LogOut className="size-4" />
-                그룹 나가기
-              </Button>
-            </Card>
+
+                <Separator className="my-8 opacity-60" />
+                
+                {/* 그룹 탈퇴 버튼 - 리더가 아닌 멤버만 표시 */}
+                {isMember && group.createdBy !== user?.nickname && (
+                  <Button variant="ghost" className="w-full gap-2 font-bold text-gray-400 hover:text-red-600 hover:bg-red-50 h-12 rounded-xl transition-colors" onClick={handleLeaveGroup}>
+                    <LogOut className="size-4" />
+                    그룹 나가기
+                  </Button>
+                )}
+                
+                {/* 그룹장 전용: 그룹 해체 등 추가 로직이 필요할 경우 여기에 버튼 배치 */}
+              </Card>
+            </div>
+          </div>
+
+          {/* 그룹 메모 섹션 */}
+          <div className="mt-10">
+            <GroupNotes groupId={groupId!} />
           </div>
         </div>
-      </div>
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto">
-          {/* props 전달 시에도 URL 파라미터에서 가져온 groupId를 사용합니다. */}
-          <GroupNotes groupId={groupId!} />
-        </div>
-      </div>
+      </main>
+
+      {/* [변경 포인트] 최하단 푸터 추가 */}
+      <Footer />
     </div>
   );
 }
