@@ -18,7 +18,6 @@ import { GroupNotes } from "@/app/components/GroupNotes";
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
-  
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
@@ -50,18 +49,15 @@ export function GroupDetailPage() {
   };
 
   useEffect(() => {
-    if (!groupId || groupId === "undefined") {
-      navigateTo("lobby");
-      return;
-    }
     loadGroupDetail();
   }, [groupId]);
 
-  // [핵심 수정] 권한 체크 로직: 백엔드 스펙에 맞춰 ID와 닉네임을 모두 체크하여 안정성을 높임
+  // [핵심 수정] 권한 체크 로직: 데이터가 로드된 이후에만 체크 수행
   const members = group?.members || [];
-  const isMember = isLoggedIn && user && (
-    members.some((m) => String(m.id) === String(user.userId || user.id)) || 
-    members.some((m) => m.name === user.nickname)
+  // user.userId와 member.id(백엔드 userId)를 문자열로 변환하여 안전하게 비교
+  const isMember = isLoggedIn && user && group && (
+    members.some((m) => String(m.id) === String(user.userId || user.id)) ||
+    group.createdBy === user.nickname
   );
 
   const handleGenerateTopics = async () => {
@@ -124,7 +120,7 @@ export function GroupDetailPage() {
 
   if (!group) return null;
 
-  // 비회원용 UI (이동시키지 않고 '참여 권유' 화면 유지)
+  // 비회원용 UI: 메인으로 튕기지 않고 그룹 참여 유도 화면만 보여줌
   if (!isMember) {
     return (
       <>
@@ -167,6 +163,7 @@ export function GroupDetailPage() {
     );
   }
 
+  // 회원 전용 상세 정보 UI (기존 코드 유지)
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
