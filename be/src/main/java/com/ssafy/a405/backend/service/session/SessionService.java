@@ -7,7 +7,7 @@ import com.ssafy.a405.backend.domain.enums.SessionStatus;
 import com.ssafy.a405.backend.dto.response.session.ActiveSessionResponse;
 import com.ssafy.a405.backend.dto.response.session.EndSessionResponse;
 import com.ssafy.a405.backend.dto.response.session.StartSessionResponse;
-import com.ssafy.a405.backend.repository.SessionRepository;
+import com.ssafy.a405.backend.repository.VideoSessionRepository;
 import com.ssafy.a405.backend.repository.StudyGroupRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.dto.response.chat.SystemMessage;
@@ -28,7 +28,7 @@ import java.util.List;
 @Transactional
 public class SessionService {
 
-    private final SessionRepository sessionRepository;
+    private final VideoSessionRepository videoSessionRepository;
     private final StudyGroupRepository studyGroupRepository;
     private final UserRepository userRepository;
     private final GroupAuthorizationService groupAuthorizationService;
@@ -56,7 +56,7 @@ public class SessionService {
 
         // 4. 활성 세션 존재 여부 확인
         List<SessionStatus> activeStatuses = List.of(SessionStatus.READY, SessionStatus.LIVE);
-        if (sessionRepository.existsByGroup_IdAndSessionStatusIn(groupId, activeStatuses)) {
+        if (videoSessionRepository.existsByGroup_IdAndSessionStatusIn(groupId, activeStatuses)) {
             throw new IllegalStateException("이미 활성 세션이 존재합니다.");
         }
 
@@ -69,7 +69,7 @@ public class SessionService {
         session.setStartTime(LocalDateTime.now());
         session.setEndTime(null);
 
-        Session savedSession = sessionRepository.save(session);
+        Session savedSession = videoSessionRepository.save(session);
 
         log.info("세션 시작 완료: sessionId={}, groupId={}, hostId={}", 
                 savedSession.getId(), groupId, hostId);
@@ -93,7 +93,7 @@ public class SessionService {
 
         // 2. 활성 세션 조회
         List<SessionStatus> activeStatuses = List.of(SessionStatus.READY, SessionStatus.LIVE);
-        Session activeSession = sessionRepository
+        Session activeSession = videoSessionRepository
                 .findByGroup_IdAndSessionStatusIn(groupId, activeStatuses)
                 .orElse(null);
 
@@ -124,7 +124,7 @@ public class SessionService {
      */
     public EndSessionResponse endSession(Long sessionId, Long userId) {
         // 1. 세션 조회
-        Session session = sessionRepository.findById(sessionId)
+        Session session = videoSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("세션을 찾을 수 없습니다."));
 
         // 2. 호스트 권한 확인
@@ -141,7 +141,7 @@ public class SessionService {
         // 4. 세션 상태 변경 및 endTime 설정
         session.setSessionStatus(SessionStatus.ENDED);
         session.setEndTime(LocalDateTime.now());
-        sessionRepository.save(session);
+        videoSessionRepository.save(session);
 
         // 5. 모든 참가자 삭제
         chatRoomService.removeAllParticipants(sessionId);
