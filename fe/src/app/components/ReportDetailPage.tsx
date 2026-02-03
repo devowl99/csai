@@ -4,27 +4,29 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Header } from "@/app/components/Header";
+import { Footer } from "@/app/components/Footer";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
-import { Separator } from "@/app/components/ui/separator";
+import { Card } from "@/app/components/ui/card";
 import {
   ArrowLeft,
-  Sparkles,
-  Clock,
-  FileText
+  Loader2,
+  AlertCircle,
+  CheckCircle
 } from "lucide-react";
-
 import { reportService } from "@/services/reportService";
+import type { ReportDetail, ReportStatus } from "@/types/api";
 
 export function ReportDetailPage() {
   const { isLoggedIn } = useAuth();
   const { navigateTo } = useNavigation();
-  const { reportId } = useParams();
-  const [report, setReport] = useState<any>(null); // Type should be improved in real implementation
-  const [isLoading, setIsLoading] = useState(true);
+  const { reportId } = useParams<{ reportId: string }>();
 
-  // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
+  const [report, setReport] = useState<ReportDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // 로그인 체크
   useEffect(() => {
     if (!isLoggedIn) {
       toast.error("로그인이 필요합니다.");
@@ -33,74 +35,168 @@ export function ReportDetailPage() {
   }, [isLoggedIn, navigateTo]);
 
   useEffect(() => {
+    if (!reportId) return;
+
     const loadReport = async () => {
-      if (!reportId) return;
+      setIsLoading(true);
+      setError(null);
+
       try {
         const data = await reportService.getReportDetail(reportId);
         setReport(data);
-      } catch (error) {
-        console.error(error);
-        toast.error("보고서를 불러오는데 실패했습니다.");
+      } catch (err) {
+        console.error('Failed to load report:', err);
+        setError('보고서를 불러오는데 실패했습니다.');
       } finally {
         setIsLoading(false);
       }
     };
+
     loadReport();
   }, [reportId]);
 
-  if (isLoading || !report) return <div className="min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>;
+  const getStatusBadge = (status: ReportStatus) => {
+    switch (status) {
+      case 'COMPLETED':
+        return <Badge className="bg-green-500 gap-1.5"><CheckCircle className="size-3.5" />완료</Badge>;
+      case 'CREATING':
+        return <Badge className="bg-blue-500 gap-1.5"><Loader2 className="size-3.5 animate-spin" />생성 중</Badge>;
+      case 'FAILED':
+        return <Badge variant="destructive" className="gap-1.5"><AlertCircle className="size-3.5" />실패</Badge>;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50/50 flex flex-col">
       <Header />
 
-      {/* Page Header */}
-      <div className="bg-white border-b">
-        <div className="container mx-auto px-4 py-6">
+      <div className="flex-1">
+        <div className="max-w-4xl mx-auto px-6 py-12">
+          {/* Back Button */}
           <Button
             variant="ghost"
-            className="gap-2 mb-4"
+            className="mb-6 gap-2"
             onClick={() => navigateTo("mypage")}
           >
             <ArrowLeft className="size-4" />
             마이페이지로 돌아가기
           </Button>
 
-          <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="size-6 text-purple-600" />
-            <h1 className="text-3xl font-bold text-gray-900">
-              스터디 세션 보고서
-            </h1>
-          </div>
-          <p className="text-lg text-gray-700 font-medium">{report.sessionInfo.title}</p>
-          <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-600">
-            <span className="flex items-center gap-1">
-              <Clock className="size-4" />
-              {report.sessionInfo.date}
-            </span>
-            <span>•</span>
-            <span>{report.sessionInfo.duration}</span>
-          </div>
+          {/* Loading State */}
+          {isLoading && (
+            <Card className="p-12 text-center">
+              <Loader2 className="size-12 animate-spin text-blue-500 mx-auto mb-4" />
+              <p className="text-gray-500">보고서를 불러오는 중...</p>
+            </Card>
+          )}
+
+          {/* Error State */}
+          {error && !isLoading && (
+            <Card className="p-12 text-center border-red-200 bg-red-50">
+              <AlertCircle className="size-12 text-red-500 mx-auto mb-4" />
+              <p className="text-red-600 font-semibold mb-2">{error}</p>
+              <Button variant="outline" onClick={() => navigateTo("mypage")}>
+                돌아가기
+              </Button>
+            </Card>
+          )}
+
+          {/* Report Content */}
+          {report && !isLoading && !error && (
+            <>
+              {/* Header */}
+              <div className="mb-8">
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h1 className="text-3xl font-black text-gray-900 mb-2">
+                      면접 분석 보고서
+                    </h1>
+                    <p className="text-gray-500">
+                      {new Date(report.createdAt).toLocaleString('ko-KR', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </p>
+                  </div>
+                  {getStatusBadge(report.status)}
+                </div>
+              </div>
+
+              {/* Creating State Message */}
+              {report.status === 'CREATING' && (
+                <Card className="p-8 mb-8 bg-blue-50 border-blue-200">
+                  <div className="flex items-center gap-3">
+                    <Loader2 className="size-6 animate-spin text-blue-600" />
+                    <div>
+                      <h3 className="font-bold text-blue-900">보고서 생성 중입니다</h3>
+                      <p className="text-sm text-blue-700">AI가 면접 내용을 분석하고 있습니다. 잠시만 기다려주세요.</p>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
+              {/* Failed State Message */}
+              {report.status === 'FAILED' && (
+                <Card className="p-8 mb-8 bg-red-50 border-red-200">
+                  <div className="flex items-center gap-3">
+                    <AlertCircle className="size-6 text-red-600" />
+                    <div>
+                      <h3 className="font-bold text-red-900">보고서 생성에 실패했습니다</h3>
+                      <p className="text-sm text-red-700">문제가 지속되면 관리자에게 문의해주세요.</p>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
+              {/* Report Chunks */}
+              {report.status === 'COMPLETED' && report.chunks.length > 0 && (
+                <div className="space-y-6">
+                  {report.chunks.map((chunk) => (
+                    <Card key={chunk.chunkId} className="p-6 hover:shadow-lg transition-shadow">
+                      <div className="mb-4">
+                        <Badge variant="outline" className="mb-3">
+                          질문 {chunk.order}
+                        </Badge>
+                        <h3 className="text-xl font-bold text-gray-900 mb-3">
+                          {chunk.questionTopic}
+                        </h3>
+                      </div>
+
+                      {/* Answer */}
+                      <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+                        <h4 className="text-sm font-bold text-gray-700 mb-2">답변</h4>
+                        <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">
+                          {chunk.answer}
+                        </p>
+                      </div>
+
+                      {/* Feedback */}
+                      <div className="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                        <h4 className="text-sm font-bold text-blue-900 mb-2">AI 피드백</h4>
+                        <p className="text-blue-800 whitespace-pre-wrap leading-relaxed">
+                          {chunk.feedback}
+                        </p>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* Empty State */}
+              {report.status === 'COMPLETED' && report.chunks.length === 0 && (
+                <Card className="p-12 text-center">
+                  <p className="text-gray-500">보고서 내용이 없습니다.</p>
+                </Card>
+              )}
+            </>
+          )}
         </div>
       </div>
 
-      {/* Single Page Report */}
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="bg-white rounded-lg shadow-sm border p-8">
-          {/* AI Study Summary */}
-          <section>
-            <div className="flex items-center gap-2 mb-4">
-              <FileText className="size-5 text-blue-600" />
-              <h2 className="text-xl font-bold text-gray-900">스터디 요약</h2>
-            </div>
-            <div className="prose prose-gray max-w-none">
-              <p className="text-gray-700 leading-relaxed whitespace-pre-line">
-                {report.studySummary}
-              </p>
-            </div>
-          </section>
-        </div>
-      </div>
+      <Footer />
     </div>
   );
 }
