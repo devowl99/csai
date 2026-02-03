@@ -64,7 +64,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
       if (mode === "login") {
         await login({ email, password });
         // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
-        toast.success("로그인되었습니다.", { duration: 2000 });
+        toast.success("로그인되었습니다.", { duration: 1000 });
       } else {
         await signup({ email, password, nickname });
         // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
