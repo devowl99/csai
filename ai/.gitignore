@@ -10,9 +10,13 @@ test*.py
 pretrained_models/
 speechbrain/
 outputs/
+results/
 ## data ##
 sample_data/
 logs/
+data/
+train_*.csv
+valid_*.csv
 ### Linux ###
 *~
 
