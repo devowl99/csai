@@ -111,8 +111,10 @@ jobs: dict[str, GenJob] = {}
 # -----------------------------
 async def post_callback(callback_url: str, payload: dict) -> None:
     timeout = httpx.Timeout(10.0, connect=5.0)
+    print(f"콜백 발송 시도: {callback_url}") # 로그 추가
     async with httpx.AsyncClient(timeout=timeout) as client:
         r = await client.post(callback_url, json=payload)
+        print(f"콜백 응답 결과: {r.status_code}") # 로그 추가
         r.raise_for_status()
 
 # -----------------------------
