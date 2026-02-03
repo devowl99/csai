@@ -86,7 +86,6 @@ export function MyPage() {
 
   const handleGroupClick = (groupId: string) => {
     setSelectedGroupId(groupId);
-    navigateTo("group");
   };
 
   const handleLogout = async () => {
