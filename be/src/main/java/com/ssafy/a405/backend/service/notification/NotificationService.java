@@ -4,7 +4,7 @@ import com.ssafy.a405.backend.domain.entity.GroupJoinRequest;
 import com.ssafy.a405.backend.domain.entity.Notification;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.domain.enums.NotificationType;
-import com.ssafy.a405.backend.dto.response.NotificationResponse;
+import com.ssafy.a405.backend.dto.response.notification.NotificationResponse;
 import com.ssafy.a405.backend.repository.GroupJoinRequestRepository;
 import com.ssafy.a405.backend.repository.NotificationRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
