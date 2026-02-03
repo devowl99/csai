@@ -54,6 +54,7 @@ function mapToFrontendNotification(item: any): Notification {
         isRead: item.isRead,
         actionUrl: actionUrl,
         userName: item.senderName,
+        reportId: item.reportId,
         // groupId: ... // Backend doesn't send groupId directly? might be in message or relation. 
     };
 }
