@@ -104,8 +104,14 @@ export const aiService = {
      * Backend에 리포트 저장 API가 생기면 이곳을 구현합니다.
      */
     async saveReport(reportData: any): Promise<void> {
-        console.log("[aiService] Saving report to BE (Simulated):", reportData);
+        // [Backend Placeholder] 백엔드에 리포트 저장 API가 아직 없음
+        console.log("====================================");
+        console.log("[aiService] Report data ready to save (Simulated):");
+        console.log(JSON.stringify(reportData, null, 2));
+        console.log("====================================");
+
         // await apiPost('/api/reports', reportData); 
+        return Promise.resolve();
     },
 
     /**

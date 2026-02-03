@@ -1,5 +1,6 @@
 # stt.py
 import subprocess
+from typing import Optional
 import numpy as np
 import time
 import queue
@@ -12,6 +13,14 @@ import threading
 
 _model_lock = threading.Lock()
 
+
+def safe_print(*args):
+    try:
+        print(*args)
+    except UnicodeEncodeError:
+        # 콘솔 인코딩(cp949)에서 깨지는 경우를 대비
+        msg = " ".join(str(a) for a in args)
+        print(msg.encode("utf-8", "backslashreplace").decode("utf-8", "ignore"))
 
 
 # ----------------------------
@@ -96,76 +105,145 @@ def pcm16_to_float32(pcm16: bytes) -> np.ndarray:
 #     )
 #     return model
 
+class FFmpegWebmToPCM16:
+    def __init__(self, sample_rate: int):
+        self.sr = sample_rate
+        self._pcm_q: "queue.Queue[bytes]" = queue.Queue(maxsize=200)
+        self._stop = threading.Event()
+
+        cmd = [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-i", "pipe:0",
+            "-ac", "1",
+            "-ar", str(self.sr),
+            "-f", "s16le",
+            "pipe:1",
+        ]
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,
+        )
+
+        self._reader = threading.Thread(target=self._read_stdout, daemon=True)
+        self._reader.start()
+
+    def _read_stdout(self):
+        try:
+            while not self._stop.is_set():
+                if self.p.stdout is None:
+                    break
+                b = self.p.stdout.read(4096)
+                if not b:
+                    break
+                try:
+                    self._pcm_q.put_nowait(b)
+                except queue.Full:
+                    # drop oldest
+                    try:
+                        _ = self._pcm_q.get_nowait()
+                        self._pcm_q.task_done()
+                    except queue.Empty:
+                        pass
+        except Exception:
+            pass
+
+    def push_webm(self, webm_bytes: bytes):
+        if self.p.stdin is None:
+            return
+        try:
+            self.p.stdin.write(webm_bytes)
+        except Exception:
+            pass
+
+    def pop_pcm(self, timeout: float = 0.0) -> bytes:
+        try:
+            return self._pcm_q.get(timeout=timeout)
+        except queue.Empty:
+            return b""
+
+    def close(self):
+        self._stop.set()
+        try:
+            if self.p.stdin:
+                self.p.stdin.close()
+        except Exception:
+            pass
+        try:
+            self.p.terminate()
+        except Exception:
+            pass
+
+
 
 # ----------------------------
 # 4) STT 처리 스레드
 # ----------------------------
-def stt_processing_thread(
-    audio_queue: "queue.Queue[bytes]",
-    transcription_queue: "queue.Queue[dict]",
-    stop_event,
-    language: str = "ko",
-):
+def stt_processing_thread(audio_queue, transcription_queue, stop_event, language="ko"):
     pipe = get_asr_pipe(language=language)
 
     vad_model = load_silero_vad()
+    try:
+        vad_model = vad_model.float().to("cpu")
+    except Exception:
+        pass
     vad_iter = VADIterator(vad_model, sampling_rate=AUDIO.sample_rate)
 
-    win = 512
     sr = AUDIO.sample_rate
+    win = 512
+
+    decoder = FFmpegWebmToPCM16(sample_rate=sr)
 
     in_speech = False
-    utter = []  # list[np.float32]
+    utter = []
     prepad_sec = 0.12
     postpad_sec = 0.18
     prepad_samples = int(sr * prepad_sec)
     postpad_windows = int(np.ceil((sr * postpad_sec) / win))
-
     prepad_buf = np.zeros((0,), dtype=np.float32)
-
     max_utter_samples = int(sr * AUDIO.max_utter_seconds)
     postpad_left = 0
 
-    # ✅ 입력 끊김(flush) 안전장치
-    flush_seconds = getattr(AUDIO, "flush_seconds", 0.8)  # config 없으면 0.8s
-    last_input_time = None
+    pcm_buf = bytearray()  # ✅ stdout에서 오는 pcm 누적(윈도우 4096 단위라 프레임 정렬 필요)
 
-    while not stop_event.is_set():
-        try:
-            webm_bytes = audio_queue.get(timeout=0.5)
-            last_input_time = time.time()
-        except queue.Empty:
-            # ✅ 입력이 끊겼는데 발화가 누적돼 있으면 강제 마감
-            if in_speech and utter and last_input_time is not None:
-                if (time.time() - last_input_time) >= flush_seconds:
-                    _finalize_utter(pipe, utter, transcription_queue, language, sr)
-                    in_speech = False
-                    utter = []
-                    postpad_left = 0
-                    # segment 단위 reset
-                    vad_iter.reset_states()
-            continue
-
-        try:
-            pcm16 = decode_webm_to_pcm16(webm_bytes, sr)
-            if not pcm16:
+    try:
+        while True:
+            # 1) webm 입력 받기
+            try:
+                item = audio_queue.get(timeout=0.05)
                 audio_queue.task_done()
-                continue
+            except queue.Empty:
+                item = None
 
-            x = pcm16_to_float32(pcm16)
-            if x.size == 0:
-                audio_queue.task_done()
-                continue
+            if item is None:
+                # sentinel or timeout → decoder에서 pcm만 더 빼볼 기회
+                if stop_event.is_set():
+                    # decoder close 전에 남은 pcm drain
+                    pass
+            else:
+                # sentinel(None)은 main에서 넣을 수 있음
+                if item is None:
+                    stop_event.set()
+                else:
+                    decoder.push_webm(item)
 
-            n = (x.size // win) * win
-            x = x[:n]
-            if n == 0:
-                audio_queue.task_done()
-                continue
+            # 2) pcm drain
+            pcm = decoder.pop_pcm(timeout=0.0)
+            if pcm:
+                pcm_buf.extend(pcm)
 
-            for i in range(0, n, win):
-                chunk = x[i:i + win]
+            # 3) pcm_buf를 win 단위 float32로 처리
+            # pcm16 frame = 2 bytes/sample
+            bytes_per_win = win * 2
+            while len(pcm_buf) >= bytes_per_win:
+                frame = bytes(pcm_buf[:bytes_per_win])
+                del pcm_buf[:bytes_per_win]
 
+                chunk = pcm16_to_float32(frame)  # (win,)
                 prepad_buf = np.concatenate([prepad_buf, chunk])
                 if prepad_buf.size > prepad_samples:
                     prepad_buf = prepad_buf[-prepad_samples:]
@@ -182,10 +260,10 @@ def stt_processing_thread(
 
                     total = sum(u.size for u in utter)
                     if total >= max_utter_samples:
-                        postpad_left = 0
                         _finalize_utter(pipe, utter, transcription_queue, language, sr)
                         in_speech = False
                         utter = []
+                        postpad_left = 0
                         vad_iter.reset_states()
                         continue
 
@@ -200,15 +278,20 @@ def stt_processing_thread(
                             utter = []
                             vad_iter.reset_states()
 
-            audio_queue.task_done()
+            # 4) 종료 조건: stop_event + audio_queue 비었고 + pcm_buf도 거의 비면 flush
+            if stop_event.is_set():
+                # decoder가 더 이상 안 나오면 마감
+                if not pcm and len(pcm_buf) < bytes_per_win:
+                    if utter:
+                        _finalize_utter(pipe, utter, transcription_queue, language, sr)
+                    break
 
-        except Exception as e:
-            transcription_queue.put({
-                "type": "error",
-                "message": f"STT thread error: {repr(e)}",
-                "ts": time.time(),
-            })
-            audio_queue.task_done()
+    except Exception as e:
+        transcription_queue.put({"type": "error", "message": f"STT thread error: {repr(e)}", "ts": time.time()})
+    finally:
+        decoder.close()
+
+
 
 
 def _finalize_utter(pipe, utter_chunks, transcription_queue, language, sr):
@@ -228,8 +311,9 @@ def _finalize_utter(pipe, utter_chunks, transcription_queue, language, sr):
 
     text = (out.get("text") or "").strip()
 
-    print("[STT RESULT]", text)
+    safe_print("[STT RESULT]", text)
     if text:
+        print("[DEBUG] put transcript to trans_q")
         transcription_queue.put({
             "type": "transcript",
             "text": text,
