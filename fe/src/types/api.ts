@@ -200,6 +200,25 @@ export interface AIQuestion {
 // 보고서 관련 타입
 // ============================================
 
+export type ReportStatus = 'CREATING' | 'COMPLETED' | 'FAILED';
+
+export interface ReportChunk {
+    chunkId: number;
+    order: number;
+    questionTopic: string;
+    answer: string;
+    feedback: string;
+}
+
+export interface ReportDetail {
+    reportId: number;
+    sessionId: number;
+    groupId: number;
+    status: ReportStatus;
+    createdAt: string;
+    chunks: ReportChunk[];
+}
+
 export interface ReportSummary {
     reportId: number;
     title: string;
