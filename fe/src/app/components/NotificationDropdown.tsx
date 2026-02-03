@@ -16,7 +16,7 @@ import { groupService } from "@/services/groupService";
 import { toast } from "sonner";
 
 export function NotificationDropdown() {
-  const { navigateTo, setSelectedGroupId } = useNavigation();
+  const { navigateTo, setSelectedGroupId, navigateToReport } = useNavigation();
   const { user } = useAuth(); // Get user
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -98,7 +98,11 @@ export function NotificationDropdown() {
 
     // AI 분석 보고서 보기 버튼 클릭 시
     if (notification.type === "report_ready") {
-      navigateTo("mypage");
+      if (notification.reportId) {
+        navigateToReport(notification.reportId);
+      } else {
+        navigateTo("mypage");
+      }
       handleDelete(notification.id);
       setIsOpen(false);
       return;
