@@ -33,14 +33,25 @@ public class ReportChunk {
     private Integer order;
 
     @Lob
-    @Column(name = "question_topic")
+    @Column(name = "question_topic", columnDefinition = "TEXT") // 질문/주제 내용
     private String questionTopic;
 
     @Lob
-    @Column(name = "answer")
+    @Column(name = "answer", columnDefinition = "TEXT") // 유저 답변
     private String answer;
 
     @Lob
-    @Column(name = "feedback")
+    @Column(name = "summary", columnDefinition = "TEXT") // 답변 요약
+    private String summary;
+
+    @Lob
+    @Column(name = "feedback", columnDefinition = "TEXT") // 피드백
     private String feedback;
+
+    @Column(name = "sentiment", columnDefinition = "JSON") // 감성분석
+    private String sentiment;
+
+    @Lob
+    @Column(name = "intention", columnDefinition = "TEXT") // 의도분석
+    private String intention;
 }
