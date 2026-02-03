@@ -3,6 +3,7 @@ package com.ssafy.a405.backend.service.ai;
 import com.ssafy.a405.backend.dto.request.ai.AIQuestionGenerateRequest;
 import com.ssafy.a405.backend.dto.request.ai.AITopicGenerateRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
