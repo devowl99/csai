@@ -7,8 +7,6 @@ import { SessionEndDialog } from "@/app/components/SessionEndDialog";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import {
-  Clock,
-  Wifi,
   Mic,
   MicOff,
   Video,
@@ -71,7 +69,6 @@ export function InterviewRoomPage() {
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [sessionTime, setSessionTime] = useState("23:45");
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
 
   // Load members and initialize participants
@@ -83,7 +80,7 @@ export function InterviewRoomPage() {
           const initialParticipants: Participant[] = detail.members.map((member, index) => ({
             id: member.id,
             name: member.name,
-            role: index % 2 === 0 ? "interviewer" : "interviewee",
+            role: member.role === "leader" ? "interviewer" : "interviewee",
             isMuted: false,
             isVideoOn: true,
             isSpeaking: false,
@@ -145,8 +142,12 @@ export function InterviewRoomPage() {
   const [sttSocket, setSttSocket] = useState<WebSocket | null>(null);
   const [analysisResult, setAnalysisResult] = useState<any>(null);
 
-  // 사용자가 방장인지 여부 (임시로 true 설정)
-  const isHost = true;
+  // 방장 여부 확인 (나의 ID가 leader 역할인지 확인)
+  const isHost = participants.some(p => p.id === user?.id.toString() && p.role === "interviewer"); // Note: Role logic might need adjustment based on how 'leader' is mapped.
+  // OR better: check against group creator if available in group context, but participant list role is more direct for room logic.
+  // Actually, let's use the role from participants list which is derived from GroupDetail where we mapped leader->interviewer?
+  // Wait, in loadMembers: role: index % 2 === 0 ? "interviewer" : "interviewee" <- This is MOCK logic in InterviewRoomPage!
+  // We need to fix loadMembers to use real roles first.
 
   // [New] STT WebSocket Connection & Audio Streaming
   useEffect(() => {
