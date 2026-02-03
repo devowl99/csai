@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom"; // URL 파라미터 읽기 위해 
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-import { CURRENT_USER_ID } from "@/app/contexts/GroupContext";
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
 import { GroupDetail } from "@/types/api";
@@ -19,7 +18,7 @@ import { GroupNotes } from "@/app/components/GroupNotes";
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
-  
+
   // URL 주소창에서 직접 groupId를 가져옵니다 (예: /groups/123 -> 123)
   const { groupId } = useParams<{ groupId: string }>();
 
@@ -59,7 +58,9 @@ export function GroupDetailPage() {
 
   // 나머지 로직은 그대로 유지됩니다.
   const members = group?.members || [];
-  const isMember = isLoggedIn && members.some((member) => member.id === CURRENT_USER_ID);
+  const isMember = isLoggedIn && user && members.some((member) =>
+    member.id === String(user.id) || member.id === user.id
+  );
 
 
   const handleGenerateTopics = async () => {
@@ -86,7 +87,7 @@ export function GroupDetailPage() {
       setIsLoading(true);
       try {
         await groupService.joinGroup(group.id);
-        await loadGroupDetail(); 
+        await loadGroupDetail();
         alert("그룹에 참여하였습니다.");
       } catch (error) {
         alert("그룹 참여에 실패했습니다: " + (error as Error).message);
