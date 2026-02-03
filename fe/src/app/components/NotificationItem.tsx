@@ -23,6 +23,7 @@ export interface Notification {
   actionUrl?: string;
   groupId?: string;
   userName?: string; // 참여 신청자 이름
+  reportId?: string | number;
 }
 
 interface NotificationItemProps {
@@ -97,17 +98,17 @@ export function NotificationItem({
 
             <div className="flex items-center gap-2">
               {!notification.isRead &&
-               notification.type !== "join_request" &&
-               notification.type !== "report_ready" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-xs h-7"
-                  onClick={() => onMarkAsRead(notification.id)}
-                >
-                  읽음 표시
-                </Button>
-              )}
+                notification.type !== "join_request" &&
+                notification.type !== "report_ready" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs h-7"
+                    onClick={() => onMarkAsRead(notification.id)}
+                  >
+                    읽음 표시
+                  </Button>
+                )}
 
               {/* 참여 신청: 수락/거절 버튼 */}
               {notification.type === "join_request" && onAction && (
