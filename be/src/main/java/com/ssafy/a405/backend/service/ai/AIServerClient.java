@@ -17,7 +17,7 @@ public class AIServerClient {
 
     private final WebClient webClient;
 
-    @Value("${ai.server.internal-token:}")
+    @Value("${ai.server.internal-token}")
     private String internalToken;
 
     @Value("${ai.server.topic-endpoint:/ai/topics/generate}")
