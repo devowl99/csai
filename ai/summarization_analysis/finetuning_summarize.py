@@ -29,16 +29,18 @@ OUTPUT_DIR = "outputs/KoT5-summarization"
 MAX_SOURCE_LENGTH = 512
 MAX_TARGET_LENGTH = 128
 
-BATCH_SIZE = 4
+VALID_SAMPLE_SIZE = 300
+
+BATCH_SIZE = 2
 GRAD_ACCUM = 1
-LR = 2e-5
-EPOCHS = 3
+LR = 8e-6
+EPOCHS = 2
 SEED = 42
 WEIGHT_DECAY = 0.01
 WARMUP_RATIO = 0.06
 
 # generate eval
-NUM_BEAMS = 4
+NUM_BEAMS = 2
 
 # Hub
 PUSH_TO_HUB = True
@@ -193,6 +195,11 @@ def main():
     train_ds = load_csv_to_dataset(TRAIN_CSV)
     valid_ds = load_csv_to_dataset(VALID_CSV)
 
+    # ✅ validation 랜덤 서브샘플링 (고정 seed)
+    if VALID_SAMPLE_SIZE is not None and len(valid_ds) > VALID_SAMPLE_SIZE:
+        valid_ds = valid_ds.shuffle(seed=SEED).select(range(VALID_SAMPLE_SIZE))
+        print(f"[INFO] Validation subsampled to {len(valid_ds)} samples")
+
     # 2) Tokenizer / Model
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, use_fast=True)
     model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
@@ -241,6 +248,10 @@ def main():
         evaluation_strategy="epoch",
         save_strategy="epoch",
         logging_strategy="epoch",
+        # evaluation_strategy="steps",
+        # eval_steps=1,
+        # save_steps=1,
+        # logging_steps=1,
 
         predict_with_generate=True,
         generation_num_beams=NUM_BEAMS,
