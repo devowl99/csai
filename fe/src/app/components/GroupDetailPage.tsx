@@ -241,7 +241,7 @@ export function GroupDetailPage() {
                       <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
                         AI 주제 생성 요청
-                      </Badge>
+                      </Button>
                     )}
                   </>
                 )}
