@@ -57,9 +57,12 @@ export function GroupDetailPage() {
     loadGroupDetail();
   }, [groupId]);
 
-  // [수정] 권한 체크 로직 강화: 타입 불일치 방지를 위해 String으로 변환 후 비교
+  // [핵심 수정] 권한 체크 로직: 백엔드 스펙에 맞춰 ID와 닉네임을 모두 체크하여 안정성을 높임
   const members = group?.members || [];
-  const isMember = isLoggedIn && user && members.some((member) => String(member.id) === String(user.id));
+  const isMember = isLoggedIn && user && (
+    members.some((m) => String(m.id) === String(user.userId || user.id)) || 
+    members.some((m) => m.name === user.nickname)
+  );
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -121,7 +124,7 @@ export function GroupDetailPage() {
 
   if (!group) return null;
 
-  // 비회원용 '비공개' UI 처리 로직 (이동시키지 않고 UI만 교체)
+  // 비회원용 UI (이동시키지 않고 '참여 권유' 화면 유지)
   if (!isMember) {
     return (
       <>
@@ -164,7 +167,6 @@ export function GroupDetailPage() {
     );
   }
 
-  // 회원용 전체 상세 정보 UI
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />

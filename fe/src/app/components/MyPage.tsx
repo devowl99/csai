@@ -24,19 +24,19 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
 
-const MOCK_USER = {
-  name: "김철수",
-  email: "chulsoo@example.com",
-};
-
 export function MyPage() {
-  const { isLoggedIn, logout, user } = useAuth(); // user 정보 추가 추출
+  const { isLoggedIn, user, logout } = useAuth(); // 실제 user 정보 추출
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-  const [userProfile, setUserProfile] = useState(MOCK_USER);
   const [groups, setGroups] = useState<any[]>([]); 
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // [수정] Mock 데이터를 실제 로그인된 정보로 대체
+  const userProfile = {
+    name: user?.nickname || "사용자",
+    email: user?.email || "",
+  };
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -52,13 +52,13 @@ export function MyPage() {
           reportService.getUserReports()
         ]);
 
-        // [수정] 백엔드 데이터 필드명(groupId, groupName 등)을 프론트엔드 표준으로 정확히 매핑
+        // [수정] 백엔드 필드(groupId, leaderNickname 등)를 컴포넌트 내부 필드로 통일
         const mappedGroups = groupsData.map((g: any) => ({
-          id: String(g.groupId || g.id), 
-          name: g.groupName || g.title || g.name,
-          role: g.leaderName === user?.nickname ? "leader" : "member",
-          members: g.currentMemberCount || g.currentMembers,
-          status: g.recruiting || g.status === "active" ? "active" : "completed",
+          id: String(g.id || g.groupId),
+          name: g.title || g.groupName,
+          role: (g.createdBy === user?.nickname || g.leaderNickname === user?.nickname) ? "leader" : "member",
+          members: g.currentMembers || g.currentMemberCount,
+          status: (g.status === "recruiting" || g.recruiting) ? "active" : "completed",
           lastSession: g.createdAt
         }));
 
@@ -72,20 +72,19 @@ export function MyPage() {
     };
 
     loadData();
-  }, [isLoggedIn, navigateTo, user?.nickname]);
+  }, [isLoggedIn, user?.nickname]);
 
   const handleSaveProfile = (profile: { name: string }) => {
-    setUserProfile({ ...userProfile, ...profile });
+    // 프로필 저장 로직 (필요시 authService 연결)
+    console.log("Saving profile:", profile);
   };
 
   const handleViewReport = () => {
     navigateTo("report");
   };
 
-  // [수정] ID 설정 후 실제 상세 페이지 경로(`/groups/${id}`)로 이동하도록 보강
-  const handleGroupClick = (groupId: string | number) => {
-    if (!groupId || groupId === "undefined") return;
-    setSelectedGroupId(groupId.toString());
+  const handleGroupClick = (groupId: string) => {
+    setSelectedGroupId(groupId);
     navigateTo(`/groups/${groupId}` as any);
   };
 
@@ -102,7 +101,7 @@ export function MyPage() {
       <div className="flex-1">
         <div className="max-w-6xl mx-auto px-6 py-10">
           <div className="grid lg:grid-cols-12 gap-10">
-            {/* Left Sidebar - Profile */}
+            {/* Left Sidebar */}
             <div className="lg:col-span-4">
               <Card className="p-8 sticky top-24 border-none shadow-sm ring-1 ring-gray-200/60 bg-white rounded-3xl">
                 <div className="flex flex-col items-center text-center mb-8">
@@ -121,9 +120,7 @@ export function MyPage() {
                     프로필 수정
                   </Button>
                 </div>
-
                 <Separator className="my-8 opacity-50" />
-
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center p-5 bg-blue-50/50 rounded-2xl ring-1 ring-blue-100/50">
                     <div className="text-2xl font-black text-blue-600">
@@ -138,19 +135,14 @@ export function MyPage() {
                     <div className="text-[10px] text-green-500 font-black mt-1 uppercase tracking-wider">분석 보고서</div>
                   </div>
                 </div>
-
-                <Button
-                  variant="ghost"
-                  className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl"
-                  onClick={handleLogout}
-                >
+                <Button variant="ghost" className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl" onClick={handleLogout}>
                   <LogOut className="size-4" />
                   로그아웃
                 </Button>
               </Card>
             </div>
 
-            {/* Right Main Content */}
+            {/* Right Content */}
             <div className="lg:col-span-8">
               <Tabs defaultValue="groups" className="w-full">
                 <TabsList className="bg-white p-1 rounded-2xl border mb-8 h-14 shadow-sm inline-flex w-full sm:w-auto">
@@ -162,7 +154,6 @@ export function MyPage() {
                   <h3 className="text-xl font-black text-gray-900 mb-4 px-2">
                     참여 중인 그룹 <span className="text-blue-600 ml-1">{isLoading ? "-" : groups.filter(g => g.status === "active").length}</span>
                   </h3>
-
                   {isLoading ? (
                     Array.from({ length: 3 }).map((_, i) => (
                       <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
@@ -172,6 +163,10 @@ export function MyPage() {
                         </div>
                       </Card>
                     ))
+                  ) : groups.length === 0 ? (
+                    <div className="text-center py-20 bg-white rounded-2xl border border-dashed">
+                      <p className="text-gray-400">참여 중인 스터디 그룹이 없습니다.</p>
+                    </div>
                   ) : (
                     groups.map((group) => (
                       <Card
