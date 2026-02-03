@@ -45,10 +45,16 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
   const isInProgress = group.status === "in-progress";
 
   const handleCardClick = () => {
-    setSelectedGroupId(group.groupId);
-    // [핵심 수정] App.tsx의 라우트 설정(/groups/:groupId)과 일치하도록 경로를 수정합니다.
-    // 슬래시(/)를 앞에 붙여 절대 경로로 이동하게 함으로써 라우팅 미스매치를 방지합니다.
-    navigateTo(`/groups/${group.groupId}`);
+    // [수정] 백엔드 필드인 groupId와 프론트엔드 필드인 id 모두를 지원하도록 수정
+    const actualId = group.id || (group as any).groupId;
+    
+    if (!actualId) {
+      console.error("Invalid Group ID:", group);
+      return;
+    }
+
+    setSelectedGroupId(actualId.toString());
+    navigateTo(`/groups/${actualId}`);
   };
 
   const handleJoinClick = (e: React.MouseEvent) => {
@@ -72,7 +78,8 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       return;
     }
 
-    onJoinRequest(group.groupId);
+    const actualId = group.id || (group as any).groupId;
+    onJoinRequest(actualId.toString());
   };
 
   return (

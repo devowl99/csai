@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
-import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
+import { Footer } from "@/app/components/Footer";
 import { Card } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
@@ -15,7 +15,6 @@ import {
   Users,
   Clock,
   LogOut,
-  Radio,
   ChevronRight,
 } from "lucide-react";
 import { EditProfileDialog } from "@/app/components/EditProfileDialog";
@@ -25,7 +24,6 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
 
-// Mock data
 const MOCK_USER = {
   name: "김철수",
   email: "chulsoo@example.com",
@@ -36,11 +34,10 @@ export function MyPage() {
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(MOCK_USER);
-  const [groups, setGroups] = useState<import('@/types/api').Group[]>([]);
+  const [groups, setGroups] = useState<any[]>([]); // 타입 유연성을 위해 any 적용
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 로그인 체크 & 데이터 로딩 로직 유지
   useEffect(() => {
     if (!isLoggedIn) {
       alert("로그인이 필요합니다.");
@@ -55,12 +52,13 @@ export function MyPage() {
           reportService.getUserReports()
         ]);
 
-        const mappedGroups = groupsData.map((g) => ({
-          id: g.id,
-          name: g.title,
-          role: g.createdBy === userProfile.name ? "leader" : "member", // Note: createdBy might want to use ID check if available
-          members: g.currentMembers,
-          status: g.status === "recruiting" ? "active" : "completed",
+        // [수정] 백엔드에서 내려오는 groupId를 id로 정확히 매핑
+        const mappedGroups = groupsData.map((g: any) => ({
+          id: g.groupId || g.id, 
+          name: g.groupName || g.title,
+          role: g.leaderName === userProfile.name ? "leader" : "member",
+          members: g.currentMemberCount || g.currentMembers,
+          status: g.recruiting ? "active" : "completed",
           lastSession: g.createdAt
         }));
 
@@ -84,8 +82,11 @@ export function MyPage() {
     navigateTo("report");
   };
 
-  const handleGroupClick = (groupId: string) => {
-    setSelectedGroupId(groupId);
+  // [수정] ID 설정 후 실제 상세 페이지로 이동하도록 navigateTo 추가
+  const handleGroupClick = (groupId: string | number) => {
+    if (!groupId) return;
+    setSelectedGroupId(groupId.toString());
+    navigateTo(`/groups/${groupId}`);
   };
 
   const handleLogout = async () => {
@@ -98,13 +99,10 @@ export function MyPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <Header />
-
       <div className="flex-1">
-        {/* [변경 포인트] max-w-6xl 적용 및 레이아웃 정렬 */}
         <div className="max-w-6xl mx-auto px-6 py-10">
           <div className="grid lg:grid-cols-12 gap-10">
-
-            {/* Left Sidebar - Profile */}
+            {/* Left Sidebar */}
             <div className="lg:col-span-4">
               <Card className="p-8 sticky top-24 border-none shadow-sm ring-1 ring-gray-200/60 bg-white rounded-3xl">
                 <div className="flex flex-col items-center text-center mb-8">
@@ -123,10 +121,7 @@ export function MyPage() {
                     프로필 수정
                   </Button>
                 </div>
-
                 <Separator className="my-8 opacity-50" />
-
-                {/* Stats */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center p-5 bg-blue-50/50 rounded-2xl ring-1 ring-blue-100/50">
                     <div className="text-2xl font-black text-blue-600">
@@ -141,12 +136,7 @@ export function MyPage() {
                     <div className="text-[10px] text-green-500 font-black mt-1 uppercase tracking-wider">분석 보고서</div>
                   </div>
                 </div>
-
-                <Button
-                  variant="ghost"
-                  className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl"
-                  onClick={handleLogout}
-                >
+                <Button variant="ghost" className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl" onClick={handleLogout}>
                   <LogOut className="size-4" />
                   로그아웃
                 </Button>
@@ -161,12 +151,10 @@ export function MyPage() {
                   <TabsTrigger value="reports" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">분석 보고서</TabsTrigger>
                 </TabsList>
 
-                {/* Groups Tab */}
                 <TabsContent value="groups" className="space-y-6 outline-none">
                   <h3 className="text-xl font-black text-gray-900 mb-4 px-2">
                     참여 중인 그룹 <span className="text-blue-600 ml-1">{isLoading ? "-" : groups.filter(g => g.status === "active").length}</span>
                   </h3>
-
                   {isLoading ? (
                     Array.from({ length: 3 }).map((_, i) => (
                       <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
@@ -209,7 +197,6 @@ export function MyPage() {
                   )}
                 </TabsContent>
 
-                {/* Reports Tab */}
                 <TabsContent value="reports" className="space-y-6 outline-none">
                   <h3 className="text-xl font-black text-gray-900 mb-4 px-2">
                     AI 분석 보고서 <span className="text-blue-600 ml-1">{isLoading ? "-" : reports.length}</span>
@@ -223,11 +210,7 @@ export function MyPage() {
                     ))
                   ) : (
                     reports.map((report) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={handleViewReport}
-                      />
+                      <ReportCard key={report.id} report={report} onViewDetails={handleViewReport} />
                     ))
                   )}
                 </TabsContent>
@@ -236,16 +219,8 @@ export function MyPage() {
           </div>
         </div>
       </div>
-
-      {/* [변경 포인트] 최하단 푸터 추가 */}
       <Footer />
-
-      <EditProfileDialog
-        open={isEditProfileOpen}
-        onOpenChange={setIsEditProfileOpen}
-        onSave={handleSaveProfile}
-        initialData={userProfile}
-      />
+      <EditProfileDialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen} onSave={handleSaveProfile} initialData={userProfile} />
     </div>
   );
 }
