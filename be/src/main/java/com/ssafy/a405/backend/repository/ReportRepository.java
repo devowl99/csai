@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
@@ -26,4 +27,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     @Query("select count(r) from Report r join r.session s where r.group.id = :groupId and s.endTime is not null")
     long countByGroupIdWithSession(@Param("groupId") Long groupId);
+
+    // 세션ID로 보고서 찾기
+    Optional<Report> findBySession_Id(Long sessionId);
 }
