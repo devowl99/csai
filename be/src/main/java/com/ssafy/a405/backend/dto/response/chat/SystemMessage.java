@@ -24,6 +24,7 @@ public class SystemMessage {
     public enum MessageType {
         ENTER,  // 입장
         LEAVE,  // 퇴장
+        END,    // 세션 종료
         ERROR   // 에러
     }
 
@@ -47,6 +48,18 @@ public class SystemMessage {
             userId,
             nickname,
             participants,
+            LocalDateTime.now()
+        );
+    }
+
+    // 세션 종료 메시지 생성
+    public static SystemMessage end(Long sessionId, String message) {
+        return new SystemMessage(
+            MessageType.END,
+            sessionId,
+            null,
+            message, // 종료 메시지 (예: "세션이 종료되었습니다.")
+            null,
             LocalDateTime.now()
         );
     }

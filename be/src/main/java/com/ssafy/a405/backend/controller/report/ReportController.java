@@ -1,6 +1,7 @@
 package com.ssafy.a405.backend.controller.report;
 
 import com.ssafy.a405.backend.domain.entity.User;
+import com.ssafy.a405.backend.dto.response.report.ReportDetailResponse;
 import com.ssafy.a405.backend.dto.response.report.SavedReportStatusResponse;
 import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.service.report.ReportService;
@@ -115,6 +116,27 @@ public class ReportController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(error("서버 내부 오류가 발생했습니다."));
         }
+    }
+
+
+    // 보고서 상세보기
+    @GetMapping("/{reportId}")
+    @Operation(
+            summary = "보고서 상세 조회",
+            description = "특정 보고서와 해당 보고서에 포함된 모든 청크 정보를 조회합니다."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "보고서 조회 성공"),
+            @ApiResponse(responseCode = "404", description = "보고서를 찾을 수 없음"),
+            @ApiResponse(responseCode = "500", description = "서버 내부 오류")
+    })
+    public ResponseEntity<ReportDetailResponse> getReportDetail(
+            @PathVariable Long reportId
+    ) {
+        ReportDetailResponse response =
+                reportService.getReportDetail(reportId);
+
+        return ResponseEntity.ok(response);
     }
 
 

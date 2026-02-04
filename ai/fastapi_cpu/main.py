@@ -127,10 +127,6 @@ def make_user_prompt(prompt: str, req: list[JobInfo]) -> str:
     for i, job in enumerate(req_dicts):
         high = job["highLevel"].strip()
         mid  = job["midLevel"].strip()
-
-        mid_data = NCS_data.get(high, {}).get(mid, {})
-        print(f"[DEBUG] 중분류 '{mid}' 하위의 소분류 목록: {list(mid_data.keys())}")
-
         low  = job["lowLevel"].strip()
         name = job["jobName"].strip()
 
