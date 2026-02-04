@@ -129,8 +129,10 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                 <div className="flex flex-wrap gap-2">
                     {participants.map((userId) => {
                         // ENTER/LEAVE 메시지에서 닉네임 찾기
+                        // userId는 number이므로 타입 변환 주의
                         const enterMessage = messages.find(
-                            (msg) => isSystemMessage(msg) && msg.type === 'ENTER' && msg.userId === userId
+                            (msg) => isSystemMessage(msg) && msg.type === 'ENTER' && 
+                            (msg.userId === userId || msg.userId === Number(userId) || String(msg.userId) === String(userId))
                         );
                         const nickname = enterMessage?.nickname || `사용자 ${userId}`;
                         

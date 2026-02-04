@@ -153,16 +153,25 @@ export function InterviewRoomPage() {
         return;
       }
       
-      setParticipants((prev) => {
+      // participantIdentity는 userId 문자열 (예: "15")
+      // participantName도 userId 문자열일 수 있으므로, ENTER 메시지에서 nickname 찾기
+      const userId = Number(participantIdentity);
+      const enterMessage = messages.find(
+        (msg: Message) => isSystemMessage(msg) && msg.type === 'ENTER' && 
+        (msg.userId === userId || msg.userId === Number(participantIdentity) || String(msg.userId) === participantIdentity)
+      );
+      const nickname = enterMessage?.nickname || participantName || participantIdentity;
+      
+      setParticipants((prev: Participant[]) => {
         // 이미 존재하는지 확인
-        if (prev.find(p => p.id === participantIdentity)) {
+        if (prev.find((p: Participant) => p.id === participantIdentity)) {
           return prev;
         }
         
         // 새 참가자 추가
         return [...prev, {
-          id: participantIdentity,
-          name: participantName || participantIdentity,
+          id: participantIdentity, // userId 문자열
+          name: nickname, // ENTER 메시지에서 찾은 nickname 사용
           role: "interviewee", // 기본값, 필요시 수정
           isMuted: false,
           isVideoOn: true,
@@ -200,7 +209,7 @@ export function InterviewRoomPage() {
       webrtcService.onParticipantDisconnected(() => {});
       webrtcService.onParticipantStateChanged(() => {});
     };
-  }, [user, currentUserIdStr]);
+  }, [user, currentUserIdStr, messages]); // messages를 dependency에 추가하여 ENTER 메시지가 올 때 nickname 업데이트
 
   // Sync streams to participants - HTML의 identity 기반 매칭 로직과 동일
   useEffect(() => {
