@@ -7,6 +7,7 @@ import com.ssafy.a405.backend.repository.GroupJobMappingRepository;
 import com.ssafy.a405.backend.repository.JobCompetencyRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AITopicService {
@@ -33,14 +35,15 @@ public class AITopicService {
 
     @Transactional
     public void generateTopics(Long groupId) {
-
+        System.out.println("주제 생성 서비스 시작: groupId=");
+        log.info("주제 생성 서비스 시작: groupId={}", groupId); // 로그 추가
         // 멱등성 체크 - 그룹 생성 시 1회만 토픽 생성
         if (aiTopicRepository.existsByGroupId(groupId)) return;
-
+        log.info("이미 생성된 주제 없음. 진행합니다: groupId={}", groupId);     // 로그 추가
         // group-job mapping 가져오기 with fetch join
         List<GroupJobMapping> mappings =
                 groupJobMappingRepository.findByGroupIdWithJob(groupId);
-
+        log.info("매핑된 직무 발견: count={}, jobIds");     // 로그 추가
         // group-job mapping 내역이 없다면 return
         if (mappings.isEmpty()) return;
 
@@ -71,13 +74,14 @@ public class AITopicService {
                                 .highLevel(job.getHighLevel())
                                 .midLevel(job.getMidLevel())
                                 .lowLevel(job.getLowLevel())
+                                .jobName(job.getJobName())
                                 .competencies(
                                         competencyMap.getOrDefault(job.getJobId(), List.of())
                                 )
                                 .build()
                         )
                         .toList();
-
+        log.info("AI 서버에 주제 생성 요청을 보냅니다: requestId");     // 로그 추가
         // AI 서버 요청 DTO 생성
         AITopicGenerateRequest request =
                 AITopicGenerateRequest.builder()

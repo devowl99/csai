@@ -76,6 +76,7 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - GMS_BASE_URL=${GMS_BASE_URL}
       - TZ=${TZ}
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN}
 
   # 5. Frontend (Vue.js)
   fe:
