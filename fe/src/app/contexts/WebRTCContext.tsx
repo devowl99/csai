@@ -13,7 +13,7 @@ export interface ChatMessage {
 
 interface WebRTCContextType {
     localStream: MediaStream | null;
-    remoteStreams: MediaStream[];
+    remoteStreams: Map<string, MediaStream>; // identity 기반 Map으로 변경
     isAudioEnabled: boolean;
     isVideoEnabled: boolean;
     messages: ChatMessage[];
@@ -40,31 +40,30 @@ const WebRTCContext = createContext<WebRTCContextType | undefined>(undefined);
 export function WebRTCProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
     const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-    const [remoteStreams, setRemoteStreams] = useState<MediaStream[]>([]);
+    const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map()); // identity 기반 Map
     const [isAudioEnabled, setIsAudioEnabled] = useState(true);
     const [isVideoEnabled, setIsVideoEnabled] = useState(true);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
 
     // Initialize service callback
     useEffect(() => {
-        // Track Added (Wait for identity to be useful if needed, here we simplify)
+        // Track Added - HTML의 attachRemoteVideo 로직과 동일 (identity 기반)
         webrtcService.onRemoteTrack((stream, identity) => {
             setRemoteStreams((prev) => {
-                // Remove existing stream if any for same identity or track ID to update
-                const filtered = prev.filter(s => (s as any).identity !== identity);
-                // Attach identity to stream object roughly (or just trust array)
-                // Better: rely on unique stream ID, but LiveKit streams might change.
-                (stream as any).identity = identity;
-                return [...filtered, stream];
+                const newMap = new Map(prev);
+                newMap.set(identity, stream); // identity를 키로 사용
+                return newMap;
             });
         });
 
-        // Track Removed assignment if method exists (we added it)
-        if (webrtcService.onRemoteTrackRemoved) {
-            webrtcService.onRemoteTrackRemoved((identity) => {
-                setRemoteStreams((prev) => prev.filter(s => (s as any).identity !== identity));
+        // Track Removed - HTML의 detachRemoteVideo 로직과 동일
+        webrtcService.onRemoteTrackRemoved((identity) => {
+            setRemoteStreams((prev) => {
+                const newMap = new Map(prev);
+                newMap.delete(identity);
+                return newMap;
             });
-        }
+        });
 
         webrtcService.onChatMessage((data) => {
             const newMessage: ChatMessage = {
@@ -116,7 +115,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             }
             return null;
         });
-        setRemoteStreams([]);
+        setRemoteStreams(new Map()); // Map 초기화
         setMessages([]); // Reset messages
     }, []);
 

@@ -55,6 +55,9 @@ export function InterviewRoomPage() {
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
   
+  // 현재 사용자 ID를 문자열로 변환 (일관성 유지) - useEffect보다 먼저 선언
+  const currentUserIdStr = user?.id?.toString() || (user?.id ? String(user?.id) : '');
+  
   const {
     joinRoom,
     leaveRoom,
@@ -111,8 +114,8 @@ export function InterviewRoomPage() {
           // 그룹 멤버 전체를 participants로 초기화하지 않음
           // 실제 세션 참가자는 LiveKit ParticipantConnected 이벤트로 추가됨
           // 초기에는 로컬 참가자만 추가
-          const userIdStr = user?.id?.toString() || String(user?.id);
           if (user) {
+            const userIdStr = user?.id?.toString() || String(user?.id);
             setParticipants([{
               id: userIdStr,
               name: user.nickname || '나',
@@ -140,14 +143,13 @@ export function InterviewRoomPage() {
     loadData();
   }, [groupId, sessionIdFromUrl, user]);
 
-  // LiveKit 참가자 이벤트 처리: 실제 세션 참가자만 추가/제거
+  // LiveKit 참가자 이벤트 처리: 실제 세션 참가자만 추가/제거 (HTML 로직과 동일)
   useEffect(() => {
     const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
       console.log('[InterviewRoomPage] Participant connected:', participantIdentity, participantName);
-      const userIdStr = user?.id?.toString() || String(user?.id);
       
-      // 로컬 참가자는 이미 추가되어 있으므로 제외
-      if (participantIdentity === userIdStr) {
+      // HTML의 isLocal 체크와 동일: 로컬 참가자는 원격 타일 만들지 않음
+      if (participantIdentity === currentUserIdStr) {
         return;
       }
       
@@ -171,32 +173,44 @@ export function InterviewRoomPage() {
 
     const handleParticipantDisconnected = (participantIdentity: string) => {
       console.log('[InterviewRoomPage] Participant disconnected:', participantIdentity);
+      // HTML의 removeParticipantContainer와 동일
       setParticipants((prev) => prev.filter(p => p.id !== participantIdentity));
+    };
+
+    // HTML의 syncRemoteUIFromParticipant 로직과 동일: 참가자 상태 실시간 업데이트
+    const handleParticipantStateChanged = (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => {
+      setParticipants((prev) => 
+        prev.map(p => 
+          p.id === participantIdentity 
+            ? { ...p, isMuted, isVideoOn }
+            : p
+        )
+      );
     };
 
     // webrtcService 콜백 등록
     webrtcService.onParticipantConnected(handleParticipantConnected);
     webrtcService.onParticipantDisconnected(handleParticipantDisconnected);
+    webrtcService.onParticipantStateChanged(handleParticipantStateChanged);
 
     // Cleanup
     return () => {
-      // 콜백 제거는 webrtcService에서 처리하거나, 여기서 null로 설정
+      // 콜백 제거는 webrtcService에서 처리하거나, 여기서 빈 함수로 설정
       webrtcService.onParticipantConnected(() => {});
       webrtcService.onParticipantDisconnected(() => {});
+      webrtcService.onParticipantStateChanged(() => {});
     };
-  }, [user]);
+  }, [user, currentUserIdStr]);
 
-  // Sync streams to participants
+  // Sync streams to participants - HTML의 identity 기반 매칭 로직과 동일
   useEffect(() => {
     if (participants.length === 0) return;
 
     setParticipants((prev) => {
       const newParticipants = [...prev];
 
-      // Update local participant keying off authenticated user ID
-      const userIdStr = user?.id.toString();
-      const localIdx = newParticipants.findIndex(p => p.id === userIdStr);
-
+      // Update local participant
+      const localIdx = newParticipants.findIndex(p => p.id === currentUserIdStr);
       if (localIdx !== -1) {
         newParticipants[localIdx] = {
           ...newParticipants[localIdx],
@@ -205,17 +219,13 @@ export function InterviewRoomPage() {
         };
       }
 
-      // Update remote participants
-      const remoteParticipantsIndices = newParticipants
-        .map((p, idx) => ({ ...p, originalIdx: idx }))
-        .filter(p => p.id !== userIdStr)
-        .map(p => p.originalIdx);
-
-      remoteParticipantsIndices.forEach((pIdx, streamIdx) => {
-        const stream = remoteStreams[streamIdx];
-        if (newParticipants[pIdx]) {
-          newParticipants[pIdx] = {
-            ...newParticipants[pIdx],
+      // Update remote participants - identity 기반 직접 매칭 (HTML 로직과 동일)
+      newParticipants.forEach((participant, idx) => {
+        if (participant.id !== currentUserIdStr) {
+          // identity로 직접 스트림 찾기
+          const stream = remoteStreams.get(participant.id);
+          newParticipants[idx] = {
+            ...participant,
             stream: stream || null,
             isVideoOn: !!stream,
           };
@@ -224,7 +234,7 @@ export function InterviewRoomPage() {
 
       return newParticipants;
     });
-  }, [localStream, remoteStreams, user?.id]);
+  }, [localStream, remoteStreams, currentUserIdStr]);
 
   // 주제/질문 상태
   const [currentTopic, setCurrentTopic] = useState<string>("");
@@ -320,8 +330,7 @@ export function InterviewRoomPage() {
       // Update local participant's muted state
       setParticipants((participants) =>
         participants.map((p) => {
-          const userIdStr = user?.id?.toString() || String(user?.id);
-          if (p.id === userIdStr || p.id === String(user?.id)) {
+          if (p.id === currentUserIdStr) {
             return { ...p, isMuted: newState };
           }
           return p;
@@ -338,8 +347,7 @@ export function InterviewRoomPage() {
       // Update local participant's video state
       setParticipants((participants) =>
         participants.map((p) => {
-          const userIdStr = user?.id?.toString() || String(user?.id);
-          if (p.id === userIdStr || p.id === String(user?.id)) {
+          if (p.id === currentUserIdStr) {
             return { ...p, isVideoOn: newState };
           }
           return p;
@@ -521,7 +529,7 @@ export function InterviewRoomPage() {
                 key={participant.id}
                 participant={participant}
                 onPin={() => { }}
-                isLocal={participant.id === "2"}
+                isLocal={participant.id === currentUserIdStr}
               />
             ))}
           </div>
