@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,9 +10,14 @@ import { LoginDialog } from "@/app/components/LoginDialog";
 export function StudyPreview() {
   const { isLoggedIn } = useAuth();
   const { navigateTo } = useNavigation();
-  const { groups } = useGroups();
+  const { groups, refreshGroups } = useGroups();
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+
+  // 컴포넌트 마운트 시 그룹 목록 새로고침
+  useEffect(() => {
+    refreshGroups();
+  }, [refreshGroups]);
 
   const ITEMS_PER_PAGE = 6;
 
@@ -111,12 +116,12 @@ export function StudyPreview() {
                     <ChevronLeft className="size-5" />
                     이전
                   </Button>
-                  
+
                   <div className="flex gap-2">
                     {Array.from({ length: totalPages }).map((_, i) => (
-                      <div 
-                        key={i} 
-                        className={`h-2 rounded-full transition-all ${i === currentPage ? "w-8 bg-blue-600" : "w-2 bg-gray-200"}`} 
+                      <div
+                        key={i}
+                        className={`h-2 rounded-full transition-all ${i === currentPage ? "w-8 bg-blue-600" : "w-2 bg-gray-200"}`}
                       />
                     ))}
                   </div>

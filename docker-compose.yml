@@ -42,9 +42,9 @@ services:
       # 서버의 application.yml을 컨테이너 내부로 주입 (보안)
       - /var/jenkins_home/workspace/CS-AI-Deploy/config/application.yml:/app/config/application.yml
     entrypoint: [
-      "java",
-      "-jar",
-      "app.jar",
+      "java", 
+      "-jar", 
+      "app.jar", 
       "--spring.config.location=file:/app/config/application.yml"
     ]
     environment:
@@ -96,7 +96,7 @@ services:
     image: livekit/livekit-server:latest
     container_name: livekit_server
     restart: always
-
+    
     ports:
       - "8880:8880"  # HTTP/WebSocket signaling (7880 → 8880)
       - "8881:8881/tcp"  # ICE over TCP (7881 → 8881)
@@ -110,7 +110,7 @@ services:
       - LIVEKIT_LOG_LEVEL=info
     volumes:
       - livekit-data:/var/lib/livekit
-
+      
 
 volumes:
   mysql-data:

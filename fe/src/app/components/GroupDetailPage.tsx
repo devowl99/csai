@@ -15,6 +15,9 @@ import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Separator } from "@/app/components/ui/separator";
 import { ArrowLeft, Lock, Video, Users, User, Clock, Crown, Radio, Loader2, LogIn, LogOut } from "lucide-react";
 import { GroupNotes } from "@/app/components/GroupNotes";
+import { sessionService } from "@/services/sessionService";
+import { ActiveSessionResponse } from "@/types/backend";
+import { toast } from "sonner";
 
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
@@ -23,6 +26,7 @@ export function GroupDetailPage() {
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
+  const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
 
@@ -35,8 +39,12 @@ export function GroupDetailPage() {
     if (!groupId) return;
     setIsLoading(true);
     try {
-      const data = await groupService.getGroupDetail(groupId);
-      setGroup(data);
+      const [groupData, sessionData] = await Promise.all([
+        groupService.getGroupDetail(groupId),
+        sessionService.getActiveSession(Number(groupId))
+      ]);
+      setGroup(groupData);
+      setActiveSession(sessionData);
     } catch (error) {
       console.error("Failed to load group detail:", error);
       alert("그룹 정보를 불러올 수 없습니다.");
@@ -61,19 +69,40 @@ export function GroupDetailPage() {
 
   const handleGenerateTopics = async () => {
     if (!group) return;
-    if (confirm("AI 면접 주제를 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+    if (confirm("AI 면접 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
       try {
-        await aiService.generateTopics(Number(group.id));
-        alert("AI 주제 생성 요청이 접수되었습니다.\n잠시 후 주제가 업데이트됩니다.");
+        await Promise.all([
+          aiService.generateTopics(Number(group.id)),
+          aiService.generateQuestions(Number(group.id))
+        ]);
+        alert("AI 주제/질문 생성 요청이 접수되었습니다.\n잠시 후 주제가 업데이트됩니다.");
       } catch (error) {
         console.error("Failed to generate topics:", error);
-        alert("주제 생성 요청에 실패했습니다.");
+        alert("주제/질문 생성 요청에 실패했습니다.");
       }
     }
   };
 
-  const handleStartSession = () => {
-    navigateTo("interview-prep");
+  const handleStartSession = async () => {
+    if (!group) return;
+
+    // 1. 이미 활성 세션이 있는 경우 바로 참여
+    if (activeSession) {
+      navigateTo(`interview?sessionId=${activeSession.sessionId}`);
+      return;
+    }
+
+    // 2. 새 세션 시작
+    if (confirm("새로운 면접 세션을 시작하시겠습니까?")) {
+      try {
+        const response = await sessionService.startSession(Number(group.id));
+        toast.success("세션이 시작되었습니다.");
+        navigateTo(`interview?sessionId=${response.sessionId}`);
+      } catch (error: any) {
+        console.error("Failed to start session:", error);
+        toast.error("세션 시작에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+      }
+    }
   };
 
   const handleJoinGroup = async () => {
@@ -151,7 +180,7 @@ export function GroupDetailPage() {
               <ArrowLeft className="size-4" />
               로비로 돌아가기
             </Button>
-            
+
             <div className="max-w-2xl mx-auto">
               <Card className="p-16 text-center border-none shadow-sm ring-1 ring-gray-200/60 bg-white rounded-[32px]">
                 <div className="flex justify-center mb-8">
@@ -189,7 +218,7 @@ export function GroupDetailPage() {
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col">
       <Header />
-      
+
       <main className="flex-1">
         {/* 상단 타이틀 영역: 배경색은 유지, 콘텐츠는 max-w-6xl */}
         <div className="bg-white border-b shadow-sm">
@@ -198,12 +227,12 @@ export function GroupDetailPage() {
               <ArrowLeft className="size-4" />
               로비로 돌아가기
             </Button>
-            
+
             <div className="flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between">
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-3 mb-4">
                   <h1 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{group.title}</h1>
-                  {group.hasActiveSession && (
+                  {activeSession && (
                     <Badge className="bg-green-100 text-green-700 border-green-200 gap-1.5 px-3 py-1.5 font-bold rounded-lg">
                       <Radio className="size-3.5 animate-pulse" />
                       실시간 세션 진행 중
@@ -221,14 +250,14 @@ export function GroupDetailPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
-                {group.hasActiveSession ? (
+                {activeSession ? (
                   <>
                     <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
                       <Video className="size-5" />
                       세션 즉시 참여
                     </Button>
                     <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 rounded-xl border border-green-100">
-                      <p>{group.sessionStartedAt} 시작 · {group.activeParticipants}명 참여 중</p>
+                      <p>{activeSession.startTime ? new Date(activeSession.startTime).toLocaleTimeString() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
                     </div>
                   </>
                 ) : (
@@ -240,7 +269,7 @@ export function GroupDetailPage() {
                     {isMember && group.createdBy === user?.nickname && (
                       <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
-                        AI 주제 생성 요청
+                        AI 주제/질문 생성 요청
                       </Button>
                     )}
                   </>
@@ -263,7 +292,7 @@ export function GroupDetailPage() {
                   <h3 className="font-black text-2xl text-gray-900 tracking-tight">멤버 ({members.length}/{group.maxMembers})</h3>
                 </div>
               </div>
-              
+
               <div className="grid sm:grid-cols-2 gap-4">
                 {members.map((member) => (
                   <div key={member.id} className="flex items-center gap-4 p-4 rounded-2xl bg-gray-50/50 border border-gray-100 transition-all hover:bg-white hover:shadow-md group">
@@ -296,7 +325,7 @@ export function GroupDetailPage() {
                       <p className="font-bold text-gray-900 text-lg">{group.createdBy}</p>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-start gap-4">
                     <div className="bg-gray-50 p-2.5 rounded-xl text-gray-400">
                       <Clock className="size-5" />
@@ -309,7 +338,7 @@ export function GroupDetailPage() {
                 </div>
 
                 <Separator className="my-8 opacity-60" />
-                
+
                 {/* 그룹 탈퇴 버튼 - 리더가 아닌 멤버만 표시 */}
                 {isMember && group.createdBy !== user?.nickname && (
                   <Button variant="ghost" className="w-full gap-2 font-bold text-gray-400 hover:text-red-600 hover:bg-red-50 h-12 rounded-xl transition-colors" onClick={handleLeaveGroup}>
@@ -317,7 +346,7 @@ export function GroupDetailPage() {
                     그룹 나가기
                   </Button>
                 )}
-                
+
                 {/* 그룹장 전용: 그룹 해체 등 추가 로직이 필요할 경우 여기에 버튼 배치 */}
               </Card>
             </div>
