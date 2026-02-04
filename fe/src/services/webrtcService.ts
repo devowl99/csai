@@ -110,6 +110,9 @@ export class WebRTCService {
             this.stompClient = null;
         }
 
+        // ✅ 스트림 캐시 초기화
+        this.participantStreamCache.clear();
+
         const wasConnected = this.isConnected;
         this.isConnected = false;
         
@@ -303,29 +306,132 @@ export class WebRTCService {
             await this.room.connect(url, token);
             console.log("[WebRTCService] LiveKit Room Connected");
 
-            // 3. Publish Local Media (Camera/Mic)
-            await this.room.localParticipant.enableCameraAndMicrophone();
+            // ✅ HTML 로직과 동일: 로컬 참가자를 원격으로 만들지 않음
+            // 혹시 과거 로직으로 만들어진 "participant-내identity" 타일 제거는 React에서 처리
+
+            // 3. Publish Local Media (Camera/Mic) - HTML과 동일
+            await this.room.localParticipant.setMicrophoneEnabled(true);
+            await this.room.localParticipant.setCameraEnabled(true);
+
+            // ✅ HTML 로직과 동일: 이미 연결된 참가자들의 트랙도 구독
+            // room.connect() 후 이미 방에 있던 참가자들도 처리
+            this.room.remoteParticipants.forEach((participant) => {
+                console.log("[WebRTCService] Already connected participant found:", participant.identity);
+                
+                // 이미 연결된 참가자도 콜백 호출
+                if (this.onParticipantConnectedCallback) {
+                    this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
+                }
+                
+                // 이미 연결된 참가자의 트랙도 구독
+                participant.trackPublications.forEach((publication) => {
+                    if (publication.isSubscribed && publication.track) {
+                        // 이미 구독된 트랙이면 handleTrackSubscribed 호출
+                        this.handleTrackSubscribed(
+                            publication.track as RemoteTrack,
+                            publication as RemoteTrackPublication,
+                            participant
+                        );
+                    }
+                });
+                
+                // 상태 동기화
+                this.syncParticipantState(participant);
+            });
 
         } catch (e) {
             console.error("[WebRTCService] LiveKit Connect Failed:", e);
         }
     }
 
+    // ✅ HTML 로직과 동일: 참가자별 스트림 캐시 (중복 스트림 생성 방지)
+    private participantStreamCache = new Map<string, MediaStream>();
+
     private handleTrackSubscribed(track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
+        // ✅ HTML 로직과 동일: 로컬 트랙을 원격 처리하지 않음
+        if (!this.room || participant.identity === this.room.localParticipant.identity) {
+            return;
+        }
+
         if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {
-            // attach() creates an element, but we want the stream for React.
-            // track.mediaStreamTrack is the raw track.
-            const stream = new MediaStream([track.mediaStreamTrack]);
+            // ✅ HTML 로직과 동일: 참가자별로 통합된 스트림 생성 및 업데이트
+            // HTML의 attachRemoteVideo/attachRemoteAudio와 동일한 로직
             if (this.onTrackCallback) {
-                this.onTrackCallback(stream, participant.identity);
+                // 참가자의 모든 구독된 트랙을 하나의 스트림으로 통합
+                const tracks: MediaStreamTrack[] = [];
+                
+                // Video 트랙 추가 (HTML의 attachRemoteVideo와 동일)
+                participant.videoTrackPublications.forEach((pub) => {
+                    if (pub.isSubscribed && pub.track) {
+                        tracks.push(pub.track.mediaStreamTrack);
+                    }
+                });
+                
+                // Audio 트랙 추가 (HTML의 attachRemoteAudio와 동일)
+                participant.audioTrackPublications.forEach((pub) => {
+                    if (pub.isSubscribed && pub.track) {
+                        tracks.push(pub.track.mediaStreamTrack);
+                    }
+                });
+                
+                // ✅ HTML 로직과 동일: 트랙이 있으면 스트림 생성 및 콜백 호출
+                // 기존 스트림이 있으면 업데이트, 없으면 새로 생성
+                if (tracks.length > 0) {
+                    let stream = this.participantStreamCache.get(participant.identity);
+                    
+                    if (!stream) {
+                        // 새 스트림 생성
+                        stream = new MediaStream(tracks);
+                        this.participantStreamCache.set(participant.identity, stream);
+                    } else {
+                        // 기존 스트림 업데이트 (모든 트랙 제거 후 새로 추가)
+                        stream.getTracks().forEach(t => stream!.removeTrack(t));
+                        tracks.forEach(t => stream!.addTrack(t));
+                    }
+                    
+                    this.onTrackCallback(stream, participant.identity);
+                }
             }
         }
     }
 
     private handleTrackUnsubscribed(_track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
-        // Notify to remove stream
-        if (this.onTrackRemovedCallback) {
-            this.onTrackRemovedCallback(participant.identity);
+        // ✅ HTML 로직과 동일: 트랙이 모두 제거되었는지 확인
+        const hasVideo = Array.from(participant.videoTrackPublications.values()).some(pub => pub.isSubscribed && pub.track);
+        const hasAudio = Array.from(participant.audioTrackPublications.values()).some(pub => pub.isSubscribed && pub.track);
+        
+        // 모든 트랙이 제거되었으면 스트림 제거
+        if (!hasVideo && !hasAudio) {
+            this.participantStreamCache.delete(participant.identity);
+            if (this.onTrackRemovedCallback) {
+                this.onTrackRemovedCallback(participant.identity);
+            }
+        } else {
+            // 일부 트랙만 제거되었으면 스트림 업데이트
+            if (this.onTrackCallback) {
+                const tracks: MediaStreamTrack[] = [];
+                
+                participant.videoTrackPublications.forEach((pub) => {
+                    if (pub.isSubscribed && pub.track) {
+                        tracks.push(pub.track.mediaStreamTrack);
+                    }
+                });
+                
+                participant.audioTrackPublications.forEach((pub) => {
+                    if (pub.isSubscribed && pub.track) {
+                        tracks.push(pub.track.mediaStreamTrack);
+                    }
+                });
+                
+                if (tracks.length > 0) {
+                    let stream = this.participantStreamCache.get(participant.identity);
+                    if (stream) {
+                        stream.getTracks().forEach(t => stream!.removeTrack(t));
+                        tracks.forEach(t => stream!.addTrack(t));
+                        this.onTrackCallback(stream, participant.identity);
+                    }
+                }
+            }
         }
     }
 

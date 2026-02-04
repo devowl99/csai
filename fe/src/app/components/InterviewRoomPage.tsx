@@ -38,7 +38,7 @@ export function InterviewRoomPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
   const { getGroup } = useGroups();
-  const { messages, disconnect } = useChat();
+  const { messages, participants: chatParticipants, disconnect } = useChat();
   
   // URL 파라미터에서 groupId, sessionId 추출
   const { groupId } = useParams<{ groupId: string }>();
@@ -143,36 +143,44 @@ export function InterviewRoomPage() {
     loadData();
   }, [groupId, sessionIdFromUrl, user]);
 
-  // LiveKit 참가자 이벤트 처리: 실제 세션 참가자만 추가/제거 (HTML 로직과 동일)
+  // ✅ HTML 로직과 동일: LiveKit 참가자 이벤트 처리
   useEffect(() => {
+    // ChatContext의 participants를 Map으로 변환 (빠른 조회)
+    const participantNicknameMap = new Map<number, string>();
+    chatParticipants.forEach((p) => {
+      participantNicknameMap.set(p.userId, p.nickname);
+    });
+
     const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
       console.log('[InterviewRoomPage] Participant connected:', participantIdentity, participantName);
       
-      // HTML의 isLocal 체크와 동일: 로컬 참가자는 원격 타일 만들지 않음
+      // ✅ HTML의 isLocal 체크와 동일: 로컬 참가자는 원격 타일 만들지 않음
       if (participantIdentity === currentUserIdStr) {
         return;
       }
       
-      // participantIdentity는 userId 문자열 (예: "15")
-      // participantName도 userId 문자열일 수 있으므로, ENTER 메시지에서 nickname 찾기
+      // ✅ HTML 로직과 동일: participantIdentity는 userId 문자열
+      // ChatContext의 participants에서 닉네임 찾기 (가장 우선)
       const userId = Number(participantIdentity);
-      const enterMessage = messages.find(
-        (msg: Message) => isSystemMessage(msg) && msg.type === 'ENTER' && 
-        (msg.userId === userId || msg.userId === Number(participantIdentity) || String(msg.userId) === participantIdentity)
-      );
-      const nickname = enterMessage?.nickname || participantName || participantIdentity;
+      const nickname = participantNicknameMap.get(userId) || 
+        messages.find(
+          (msg: Message) => isSystemMessage(msg) && msg.type === 'ENTER' && 
+          (msg.userId === userId || msg.userId === Number(participantIdentity) || String(msg.userId) === participantIdentity)
+        )?.nickname || 
+        participantName || 
+        participantIdentity;
       
       setParticipants((prev: Participant[]) => {
-        // 이미 존재하는지 확인
+        // ✅ HTML 로직과 동일: 이미 존재하는지 확인
         if (prev.find((p: Participant) => p.id === participantIdentity)) {
           return prev;
         }
         
-        // 새 참가자 추가
+        // ✅ HTML의 ensureRemoteContainer와 동일: 새 참가자 추가
         return [...prev, {
           id: participantIdentity, // userId 문자열
-          name: nickname, // ENTER 메시지에서 찾은 nickname 사용
-          role: "interviewee", // 기본값, 필요시 수정
+          name: nickname,
+          role: "interviewee",
           isMuted: false,
           isVideoOn: true,
           isSpeaking: false,
@@ -182,14 +190,14 @@ export function InterviewRoomPage() {
 
     const handleParticipantDisconnected = (participantIdentity: string) => {
       console.log('[InterviewRoomPage] Participant disconnected:', participantIdentity);
-      // HTML의 removeParticipantContainer와 동일
-      setParticipants((prev) => prev.filter(p => p.id !== participantIdentity));
+      // ✅ HTML의 removeParticipantContainer와 동일
+      setParticipants((prev: Participant[]) => prev.filter((p: Participant) => p.id !== participantIdentity));
     };
 
-    // HTML의 syncRemoteUIFromParticipant 로직과 동일: 참가자 상태 실시간 업데이트
+    // ✅ HTML의 syncRemoteUIFromParticipant 로직과 동일: 참가자 상태 실시간 업데이트
     const handleParticipantStateChanged = (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => {
-      setParticipants((prev) => 
-        prev.map(p => 
+      setParticipants((prev: Participant[]) => 
+        prev.map((p: Participant) => 
           p.id === participantIdentity 
             ? { ...p, isMuted, isVideoOn }
             : p
@@ -204,12 +212,11 @@ export function InterviewRoomPage() {
 
     // Cleanup
     return () => {
-      // 콜백 제거는 webrtcService에서 처리하거나, 여기서 빈 함수로 설정
       webrtcService.onParticipantConnected(() => {});
       webrtcService.onParticipantDisconnected(() => {});
       webrtcService.onParticipantStateChanged(() => {});
     };
-  }, [user, currentUserIdStr, messages]); // messages를 dependency에 추가하여 ENTER 메시지가 올 때 nickname 업데이트
+  }, [user, currentUserIdStr, messages, chatParticipants]); // chatParticipants 추가
 
   // Sync streams to participants - HTML의 identity 기반 매칭 로직과 동일
   useEffect(() => {
