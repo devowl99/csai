@@ -67,7 +67,13 @@ export function NotificationDropdown() {
   const handleAction = async (notification: Notification, action?: "approve" | "reject") => {
     // 참여 신청 처리
     if (notification.type === "join_request") {
-      const requestId = Number(notification.relatedId); // 알림에 request ID가 포함되어 있다고 가정
+      // Backend에서 제공하는 requestId와 groupId 확인
+      if (!notification.requestId || !notification.groupId) {
+        toast.error("잘못된 요청 데이터입니다.");
+        return;
+      }
+
+      const requestId = Number(notification.requestId);
       const groupId = Number(notification.groupId);
 
       if (!requestId || !groupId) {

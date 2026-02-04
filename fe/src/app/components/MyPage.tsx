@@ -24,9 +24,11 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
+import { userService } from "@/services/userService";
+import { toast } from "sonner";
 
 export function MyPage() {
-  const { isLoggedIn, logout, user } = useAuth();
+  const { isLoggedIn, logout, user, refreshUser } = useAuth();
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [groups, setGroups] = useState<import('@/types/api').Group[]>([]);
@@ -69,9 +71,22 @@ export function MyPage() {
     loadData();
   }, [isLoggedIn, navigateTo, user?.id]);
 
-  const handleSaveProfile = (profile: { name: string }) => {
-    // TODO: 백엔드 API 통합 시 프로필 업데이트 구현
-    console.log("Profile update requested:", profile);
+  const handleSaveProfile = async (profile: { name: string }) => {
+    try {
+      // 1. Backend API 호출
+      await userService.updateProfile({ nickname: profile.name });
+
+      // 2. AuthContext의 사용자 정보 새로고침
+      await refreshUser();
+
+      // 3. 성공 메시지 표시
+      toast.success('프로필이 수정되었습니다.');
+
+    } catch (error) {
+      // 4. 실패 메시지 표시
+      console.error('Failed to update profile:', error);
+      toast.error('프로필 수정에 실패했습니다.');
+    }
   };
 
   const handleViewReport = () => {
