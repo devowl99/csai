@@ -8,11 +8,19 @@ import { webrtcService } from '@/services/webrtcService';
 import { Message, isSystemMessage, SystemMessage, ChatMessage } from '@/types/chat';
 
 /**
+ * 참가자 정보
+ */
+export interface ChatParticipant {
+    userId: number;
+    nickname: string;
+}
+
+/**
  * 채팅 Context 타입
  */
 interface ChatContextType {
     messages: Message[];
-    participants: number[];
+    participants: ChatParticipant[]; // 통합된 참가자 정보
     isConnected: boolean;
     sendMessage: (content: string) => void;
     connect: (sessionId: number) => Promise<void>;
@@ -38,7 +46,7 @@ interface ChatProviderProps {
  */
 export function ChatProvider({ children }: ChatProviderProps) {
     const [messages, setMessages] = useState<Message[]>([]);
-    const [participants, setParticipants] = useState<number[]>([]);
+    const [participants, setParticipants] = useState<ChatParticipant[]>([]);
     const [isConnected, setIsConnected] = useState(false);
 
     // 채팅 서비스 콜백 설정 (webrtcService만 사용)
@@ -104,8 +112,75 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
             // SystemMessage인 경우 참가자 목록 업데이트
             if (isSystemMessage(message)) {
-                if (message.participants) {
-                    setParticipants(message.participants);
+                const participantsList = message.participants;
+                if (participantsList && participantsList.length > 0) {
+                    // participants는 userId 리스트이므로, 각 userId에 대한 닉네임을 찾아서 ChatParticipant[]로 변환
+                    setParticipants((prevParticipants: ChatParticipant[]) => {
+                        // 기존 참가자 정보를 Map으로 변환 (빠른 조회를 위해)
+                        const existingMap = new Map<number, string>();
+                        prevParticipants.forEach((p: ChatParticipant) => existingMap.set(p.userId, p.nickname));
+                        
+                        // ENTER 메시지에서 받은 닉네임 정보 추가/업데이트
+                        if (message.type === 'ENTER' && message.userId && message.nickname) {
+                            existingMap.set(message.userId, message.nickname);
+                        }
+                        
+                        // LEAVE 메시지인 경우 해당 참가자 제거
+                        if (message.type === 'LEAVE' && message.userId) {
+                            existingMap.delete(message.userId);
+                        }
+                        
+                        // 새로운 참가자 목록 생성
+                        // participantsList는 userId 리스트이므로, 각 userId에 대한 닉네임을 찾음
+                        const newParticipants: ChatParticipant[] = participantsList
+                            .map((userId: number) => {
+                                // 1. ENTER 메시지에서 받은 닉네임 (가장 최신)
+                                if (message.type === 'ENTER' && message.userId === userId && message.nickname) {
+                                    return { userId, nickname: message.nickname };
+                                }
+                                
+                                // 2. 기존 Map에서 찾기
+                                const existingNickname = existingMap.get(userId);
+                                if (existingNickname) {
+                                    return { userId, nickname: existingNickname };
+                                }
+                                
+                                // 3. 메시지 히스토리에서 찾기 (이전 ENTER 메시지)
+                                const enterMsg = messages.find(
+                                    (msg: Message) => isSystemMessage(msg) && 
+                                    msg.type === 'ENTER' && 
+                                    msg.userId === userId
+                                );
+                                if (enterMsg && isSystemMessage(enterMsg) && enterMsg.nickname) {
+                                    return { userId, nickname: enterMsg.nickname };
+                                }
+                                
+                                // 4. 기본값
+                                return { userId, nickname: `사용자 ${userId}` };
+                            });
+                        
+                        return newParticipants;
+                    });
+                } else {
+                    // participants가 없는 경우 (END, ERROR 등)
+                    // ENTER/LEAVE 메시지인 경우 개별 참가자 추가/제거
+                    if (message.type === 'ENTER' && message.userId && message.nickname) {
+                        setParticipants((prev: ChatParticipant[]) => {
+                            // 이미 존재하는지 확인
+                            if (prev.some((p: ChatParticipant) => p.userId === message.userId)) {
+                                // 업데이트
+                                return prev.map((p: ChatParticipant) => 
+                                    p.userId === message.userId 
+                                        ? { userId: message.userId!, nickname: message.nickname! }
+                                        : p
+                                );
+                            }
+                            // 추가
+                            return [...prev, { userId: message.userId, nickname: message.nickname }];
+                        });
+                    } else if (message.type === 'LEAVE' && message.userId) {
+                        setParticipants((prev: ChatParticipant[]) => prev.filter((p: ChatParticipant) => p.userId !== message.userId));
+                    }
                 }
             }
         };

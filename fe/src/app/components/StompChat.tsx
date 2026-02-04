@@ -27,7 +27,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     const { user } = useAuth();
     const { messages, participants, isConnected, sendMessage, connect } = useChat();
     const [newMessage, setNewMessage] = useState("");
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // 세션 연결은 webrtcService에서 처리하므로 여기서는 연결하지 않음
     // webrtcService.joinRoom()이 호출되면 자동으로 채팅 연결됨
@@ -39,25 +39,17 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     //     }
     // }, [sessionId]);
 
-    // 자동 스크롤 (HTML과 동일한 로직)
+    // 새 메시지가 올 때마다 스크롤을 맨 아래로 이동
     useEffect(() => {
-        if (scrollRef.current) {
-            // 스크롤을 맨 아래로 이동
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }
-    }, [messages]);
+        // DOM 업데이트 후 스크롤 (약간의 지연을 두어 렌더링 완료 보장)
+        const timeoutId = setTimeout(() => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+            }
+        }, 100);
 
-    // 메시지 전송 후에도 스크롤 내리기
-    useEffect(() => {
-        if (scrollRef.current) {
-            // 약간의 지연을 두어 DOM 업데이트 후 스크롤
-            setTimeout(() => {
-                if (scrollRef.current) {
-                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-                }
-            }, 100);
-        }
-    }, [messages.length]);
+        return () => clearTimeout(timeoutId);
+    }, [messages]);
 
     const handleSendMessage = () => {
         if (!newMessage.trim() || !isConnected) return;
@@ -127,32 +119,22 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                     </h4>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {participants.map((userId) => {
-                        // ENTER/LEAVE 메시지에서 닉네임 찾기
-                        // userId는 number이므로 타입 변환 주의
-                        const enterMessage = messages.find(
-                            (msg) => isSystemMessage(msg) && msg.type === 'ENTER' && 
-                            (msg.userId === userId || msg.userId === Number(userId) || String(msg.userId) === String(userId))
-                        );
-                        const nickname = enterMessage?.nickname || `사용자 ${userId}`;
-                        
-                        return (
-                            <Badge
-                                key={userId}
-                                variant="outline"
-                                className="text-xs border-gray-600 text-gray-300"
-                            >
-                                {nickname}
-                            </Badge>
-                        );
-                    })}
+                    {participants.map((participant) => (
+                        <Badge
+                            key={participant.userId}
+                            variant="outline"
+                            className="text-xs border-gray-600 text-gray-300"
+                        >
+                            {participant.nickname}
+                        </Badge>
+                    ))}
                 </div>
             </div>
 
             {/* Messages */}
             <div className="flex-1 min-h-0 overflow-hidden">
                 <ScrollArea className="h-full">
-                    <div className="p-4 space-y-4" ref={scrollRef}>
+                    <div className="p-4 space-y-4">
                         {messages.map((msg, index) => (
                             <div key={index}>
                                 {isSystemMessage(msg) ? (
@@ -198,6 +180,8 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                 ) : null}
                             </div>
                         ))}
+                        {/* 스크롤 앵커: 이 요소로 스크롤이 이동됨 */}
+                        <div ref={messagesEndRef} />
                     </div>
                 </ScrollArea>
             </div>
