@@ -34,7 +34,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:8080", "http://127.0.0.1:8000", "https://localhost:8080", "https://127.0.0.1:8000", "http://localhost:3000", "http://i14a405.p.ssafy.io", "https://i14a405.p.ssafy.io", "https://video-conference-test.duckdns.org", "http://video-conference-test.duckdns.org"));
+        configuration.setAllowedOrigins(List.of("http://localhost:8080", "http://127.0.0.1:8000",
+                "https://localhost:8080", "https://127.0.0.1:8000", "http://localhost:3000",
+                "http://i14a405.p.ssafy.io", "https://i14a405.p.ssafy.io", "https://video-conference-test.duckdns.org",
+                "http://video-conference-test.duckdns.org"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true); // 쿠키 포함 허용
@@ -54,8 +57,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll() // 회원가입, 로그인은 허용
                         .requestMatchers("/api/ai/callback/**").permitAll() // ai 콜백 함수
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger UI 허용
-                        .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger
+                                                                                                              // UI 허용
+                        .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico")
+                        .permitAll() // Static 리소스 허용
                         .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
                         .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
                         .anyRequest().authenticated() // 나머지는 인증 필요

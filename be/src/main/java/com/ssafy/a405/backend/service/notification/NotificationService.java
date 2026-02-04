@@ -2,11 +2,13 @@ package com.ssafy.a405.backend.service.notification;
 
 import com.ssafy.a405.backend.domain.entity.GroupJoinRequest;
 import com.ssafy.a405.backend.domain.entity.Notification;
+import com.ssafy.a405.backend.domain.entity.Report;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.domain.enums.NotificationType;
 import com.ssafy.a405.backend.dto.response.notification.NotificationResponse;
 import com.ssafy.a405.backend.repository.GroupJoinRequestRepository;
 import com.ssafy.a405.backend.repository.NotificationRepository;
+import com.ssafy.a405.backend.repository.ReportRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final GroupJoinRequestRepository groupJoinRequestRepository;
     private final UserRepository userRepository;
+    private final ReportRepository reportRepository;
 
     // 사용자별 SseEmitter를 저장하는 인메모리 캐시
     // 동시 접속 처리를 위해 ConcurrentHashMap 사용
@@ -92,7 +95,7 @@ public class NotificationService {
     public void send(User receiver, User sender, NotificationType type, String message, Long relatedId) {
         // 1. 관련 엔티티 조회 (FK)
         GroupJoinRequest request = null;
-        // 리포트 로직은 추후 추가 예정
+        Report report = null;
 
         if (type == NotificationType.JOIN_REQUEST ||
                 type == NotificationType.JOIN_APPROVED ||
@@ -101,10 +104,11 @@ public class NotificationService {
             if (relatedId != null) {
                 request = groupJoinRequestRepository.findById(relatedId).orElse(null);
             }
+        } else if (type == NotificationType.REPORT_READY) {
+            if (relatedId != null) {
+                report = reportRepository.findById(relatedId).orElse(null);
+            }
         }
-
-        // 리포트 로직은 비슷하지만, 레포지토리가 아직 주입되지 않았거나 가볍게 사용됨
-        // 현재는 리포트 기능이 준비되면 연결 로직을 처리하거나, ID가 제공된 경우 스텁을 사용
 
         // 2. 알림 엔티티 생성
         Notification notification = Notification.builder()
@@ -113,7 +117,7 @@ public class NotificationService {
                 .notiType(type)
                 .message(message)
                 .request(request)
-                // .report(report) // TODO: 리포트 로직 추가
+                .report(report)
                 .build();
 
         // 3. DB 저장
