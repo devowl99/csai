@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
@@ -43,6 +43,17 @@ export function InterviewRoomPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const [searchParams] = useSearchParams();
   const sessionIdFromUrl = searchParams.get('sessionId');
+  
+  // State 선언 (useEffect보다 먼저 선언되어야 함)
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isVideoOn, setIsVideoOn] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
+  const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
+  const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
+  
   const {
     joinRoom,
     leaveRoom,
@@ -51,6 +62,15 @@ export function InterviewRoomPage() {
     toggleAudio: rtcToggleAudio,
     toggleVideo: rtcToggleVideo
   } = useWebRTC();
+
+  // joinRoom, leaveRoom을 ref로 저장하여 안정적인 참조 유지
+  const joinRoomRef = useRef(joinRoom);
+  const leaveRoomRef = useRef(leaveRoom);
+  
+  useEffect(() => {
+    joinRoomRef.current = joinRoom;
+    leaveRoomRef.current = leaveRoom;
+  }, [joinRoom, leaveRoom]);
 
   // 로그인 체크 - 로그인하지 않은 경우 홈으로 리다이렉트
   useEffect(() => {
@@ -66,25 +86,16 @@ export function InterviewRoomPage() {
     
     if (sessionId) {
       console.log('[InterviewRoomPage] Joining room with sessionId:', sessionId);
-      joinRoom(sessionId.toString());
+      joinRoomRef.current(sessionId.toString());
     }
     
     return () => {
-      leaveRoom();
+      leaveRoomRef.current();
     };
   }, [currentSessionId, sessionIdFromUrl]);
 
   // Get group data
   const group = groupId ? getGroup(groupId) : undefined;
-
-  const [participants, setParticipants] = useState<Participant[]>([]);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOn, setIsVideoOn] = useState(true);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
-  const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
-  const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
 
   // Load members, active session and initialize participants
   useEffect(() => {
