@@ -67,10 +67,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/groups").permitAll() // 그룹 목록 조회는 비로그인 허용 (GET only, 생성은 인증 필요)
                         .requestMatchers("/api/jobs").permitAll() // 직무 카테고리 조회는 비로그인 허용
                         .requestMatchers("/api/ai/callback/**").permitAll() // ai 콜백 함수
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger
-                                                                                                              // UI 허용
-                        .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico")
-                        .permitAll() // Static 리소스 허용
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger UI 허용
+                        .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                         .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
                         .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
                         .anyRequest().authenticated() // 나머지는 인증 필요
