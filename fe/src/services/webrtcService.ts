@@ -1,4 +1,4 @@
-import { Room, RoomEvent, RemoteParticipant, RemoteTrackPublication, RemoteTrack, Participant, Track, LocalTrackPublication } from 'livekit-client';
+import { Room, RoomEvent, RemoteParticipant, RemoteTrackPublication, RemoteTrack, Participant, Track } from 'livekit-client';
 import SockJS from 'sockjs-client';
 import Stomp from 'stompjs';
 
@@ -13,6 +13,7 @@ export class WebRTCService {
     private onConnectionChangeCallback: ((connected: boolean) => void) | null = null;
     private onParticipantConnectedCallback: ((participantIdentity: string, participantName: string) => void) | null = null;
     private onParticipantDisconnectedCallback: ((participantIdentity: string) => void) | null = null;
+    private onParticipantStateChangedCallback: ((participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void) | null = null;
 
     private userId: string = '';
     private userName: string = 'User';
@@ -56,6 +57,10 @@ export class WebRTCService {
 
     public onParticipantDisconnected(callback: (participantIdentity: string) => void): void {
         this.onParticipantDisconnectedCallback = callback;
+    }
+
+    public onParticipantStateChanged(callback: (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void): void {
+        this.onParticipantStateChangedCallback = callback;
     }
 
     /**
@@ -209,26 +214,42 @@ export class WebRTCService {
 
             // Set up listeners
             this.room
-                .on(RoomEvent.TrackSubscribed, (track, publication, participant) => this.handleTrackSubscribed(track, publication, participant))
-                .on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => this.handleTrackUnsubscribed(track, publication, participant))
+                .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => this.handleTrackSubscribed(track, publication, participant))
+                .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => this.handleTrackUnsubscribed(track, publication, participant))
                 .on(RoomEvent.Disconnected, () => console.log('LiveKit Disconnected'))
-                .on(RoomEvent.ParticipantConnected, (participant) => {
+                .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
                     console.log("[WebRTCService] Participant connected:", participant.identity);
                     if (this.onParticipantConnectedCallback) {
                         this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
                     }
+                    // 참가자 연결 시 상태 동기화
+                    this.syncParticipantState(participant);
                 })
-                .on(RoomEvent.ParticipantDisconnected, (participant) => {
+                .on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
                     console.log("[WebRTCService] Participant disconnected:", participant.identity);
                     if (this.onParticipantDisconnectedCallback) {
                         this.onParticipantDisconnectedCallback(participant.identity);
                     }
                 })
-                .on(RoomEvent.TrackMuted, (pub, participant) => {
-                    // Can update UI state here if needed
+                .on(RoomEvent.TrackMuted, (_pub: any, participant: Participant | RemoteParticipant) => {
+                    // HTML의 syncRemoteUIFromParticipant 로직과 동일
+                    this.syncParticipantState(participant);
                 })
-                .on(RoomEvent.TrackUnmuted, (pub, participant) => {
-                    // Can update UI state here if needed
+                .on(RoomEvent.TrackUnmuted, (_pub: any, participant: Participant | RemoteParticipant) => {
+                    // HTML의 syncRemoteUIFromParticipant 로직과 동일
+                    this.syncParticipantState(participant);
+                })
+                .on(RoomEvent.LocalTrackPublished, () => {
+                    // 로컬 트랙 발행 시 상태 동기화
+                    if (this.room?.localParticipant) {
+                        this.syncParticipantState(this.room.localParticipant);
+                    }
+                })
+                .on(RoomEvent.LocalTrackUnpublished, () => {
+                    // 로컬 트랙 미발행 시 상태 동기화
+                    if (this.room?.localParticipant) {
+                        this.syncParticipantState(this.room.localParticipant);
+                    }
                 });
 
             await this.room.connect(url, token);
@@ -242,7 +263,7 @@ export class WebRTCService {
         }
     }
 
-    private handleTrackSubscribed(track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) {
+    private handleTrackSubscribed(track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
         if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {
             // attach() creates an element, but we want the stream for React.
             // track.mediaStreamTrack is the raw track.
@@ -253,11 +274,32 @@ export class WebRTCService {
         }
     }
 
-    private handleTrackUnsubscribed(track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) {
+    private handleTrackUnsubscribed(_track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
         // Notify to remove stream
         if (this.onTrackRemovedCallback) {
             this.onTrackRemovedCallback(participant.identity);
         }
+    }
+
+    /**
+     * HTML의 syncRemoteUIFromParticipant 로직과 동일
+     * participant의 audioTrackPublications, videoTrackPublications를 확인하여 상태 동기화
+     */
+    private syncParticipantState(participant: Participant | RemoteParticipant) {
+        if (!this.room || !this.onParticipantStateChangedCallback) return;
+
+        // Audio 상태 확인 (HTML 로직과 동일)
+        const audioPubs = Array.from(participant.audioTrackPublications.values());
+        const audioPub = audioPubs[0];
+        const micOn = !!(audioPub && !(audioPub as any).isMuted);
+
+        // Video 상태 확인 (HTML 로직과 동일)
+        const videoPubs = Array.from(participant.videoTrackPublications.values());
+        const videoPub = videoPubs[0];
+        const camOn = !!(videoPub && !(videoPub as any).isMuted);
+
+        // 콜백 호출 (isMuted는 !micOn, isVideoOn은 camOn)
+        this.onParticipantStateChangedCallback(participant.identity, !micOn, camOn);
     }
 }
 
