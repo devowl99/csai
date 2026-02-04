@@ -5,7 +5,8 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { chatService } from '@/services/chatService';
-import { Message, isSystemMessage, SystemMessage } from '@/types/chat';
+import { webrtcService } from '@/services/webrtcService';
+import { Message, isSystemMessage, SystemMessage, ChatMessage } from '@/types/chat';
 
 /**
  * 채팅 Context 타입
@@ -43,9 +44,50 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
     // 채팅 서비스 콜백 설정
     useEffect(() => {
-        // 메시지 수신 콜백
+        // chatService 메시지 수신 콜백
         chatService.onMessage((message: Message) => {
-            console.log('[ChatContext] Message received:', message);
+            console.log('[ChatContext] Message received from chatService:', message);
+
+            // 메시지 추가
+            setMessages((prev) => [...prev, message]);
+
+            // SystemMessage인 경우 참가자 목록 업데이트
+            if (isSystemMessage(message)) {
+                if (message.participants) {
+                    setParticipants(message.participants);
+                }
+            }
+        });
+
+        // webrtcService 메시지 수신 콜백 (webrtcService가 채팅 연결을 담당하므로)
+        webrtcService.onChatMessage((data: any) => {
+            console.log('[ChatContext] Message received from webrtcService:', data);
+            
+            // 백엔드에서 오는 메시지 형식에 맞게 변환
+            // SystemMessage: { type, sessionId, userId, nickname, participants, timestamp }
+            // ChatMessage: { sessionId, userId, nickname, content, timestamp } (type 없음)
+            let message: Message;
+            
+            if (data.type) {
+                // SystemMessage (ENTER, LEAVE, END, ERROR)
+                message = {
+                    type: data.type,
+                    sessionId: data.sessionId || 0,
+                    userId: data.userId ?? null,
+                    nickname: data.nickname || 'System',
+                    participants: data.participants ?? null,
+                    timestamp: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
+                } as SystemMessage;
+            } else {
+                // ChatMessage (일반 채팅 메시지)
+                message = {
+                    sessionId: data.sessionId || 0,
+                    userId: data.userId || 0,
+                    nickname: data.nickname || 'Unknown',
+                    content: data.content || '',
+                    timestamp: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
+                } as ChatMessage;
+            }
 
             // 메시지 추가
             setMessages((prev) => [...prev, message]);
@@ -116,7 +158,15 @@ export function ChatProvider({ children }: ChatProviderProps) {
      * @param content - 메시지 내용
      */
     const sendMessage = (content: string): void => {
-        chatService.sendMessage(content);
+        // webrtcService가 채팅 연결을 담당하므로 webrtcService를 통해 메시지 전송
+        webrtcService.sendChatMessage(content);
+        // chatService는 연결되어 있지 않을 수 있으므로 에러 처리
+        try {
+            chatService.sendMessage(content);
+        } catch (error) {
+            // chatService가 연결되어 있지 않아도 webrtcService로 전송되므로 무시
+            console.log('[ChatContext] chatService not connected, using webrtcService only');
+        }
     };
 
     return (

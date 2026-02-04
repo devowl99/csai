@@ -29,14 +29,15 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     const [newMessage, setNewMessage] = useState("");
     const scrollRef = useRef<HTMLDivElement>(null);
 
-    // 세션 연결
-    useEffect(() => {
-        if (sessionId) {
-            connect(sessionId).catch((error) => {
-                console.error('Failed to connect to chat:', error);
-            });
-        }
-    }, [sessionId]);
+    // 세션 연결은 webrtcService에서 처리하므로 여기서는 연결하지 않음
+    // webrtcService.joinRoom()이 호출되면 자동으로 채팅 연결됨
+    // useEffect(() => {
+    //     if (sessionId) {
+    //         connect(sessionId).catch((error) => {
+    //             console.error('Failed to connect to chat:', error);
+    //         });
+    //     }
+    // }, [sessionId]);
 
     // 자동 스크롤
     useEffect(() => {

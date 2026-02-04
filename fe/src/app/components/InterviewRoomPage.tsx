@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { VideoParticipant, Participant } from "@/app/components/VideoParticipant";
@@ -23,17 +24,25 @@ import {
 import { cn } from "@/lib/utils";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useGroups } from "@/app/contexts/GroupContext";
-
+import { useChat } from "@/app/contexts/ChatContext";
 import { useWebRTC } from "@/app/contexts/WebRTCContext";
+import { Message, isSystemMessage } from "@/types/chat";
 
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
-import { GroupMember } from "@/types/api";
+import { sessionService } from "@/services/sessionService";
+import { ActiveSessionResponse } from "@/types/backend";
 
 export function InterviewRoomPage() {
   const { isLoggedIn, user } = useAuth();
-  const { navigateTo, selectedGroupId } = useNavigation();
+  const { navigateTo } = useNavigation();
   const { getGroup } = useGroups();
+  const { messages, disconnect } = useChat();
+  
+  // URL 파라미터에서 groupId, sessionId 추출
+  const { groupId } = useParams<{ groupId: string }>();
+  const [searchParams] = useSearchParams();
+  const sessionIdFromUrl = searchParams.get('sessionId');
   const {
     joinRoom,
     leaveRoom,
@@ -51,18 +60,22 @@ export function InterviewRoomPage() {
     }
   }, [isLoggedIn, navigateTo]);
 
-  // Join Room on mount
+  // Join Room when sessionId is available
   useEffect(() => {
-    if (selectedGroupId) {
-      joinRoom(selectedGroupId.toString());
+    const sessionId = currentSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : null);
+    
+    if (sessionId) {
+      console.log('[InterviewRoomPage] Joining room with sessionId:', sessionId);
+      joinRoom(sessionId.toString());
     }
+    
     return () => {
       leaveRoom();
     };
-  }, [selectedGroupId]);
+  }, [currentSessionId, sessionIdFromUrl]);
 
   // Get group data
-  const group = selectedGroupId ? getGroup(selectedGroupId) : undefined;
+  const group = groupId ? getGroup(groupId) : undefined;
 
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [isMuted, setIsMuted] = useState(false);
@@ -70,13 +83,19 @@ export function InterviewRoomPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
+  const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
+  const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
 
-  // Load members and initialize participants
+  // Load members, active session and initialize participants
   useEffect(() => {
-    const loadMembers = async () => {
-      if (selectedGroupId) {
+    const loadData = async () => {
+      if (groupId) {
         try {
-          const detail = await groupService.getGroupDetail(selectedGroupId);
+          const [detail, sessionData] = await Promise.all([
+            groupService.getGroupDetail(groupId),
+            sessionService.getActiveSession(Number(groupId))
+          ]);
+          
           const initialParticipants: Participant[] = detail.members.map((member, index) => ({
             id: member.id,
             name: member.name,
@@ -86,13 +105,21 @@ export function InterviewRoomPage() {
             isSpeaking: false,
           }));
           setParticipants(initialParticipants);
+          
+          if (sessionData) {
+            setActiveSession(sessionData);
+            setCurrentSessionId(sessionData.sessionId);
+          } else if (sessionIdFromUrl) {
+            // URL에서 받은 sessionId가 있으면 사용
+            setCurrentSessionId(Number(sessionIdFromUrl));
+          }
         } catch (error) {
-          console.error("Failed to load group members:", error);
+          console.error("Failed to load group data:", error);
         }
       }
     };
-    loadMembers();
-  }, [selectedGroupId]);
+    loadData();
+  }, [groupId, sessionIdFromUrl]);
 
   // Sync streams to participants
   useEffect(() => {
@@ -142,20 +169,38 @@ export function InterviewRoomPage() {
   const [sttSocket, setSttSocket] = useState<WebSocket | null>(null);
   const [analysisResult, setAnalysisResult] = useState<any>(null);
 
-  // 방장 여부 확인 (나의 ID가 leader 역할인지 확인)
-  const isHost = participants.some(p => p.id === user?.id.toString() && p.role === "interviewer"); // Note: Role logic might need adjustment based on how 'leader' is mapped.
-  // OR better: check against group creator if available in group context, but participant list role is more direct for room logic.
-  // Actually, let's use the role from participants list which is derived from GroupDetail where we mapped leader->interviewer?
-  // Wait, in loadMembers: role: index % 2 === 0 ? "interviewer" : "interviewee" <- This is MOCK logic in InterviewRoomPage!
-  // We need to fix loadMembers to use real roles first.
+  // 세션 호스트 여부 확인 (세션을 시작한 사람인지 확인)
+  const isHost = activeSession?.hostId === user?.id;
+
+  // END 메시지 처리: 세션이 종료되면 자동으로 나가기
+  useEffect(() => {
+    const endMessage = messages.find((msg: Message) => 
+      isSystemMessage(msg) && msg.type === 'END'
+    );
+    
+    if (endMessage) {
+      console.log('[InterviewRoomPage] END message received, leaving session...');
+      leaveRoom();
+      disconnect();
+      
+      // 그룹 상세로 돌아가기
+      setTimeout(() => {
+        if (groupId) {
+          window.location.href = `/groups/${groupId}`;
+        } else {
+          navigateTo("lobby");
+        }
+      }, 1000);
+    }
+  }, [messages, leaveRoom, disconnect, groupId, navigateTo]);
 
   // [New] STT WebSocket Connection & Audio Streaming
   useEffect(() => {
-    if (!selectedGroupId || !user) return;
+    if (!groupId || !user) return;
 
     // 1. Connect to AI STT WebSocket
     const participantId = user.id.toString();
-    const roomId = selectedGroupId.toString();
+    const roomId = groupId;
     const ws = aiService.connectSTT(roomId, participantId);
 
     ws.onopen = () => {
@@ -201,7 +246,7 @@ export function InterviewRoomPage() {
       if (mediaRecorder) mediaRecorder.stop();
       if (audioStream) audioStream.getTracks().forEach(track => track.stop());
     };
-  }, [selectedGroupId, user]);
+  }, [groupId, user]);
 
   const handleToggleMic = () => {
     setIsMuted(!isMuted);
@@ -224,38 +269,62 @@ export function InterviewRoomPage() {
   const handleToggleRecording = () => setIsRecording(!isRecording);
   const handleToggleChat = () => setIsChatOpen(!isChatOpen);
 
-  const handleLeave = () => {
+  // 참여자용: 세션 나가기
+  const handleLeave = async () => {
+    if (!confirm("세션에서 나가시겠습니까?")) {
+      return;
+    }
+    
+    leaveRoom();
+    // 그룹 상세로 돌아가기
+    if (groupId) {
+      window.location.href = `/groups/${groupId}`;
+    } else {
+      navigateTo("lobby");
+    }
+  };
+
+  // 호스트용: 세션 종료
+  const handleEndSession = () => {
     setIsEndDialogOpen(true);
   };
 
   const handleConfirmEnd = async () => {
-    if (selectedGroupId) {
-      try {
-        toast.info("AI 면접 분석을 요청중입니다...");
-        // 1. Trigger AI Analysis
-        const result = await aiService.analyzeRoom(selectedGroupId.toString());
-        setAnalysisResult(result);
-
-        // 2. Save Report (Future BE)
-        await aiService.saveReport(result);
-        toast.success("면접 분석이 완료되었습니다!");
-      } catch (e) {
-        console.error("Analysis failed:", e);
-        toast.error("분석 요청 실패 (AI 서버 확인 필요)");
-      }
+    if (!groupId || !currentSessionId) {
+      toast.error("세션 정보가 없습니다.");
+      return;
     }
 
-    leaveRoom();
-    setIsEndDialogOpen(false);
-    navigateTo("mypage");
+    if (!isHost) {
+      toast.error("세션 호스트만 종료할 수 있습니다.");
+      return;
+    }
+
+    try {
+      // 세션 종료 API 호출
+      await sessionService.endSession(Number(groupId), currentSessionId);
+      toast.success("세션이 종료되었습니다.");
+      
+      leaveRoom();
+      setIsEndDialogOpen(false);
+      // 그룹 상세로 돌아가기
+      if (groupId) {
+        window.location.href = `/groups/${groupId}`;
+      } else {
+        navigateTo("lobby");
+      }
+    } catch (error: any) {
+      console.error("Failed to end session:", error);
+      toast.error("세션 종료에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+    }
   };
 
   const handleGenerateTopic = async () => {
-    if (!selectedGroupId) return;
+    if (!groupId) return;
 
     try {
       // AI를 통한 주제 생성 (API 연동)
-      const { content } = await aiService.consumeTopic(Number(selectedGroupId));
+      const { content } = await aiService.consumeTopic(Number(groupId));
       setCurrentTopic(content);
       toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
@@ -265,11 +334,11 @@ export function InterviewRoomPage() {
   };
 
   const handleGenerateQuestion = async () => {
-    if (!selectedGroupId) return;
+    if (!groupId) return;
 
     try {
       // AI를 통한 질문 생성 (API 연동)
-      const { content } = await aiService.consumeQuestion(Number(selectedGroupId));
+      const { content } = await aiService.consumeQuestion(Number(groupId));
       setCurrentQuestion(content);
       toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
@@ -335,7 +404,7 @@ export function InterviewRoomPage() {
       {/* Right Sidebar - Chat (absolute to cover header too) */}
       {isChatOpen && (
         <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
-          <StompChat sessionId={Number(selectedGroupId) || 1} onClose={handleToggleChat} />
+          <StompChat sessionId={currentSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : 1)} onClose={handleToggleChat} />
         </div>
       )}
 
@@ -447,15 +516,26 @@ export function InterviewRoomPage() {
             )}
           </Button>
 
-          {/* 나가기 */}
-          <Button
-            size="icon"
-            variant="destructive"
-            className="size-12 rounded-full"
-            onClick={handleLeave}
-          >
-            <PhoneOff className="size-5" />
-          </Button>
+          {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
+          {isHost ? (
+            <Button
+              size="icon"
+              variant="destructive"
+              className="size-12 rounded-full"
+              onClick={handleEndSession}
+            >
+              <PhoneOff className="size-5" />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              variant="destructive"
+              className="size-12 rounded-full"
+              onClick={handleLeave}
+            >
+              <PhoneOff className="size-5" />
+            </Button>
+          )}
         </div>
 
         {/* 오른쪽 하단 - 채팅, 설정 */}

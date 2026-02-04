@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
@@ -22,6 +22,7 @@ import { toast } from "sonner";
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
+  const navigate = useNavigate();
 
   const { groupId } = useParams<{ groupId: string }>();
 
@@ -88,7 +89,7 @@ export function GroupDetailPage() {
 
     // 1. 이미 활성 세션이 있는 경우 바로 참여
     if (activeSession) {
-      navigateTo(`interview?sessionId=${activeSession.sessionId}`);
+      navigate(`/interview/${group.id}/room?sessionId=${activeSession.sessionId}`);
       return;
     }
 
@@ -97,7 +98,7 @@ export function GroupDetailPage() {
       try {
         const response = await sessionService.startSession(Number(group.id));
         toast.success("세션이 시작되었습니다.");
-        navigateTo(`interview?sessionId=${response.sessionId}`);
+        navigate(`/interview/${group.id}/room?sessionId=${response.sessionId}`);
       } catch (error: any) {
         console.error("Failed to start session:", error);
         toast.error("세션 시작에 실패했습니다: " + (error.message || "알 수 없는 오류"));
