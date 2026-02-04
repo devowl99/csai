@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+venv*/
+*test*
+.env
+logs/
+*.wav
+*.webm
+.git/
+.idea/
+.vscode/
+.pytest_cache/
