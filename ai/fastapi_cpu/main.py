@@ -126,12 +126,23 @@ def make_user_prompt(prompt: str, req: list[JobInfo]) -> str:
     req_dicts = [j.model_dump() for j in req]
     for i, job in enumerate(req_dicts):
         high = job["highLevel"].strip()
-        mid = job["midLevel"].strip()
-        low = job["lowLevel"].strip()
+        mid  = job["midLevel"].strip()
+        low  = job["lowLevel"].strip()
         name = job["jobName"].strip()
+
+        # 3. 디버깅 로그: 정확한 문자열과 길이를 확인
+        print(f"[DEBUG] 매칭 시도 ({i}): high=['{high}'](len={len(high)}), mid=['{mid}'], low=['{low}'], name=['{name}']")
+
+        # 4. 안전한 계층적 조회
+        # .get()을 사용하여 중간에 키가 없어도 바로 에러가 나지 않게 합니다.
+        try:
+            jobdo = NCS_data[high][mid][low][name]
+        except KeyError as e:
+            # 어느 단계에서 매칭이 실패했는지 상세히 로그 출력
+            print(f"[ERROR] NCS_data 매칭 실패 단계: {repr(e)}")
+            # 만약 데이터가 없으면 에러를 던져서 FAIL 콜백이 가도록 함
+            raise KeyError(f"NCS 데이터 세부 항목을 찾을 수 없습니다: {high} > {mid} > {low} > {name}")
         
-        # 안전한 조회를 위해 .get() 또는 strip() 적용
-        jobdo = NCS_data.get(high, {}).get(mid, {}).get(low, {}).get(name)
         req_dicts[i]["desc"] = []
         for key in jobdo.keys():
             if key in ["hard_skill", "soft_skill"]:
