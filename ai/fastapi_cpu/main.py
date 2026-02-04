@@ -122,6 +122,7 @@ async def post_callback(callback_url: str, payload: dict) -> None:
 # prompt builder
 # -----------------------------
 def make_user_prompt(prompt: str, req: list[JobInfo]) -> str:
+    print(f"[DEBUG] 현재 NCS_data 대분류 목록: {list(NCS_data.keys())}") # 이 로그를 추가하세요.
     req_dicts = [j.model_dump() for j in req]
     for i, job in enumerate(req_dicts):
         jobdo = NCS_data[job["highLevel"]][job["midLevel"]][job["lowLevel"]][job["jobName"]]
@@ -278,7 +279,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
                         "name": "topic_generator",
                         "strict": True,
                         "schema": TOPIC_SCHEMA,
-                    }
+                    }   
                 },
             )
         )
