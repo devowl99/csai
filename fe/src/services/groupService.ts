@@ -371,9 +371,13 @@ export const groupService = {
         if (config.features.useMockData) {
             return new Promise((resolve) => {
                 setTimeout(() => {
-                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기 or
-                    // MOCK_GROUPS 전체 리턴 (단순화) - 원본 MyPage도 MOCK_GROUPS 전체를 뿌리고 있었음
-                    resolve(MOCK_GROUPS); // MyPage 로직 유지
+                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기
+                    const myGroupIds = Object.entries(MOCK_MEMBERS_DATA)
+                        .filter(([_, members]) => members.some(m => m.id === "1"))
+                        .map(([groupId]) => groupId);
+
+                    const myGroups = MOCK_GROUPS.filter(g => myGroupIds.includes(g.id));
+                    resolve(myGroups);
                 }, 500);
             });
         }

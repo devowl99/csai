@@ -11,9 +11,6 @@ interface GroupContextType {
 
 const GroupContext = createContext<GroupContextType | undefined>(undefined);
 
-// Current logged in user ID - in real app, this would come from auth context
-export const CURRENT_USER_ID = "1";
-
 /**
  * Provider component for group data.
  * Fetches and manages the list of study groups.

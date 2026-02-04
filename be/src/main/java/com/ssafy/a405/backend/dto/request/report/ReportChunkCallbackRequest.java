@@ -6,6 +6,9 @@ public record ReportChunkCallbackRequest(
         Integer order,
         String question_topic,
         String answer,
-        String feedback
+        String summary,
+        String feedback,
+        String sentiment,
+        String intention
 ) {
 }
