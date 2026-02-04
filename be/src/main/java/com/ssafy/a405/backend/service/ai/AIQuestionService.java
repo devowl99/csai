@@ -10,6 +10,7 @@ import com.ssafy.a405.backend.repository.GroupMemberRepository;
 import com.ssafy.a405.backend.repository.JobCompetencyRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AIQuestionService {
@@ -38,7 +40,7 @@ public class AIQuestionService {
     // 질문 생성 요청
     @Transactional
     public void generateQuestions(Long groupId) {
-
+        log.info("[AI-QUESTION] 질문 생성 서비스 시작: groupId={}", groupId);
         // 멱등성 체크 - 그룹 생성 시 1회만 질문 생성
         if (aiQuestionRepository.existsByGroupId(groupId)) return;
 
@@ -84,6 +86,7 @@ public class AIQuestionService {
                         )
                         .toList();
 
+        log.info("[AI-QUESTION] AI 서버에 질문 생성 요청 발송 준비");
         // AI 서버 요청 DTO 생성
         AIQuestionGenerateRequest request =
                 AIQuestionGenerateRequest.builder()
@@ -95,7 +98,10 @@ public class AIQuestionService {
                         .build();
 
         // 비동기 요청
-        aiServerClient.requestQuestionGeneration(request).subscribe();
+        aiServerClient.requestQuestionGeneration(request)
+                .doOnSuccess(v -> log.info("[AI-QUESTION] AI 서버 요청 성공: requestId"))
+                .doOnError(e -> log.error("[AI-QUESTION] AI 서버 요청 실패: {}", e.getMessage()))
+                .subscribe();
     }
 
 
