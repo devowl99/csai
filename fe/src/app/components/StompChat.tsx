@@ -39,12 +39,25 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     //     }
     // }, [sessionId]);
 
-    // 자동 스크롤
+    // 자동 스크롤 (HTML과 동일한 로직)
     useEffect(() => {
         if (scrollRef.current) {
+            // 스크롤을 맨 아래로 이동
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
     }, [messages]);
+
+    // 메시지 전송 후에도 스크롤 내리기
+    useEffect(() => {
+        if (scrollRef.current) {
+            // 약간의 지연을 두어 DOM 업데이트 후 스크롤
+            setTimeout(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                }
+            }, 100);
+        }
+    }, [messages.length]);
 
     const handleSendMessage = () => {
         if (!newMessage.trim() || !isConnected) return;
@@ -114,22 +127,30 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                     </h4>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {participants.map((userId) => (
-                        <Badge
-                            key={userId}
-                            variant="outline"
-                            className="text-xs border-gray-600 text-gray-300"
-                        >
-                            사용자 {userId}
-                        </Badge>
-                    ))}
+                    {participants.map((userId) => {
+                        // ENTER/LEAVE 메시지에서 닉네임 찾기
+                        const enterMessage = messages.find(
+                            (msg) => isSystemMessage(msg) && msg.type === 'ENTER' && msg.userId === userId
+                        );
+                        const nickname = enterMessage?.nickname || `사용자 ${userId}`;
+                        
+                        return (
+                            <Badge
+                                key={userId}
+                                variant="outline"
+                                className="text-xs border-gray-600 text-gray-300"
+                            >
+                                {nickname}
+                            </Badge>
+                        );
+                    })}
                 </div>
             </div>
 
             {/* Messages */}
             <div className="flex-1 min-h-0 overflow-hidden">
-                <ScrollArea className="h-full" ref={scrollRef}>
-                    <div className="p-4 space-y-4">
+                <ScrollArea className="h-full">
+                    <div className="p-4 space-y-4" ref={scrollRef}>
                         {messages.map((msg, index) => (
                             <div key={index}>
                                 {isSystemMessage(msg) ? (
