@@ -260,21 +260,39 @@ export function InterviewRoomPage() {
   }, [groupId, user]);
 
   const handleToggleMic = () => {
-    setIsMuted(!isMuted);
-    rtcToggleAudio(); // Call WebRTC context method
-    // Update local participant's muted state
-    setParticipants((prev) =>
-      prev.map((p) => (p.id === "2" ? { ...p, isMuted: !isMuted } : p))
-    );
+    setIsMuted((prev) => {
+      const newState = !prev;
+      rtcToggleAudio(); // Call WebRTC context method
+      // Update local participant's muted state
+      setParticipants((participants) =>
+        participants.map((p) => {
+          const userIdStr = user?.id?.toString() || String(user?.id);
+          if (p.id === userIdStr || p.id === String(user?.id)) {
+            return { ...p, isMuted: newState };
+          }
+          return p;
+        })
+      );
+      return newState;
+    });
   };
 
   const handleToggleVideo = () => {
-    setIsVideoOn(!isVideoOn);
-    rtcToggleVideo(); // Call WebRTC context method
-    // Update local participant's video state
-    setParticipants((prev) =>
-      prev.map((p) => (p.id === "2" ? { ...p, isVideoOn: !isVideoOn } : p))
-    );
+    setIsVideoOn((prev) => {
+      const newState = !prev;
+      rtcToggleVideo(); // Call WebRTC context method
+      // Update local participant's video state
+      setParticipants((participants) =>
+        participants.map((p) => {
+          const userIdStr = user?.id?.toString() || String(user?.id);
+          if (p.id === userIdStr || p.id === String(user?.id)) {
+            return { ...p, isVideoOn: newState };
+          }
+          return p;
+        })
+      );
+      return newState;
+    });
   };
 
   const handleToggleRecording = () => setIsRecording(!isRecording);
