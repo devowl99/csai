@@ -125,7 +125,13 @@ def make_user_prompt(prompt: str, req: list[JobInfo]) -> str:
     print(f"[DEBUG] 현재 NCS_data 대분류 목록: {list(NCS_data.keys())}") # 이 로그를 추가하세요.
     req_dicts = [j.model_dump() for j in req]
     for i, job in enumerate(req_dicts):
-        jobdo = NCS_data[job["highLevel"]][job["midLevel"]][job["lowLevel"]][job["jobName"]]
+        high = job["highLevel"].strip()
+        mid = job["midLevel"].strip()
+        low = job["lowLevel"].strip()
+        name = job["jobName"].strip()
+        
+        # 안전한 조회를 위해 .get() 또는 strip() 적용
+        jobdo = NCS_data.get(high, {}).get(mid, {}).get(low, {}).get(name)
         req_dicts[i]["desc"] = []
         for key in jobdo.keys():
             if key in ["hard_skill", "soft_skill"]:
