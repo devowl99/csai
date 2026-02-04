@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { webrtcService } from '@/services/webrtcService';
 import { useAuth } from '@/app/contexts/AuthContext';
 
@@ -79,7 +79,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
         });
     }, []);
 
-    const joinRoom = async (roomId: string) => {
+    const joinRoom = useCallback(async (roomId: string) => {
         try {
             console.log("[WebRTCContext] Requesting user media...");
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -106,38 +106,44 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             alert("카메라/마이크 권한이 필요합니다.");
             throw error;
         }
-    };
+    }, [user?.nickname]);
 
-    const leaveRoom = () => {
+    const leaveRoom = useCallback(() => {
         webrtcService.leaveRoom();
-        if (localStream) {
-            localStream.getTracks().forEach(track => track.stop());
-        }
-        setLocalStream(null);
+        setLocalStream(prev => {
+            if (prev) {
+                prev.getTracks().forEach(track => track.stop());
+            }
+            return null;
+        });
         setRemoteStreams([]);
         setMessages([]); // Reset messages
-    };
+    }, []);
 
-    const toggleAudio = () => {
-        const newState = !isAudioEnabled;
-        setIsAudioEnabled(newState);
-        webrtcService.toggleAudio(newState);
-        // Also toggle local track explicitly if needed for UI feedback
-        if (localStream) {
-            localStream.getAudioTracks().forEach(track => track.enabled = newState);
-        }
-    };
+    const toggleAudio = useCallback(() => {
+        setIsAudioEnabled(prev => {
+            const newState = !prev;
+            webrtcService.toggleAudio(newState);
+            // Also toggle local track explicitly if needed for UI feedback
+            if (localStream) {
+                localStream.getAudioTracks().forEach(track => track.enabled = newState);
+            }
+            return newState;
+        });
+    }, [localStream]);
 
-    const toggleVideo = () => {
-        const newState = !isVideoEnabled;
-        setIsVideoEnabled(newState);
-        webrtcService.toggleVideo(newState);
-        if (localStream) {
-            localStream.getVideoTracks().forEach(track => track.enabled = newState);
-        }
-    };
+    const toggleVideo = useCallback(() => {
+        setIsVideoEnabled(prev => {
+            const newState = !prev;
+            webrtcService.toggleVideo(newState);
+            if (localStream) {
+                localStream.getVideoTracks().forEach(track => track.enabled = newState);
+            }
+            return newState;
+        });
+    }, [localStream]);
 
-    const sendMessage = (content: string) => {
+    const sendMessage = useCallback((content: string) => {
         webrtcService.sendChatMessage(content);
         // Add my message immediately
         const myMessage: ChatMessage = {
@@ -148,7 +154,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             timestamp: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
         };
         setMessages(prev => [...prev, myMessage]);
-    };
+    }, []);
 
     return (
         <WebRTCContext.Provider
