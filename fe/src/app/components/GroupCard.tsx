@@ -6,17 +6,7 @@ import { Button } from "@/app/components/ui/button";
 import { Users, User, UserPlus } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 
-export interface Group {
-  id: string;
-  title: string;
-  description: string;
-  categories: string[];
-  currentMembers: number;
-  maxMembers: number;
-  createdBy: string;
-  createdAt: string;
-  status: "recruiting" | "full" | "in-progress";
-}
+import { Group } from "@/types/api";
 
 interface GroupCardProps {
   group: Group;
@@ -26,7 +16,7 @@ interface GroupCardProps {
 }
 
 export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
-  const { navigateTo, setSelectedGroupId } = useNavigation();
+  const { setSelectedGroupId } = useNavigation();
 
   const getStatusBadge = () => {
     switch (group.status) {
@@ -37,16 +27,19 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       case "in-progress":
         return <Badge className="bg-blue-500">진행 중</Badge>;
       default:
+        // 세션 진행 중이면 추가 배지 표시 (status와 별개로 처리 가능하지만 여기서는 상태 뱃지로 통합)
+        if (group.hasActiveSession) {
+          return <Badge className="bg-green-500 animate-pulse">Live 세션</Badge>;
+        }
         return null;
     }
   };
 
   const isFull = group.currentMembers >= group.maxMembers;
-  const isInProgress = group.status === "in-progress";
+  const isInProgress = group.status === "in-progress" || !!group.hasActiveSession;
 
   const handleCardClick = () => {
     setSelectedGroupId(group.id);
-    navigateTo("group");
   };
 
   const handleJoinClick = (e: React.MouseEvent) => {

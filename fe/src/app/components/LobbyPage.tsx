@@ -322,7 +322,17 @@ export function LobbyPage() {
           ) : filteredGroups.length === 0 ? (
             <div className="text-center py-24 bg-white rounded-3xl border border-dashed border-gray-200 shadow-sm">
               <p className="text-gray-400 text-lg mb-6 font-medium">일치하는 검색 결과가 없습니다.</p>
-              <Button variant="outline" className="font-bold border-gray-200" onClick={() => setIsCreateDialogOpen(true)}>
+              <Button
+                variant="outline"
+                className="font-bold border-gray-200"
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    setIsLoginDialogOpen(true);
+                    return;
+                  }
+                  setIsCreateDialogOpen(true);
+                }}
+              >
                 새 그룹 만들기
               </Button>
             </div>

@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from stt.stt_process import stt_processing_thread
 from config import NLP
 from nlp.analyzer import Analyzer
-
+from llm.openai_client import generate_feedback, get_ai_client
 
 # -----------------------------
 # Settings
@@ -71,6 +71,30 @@ def _log_path(room_id: str, participant_id: str) -> Path:
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{participant_id}.jsonl"
 
+# -----------------------------
+# Feedback function
+# -----------------------------
+
+def _question_path(room_id: str) -> Path:
+    d = LOG_DIR / room_id
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "question.json"
+
+def save_question(room_id: str, question: str) -> None:
+    p = _question_path(room_id)
+    lock = _get_file_lock(p)
+    with lock:
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"question": question}, f, ensure_ascii=False, indent=2)
+
+def load_question(room_id: str) -> str:
+    p = _question_path(room_id)
+    if not p.exists():
+        return ""
+    with open(p, "r", encoding="utf-8") as f:
+        obj = json.load(f)
+    return (obj.get("question") or "").strip()
+
 
 # -----------------------------
 # Session registry
@@ -85,6 +109,7 @@ class Session:
     stop_event: threading.Event
     stt_thread: threading.Thread
     sender_task: asyncio.Task
+    question: str = ""
 
 
 sessions_lock = threading.Lock()
@@ -183,7 +208,7 @@ async def lifespan(app: FastAPI):
         intent_repo=NLP.INTENT_MODEL,
         sentiment_repo=NLP.SENTIMENT_MODEL,
         intent_label_map=NLP.INTENT_DISPLAY_MAP,
-        sentiment_label_order=["negative", "neutral", "positive"],
+        sentiment_label_order=["NEGATIVE","NEUTRAL","POSITIVE"],
         device=NLP.DEVICE,
         sent_max_tokens=NLP.SENT_MAX_TOKENS,
         sent_overlap=NLP.SENT_OVERLAP,
@@ -206,6 +231,12 @@ async def lifespan(app: FastAPI):
         # 테스트 안정성 원하면 여기서 raise 하는 게 맞음
         print("[ASR] warmup failed:", repr(e))
         raise
+
+    try:
+        _ = get_ai_client()
+        print("[LLM] client ready")
+    except Exception as e:
+        print("[LLM] client init failed:", repr(e))
 
     yield
 
@@ -385,6 +416,25 @@ async def websocket_endpoint(ws: WebSocket):
                 try:
                     payload = json.loads(text)
                 except Exception:
+                    continue
+
+                if payload.get("type") == "start":
+                    q = (payload.get("question") or "").strip()
+                    if q:
+                        # session에 저장
+                        with sessions_lock:
+                            sess = sessions.get(session_id)
+                            if sess:
+                                sess.question = q
+
+                        # room 메타파일 저장
+                        try:
+                            save_question(room_id, q)
+                        except Exception:
+                            pass
+
+                    # 필요하면 ack 보내기
+                    await ws.send_json({"type": "start_ack", "question_received": bool(q)})
                     continue
 
                 if payload.get("type") == "stop":
@@ -707,8 +757,19 @@ def _analyze_room_sync(job_id: str, room_id: str) -> dict:
         full_text=full_text,
     )
 
-    _set_job(job_id, stage="serialize", progress=0.90)
     payload = result.to_dict()
+
+    question = load_question(room_id)
+    payload["question"] = question
+    payload["answer_transcript"] = full_text
+
+    # ✅ LLM 피드백
+    _set_job(job_id, stage="llm_feedback", progress=0.90)
+    try:
+        fb = generate_feedback(question=question or "(질문 정보 없음)", answer=full_text)
+        payload["llm_feedback"] = fb   # {"feedback": "..."}
+    except Exception as e:
+        payload["llm_feedback"] = {"feedback": "", "error": repr(e)}
 
     return payload
 

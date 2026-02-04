@@ -184,9 +184,12 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
         jobs[job_id].started_at = _now_iso()
 
     try:
+        print(f"[DEBUG-Q] 질문/작업 시작 - job_id: {job_id}, requestId: {req.requestId}")
         client = get_ai_client()
         user_payload = make_user_prompt(QUESTION_USER_PROMPT, req.jobs)
+        print(f"[DEBUG-Q] 질문/프롬프트 빌드 완료 (Payload 길이: {len(user_payload)})")
 
+        print(f"[DEBUG-Q] 질문/OpenAI API 호출 시도 (모델: gpt-5-mini)...")
         resp = await asyncio.to_thread(
             lambda: client.responses.create(
                 model="gpt-5-mini",
@@ -204,12 +207,14 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
                 },
             )
         )
+        print(f"[DEBUG-Q] 질문/OpenAI 응답 수신 성공")
 
         raw = _safe_json_text(resp.output_text).strip()
         decoder = json.JSONDecoder()
         json_data, _ = decoder.raw_decode(raw)
 
         questions = json_data["questions"][: req.questionCount]
+        print(f"[DEBUG-Q] 추출된 질문 개수: {len(questions)}")
 
         callback_body = QuestionsCallbackBody(
             groupId=req.groupId,
@@ -219,6 +224,7 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
         ).model_dump()
 
         await post_callback(req.callbackUrl, callback_body)
+        print(f"[DEBUG-Q] SUCCESS 콜백 전송 완료")
 
         async with jobs_lock:
             jobs[job_id].status = "done"
@@ -227,6 +233,7 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
 
     except Exception as e:
         err = repr(e)
+        print(f"[ERROR-Q] _run_questions_job 예외 발생: {err}")
         try:
             callback_body = QuestionsCallbackBody(
                 groupId=req.groupId,
