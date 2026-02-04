@@ -4,9 +4,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 import torch
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from transformers import AutoTokenizer, AutoModelForSequenceClassification, AutoModelForSeq2SeqLM
 from config import NLP
-
 
 # -----------------------------
 # Result container
@@ -99,6 +98,64 @@ def chunk_text_by_tokens(
 
     return chunks
 
+# -----------------------------
+# HF Summarizer wrapper
+# -----------------------------
+
+@dataclass
+class HFSummarizer:
+    name: str
+    tokenizer: Any
+    model: Any
+    device: torch.device
+    max_input_length: int = 512
+    max_new_tokens: int = 128
+    num_beams: int = 1
+
+    @classmethod
+    def load(
+        cls,
+        repo_id: str,
+        device: Optional[str] = None,
+        max_input_length: int = 512,
+        max_new_tokens: int = 128,
+        num_beams: int = 1,
+    ) -> "HFSummarizer":
+        dev = _pick_device(device)
+        tok = AutoTokenizer.from_pretrained(repo_id, use_fast=True)
+        mdl = AutoModelForSeq2SeqLM.from_pretrained(repo_id)
+        mdl.to(dev)
+        mdl.eval()
+        return cls(
+            name=repo_id,
+            tokenizer=tok,
+            model=mdl,
+            device=dev,
+            max_input_length=max_input_length,
+            max_new_tokens=max_new_tokens,
+            num_beams=num_beams,
+        )
+
+    @torch.inference_mode()
+    def summarize(self, text: str) -> str:
+        text = (text or "").strip()
+        if not text:
+            return ""
+
+        inputs = self.tokenizer(
+            text,
+            return_tensors="pt",
+            truncation=True,
+            max_length=self.max_input_length,
+        )
+        inputs = {k: v.to(self.device) for k, v in inputs.items()}
+
+        out_ids = self.model.generate(
+            **inputs,
+            num_beams=self.num_beams,
+            max_new_tokens=self.max_new_tokens,
+        )
+        return (self.tokenizer.decode(out_ids[0], skip_special_tokens=True) or "").strip()
 
 # -----------------------------
 # HF Classifier wrapper
@@ -199,6 +256,11 @@ class Analyzer:
         # intent input filtering
         intent_min_chars: int = 4,
         intent_score_threshold: float = 0.0,              # full_text 1회 추론이므로 기본은 컷 없이(원하면 올려도 됨)
+
+        summarization_repo: Optional[str] = None,
+        sum_max_input_length: int = 512,
+        sum_max_new_tokens: int = 128,
+        sum_num_beams: int = 1,
     ):
         self.device = _pick_device(device)
 
@@ -242,6 +304,18 @@ class Analyzer:
         self._NEG_KEY = "NEGATIVE"
         self._NEU_KEY = "NEUTRAL"
         self._POS_KEY = "POSITIVE"
+
+
+        # ✅ summarizer 로드 (옵션)
+        self.summarizer = None
+        if summarization_repo:
+            self.summarizer = HFSummarizer.load(
+                summarization_repo,
+                device=str(self.device),
+                max_input_length=sum_max_input_length,
+                max_new_tokens=sum_max_new_tokens,
+                num_beams=sum_num_beams,
+            )
 
     # -----------------------------
     # Sentiment: chunk time-series + scalar [-1,1]
@@ -348,3 +422,8 @@ class Analyzer:
             sentiment=sentiment,
             intent=intent,
         )
+    
+    def summarize_text(self, full_text: str) -> str:
+        if self.summarizer is None:
+            return ""
+        return self.summarizer.summarize(full_text)
