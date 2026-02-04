@@ -21,8 +21,9 @@ export interface Notification {
   timestamp: string;
   isRead: boolean;
   actionUrl?: string;
-  groupId?: string;
   userName?: string; // 참여 신청자 이름
+  requestId?: string; // 가입 신청 ID (JOIN_REQUEST 처리용)
+  groupId?: string;
   reportId?: string | number;
 }
 
