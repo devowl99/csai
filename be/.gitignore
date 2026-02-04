@@ -38,4 +38,3 @@ out/
 
 docker-compose.yml
 application.yml
-livekit.yaml
