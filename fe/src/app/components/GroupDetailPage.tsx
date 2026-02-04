@@ -61,13 +61,16 @@ export function GroupDetailPage() {
 
   const handleGenerateTopics = async () => {
     if (!group) return;
-    if (confirm("AI 면접 주제를 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+    if (confirm("AI 면접 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
       try {
-        await aiService.generateTopics(Number(group.id));
-        alert("AI 주제 생성 요청이 접수되었습니다.\n잠시 후 주제가 업데이트됩니다.");
+        await Promise.all([
+          aiService.generateTopics(Number(group.id)),
+          aiService.generateQuestions(Number(group.id))
+        ]);
+        alert("AI 주제/질문 생성 요청이 접수되었습니다.\n잠시 후 주제가 업데이트됩니다.");
       } catch (error) {
         console.error("Failed to generate topics:", error);
-        alert("주제 생성 요청에 실패했습니다.");
+        alert("주제/질문 생성 요청에 실패했습니다.");
       }
     }
   };
@@ -240,7 +243,7 @@ export function GroupDetailPage() {
                     {isMember && group.createdBy === user?.nickname && (
                       <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
-                        AI 주제 생성 요청
+                        AI 주제/질문 생성 요청
                       </Button>
                     )}
                   </>

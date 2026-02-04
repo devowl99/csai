@@ -9,9 +9,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/ai/callback")
@@ -36,6 +38,7 @@ public class AICallbackController {
     public ResponseEntity<Void> topicCallback(
             @RequestBody AITopicCallbackRequest request
     ) {
+        log.info("AI 서버로부터 콜백 수신: groupId={}, status={}", request.groupId(), request.status());        // 로그 추가
         topicCallbackService.handle(request);
         return ResponseEntity.ok().build();
     }
