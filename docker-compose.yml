@@ -103,6 +103,10 @@ services:
       - "8882:8882/udp"  # ICE UDP (7882 → 8882)
     environment:
       - LIVEKIT_KEYS=${LIVEKIT_KEYS}
+      - LIVEKIT_PORT=8880
+      - LIVEKIT_RTC_TCP_PORT=8881
+      - LIVEKIT_RTC_UDP_PORT=8882
+      - LIVEKIT_RTC_USE_EXTERNAL_IP=true
     volumes:
       - livekit-data:/var/lib/livekit
       - ./be/livekit.yaml:/etc/livekit.yaml:ro
