@@ -71,10 +71,10 @@ public class AITopicService {
                 jobs.stream()
                         .map(job -> AITopicGenerateRequest.JobPayload.builder()
                                 .jobId(job.getJobId())
-                                .jobName(job.getLowLevel())
                                 .highLevel(job.getHighLevel())
                                 .midLevel(job.getMidLevel())
                                 .lowLevel(job.getLowLevel())
+                                .jobName(job.getJobName())
                                 .competencies(
                                         competencyMap.getOrDefault(job.getJobId(), List.of())
                                 )
