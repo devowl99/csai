@@ -100,6 +100,12 @@ export function ChatProvider({ children }: ChatProviderProps) {
             }
         });
 
+        // webrtcService 연결 상태 콜백
+        webrtcService.onConnectionChange((connected: boolean) => {
+            console.log('[ChatContext] Connection status from webrtcService:', connected);
+            setIsConnected(connected);
+        });
+
         // 에러 콜백
         chatService.onError((error: string) => {
             console.error('[ChatContext] Error:', error);

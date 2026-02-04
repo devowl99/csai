@@ -10,6 +10,9 @@ export class WebRTCService {
     private onTrackCallback: ((stream: MediaStream, participantIdentity: string) => void) | null = null;
     private onTrackRemovedCallback: ((participantIdentity: string) => void) | null = null;
     private onChatMessageCallback: ((message: any) => void) | null = null;
+    private onConnectionChangeCallback: ((connected: boolean) => void) | null = null;
+    private onParticipantConnectedCallback: ((participantIdentity: string, participantName: string) => void) | null = null;
+    private onParticipantDisconnectedCallback: ((participantIdentity: string) => void) | null = null;
 
     private userId: string = '';
     private userName: string = 'User';
@@ -43,6 +46,18 @@ export class WebRTCService {
         this.onChatMessageCallback = callback;
     }
 
+    public onConnectionChange(callback: (connected: boolean) => void): void {
+        this.onConnectionChangeCallback = callback;
+    }
+
+    public onParticipantConnected(callback: (participantIdentity: string, participantName: string) => void): void {
+        this.onParticipantConnectedCallback = callback;
+    }
+
+    public onParticipantDisconnected(callback: (participantIdentity: string) => void): void {
+        this.onParticipantDisconnectedCallback = callback;
+    }
+
     /**
      * Join Room: Connects Chat (Stomp) first, then Video (LiveKit) triggers on ENTER.
      */
@@ -67,7 +82,14 @@ export class WebRTCService {
             this.stompClient = null;
         }
 
+        const wasConnected = this.isConnected;
         this.isConnected = false;
+        
+        // 연결 상태 콜백 호출 (연결되어 있었던 경우에만)
+        if (wasConnected && this.onConnectionChangeCallback) {
+            this.onConnectionChangeCallback(false);
+        }
+        
         this.sessionId = null;
     }
 
@@ -108,6 +130,11 @@ export class WebRTCService {
                 () => {
                     console.log("[WebRTCService] Stomp Connected");
                     this.isConnected = true;
+                    
+                    // 연결 상태 콜백 호출
+                    if (this.onConnectionChangeCallback) {
+                        this.onConnectionChangeCallback(true);
+                    }
 
                     // Subscribe
                     this.stompClient.subscribe(`/topic/room/${sessionId}`, (message: any) => {
@@ -122,6 +149,13 @@ export class WebRTCService {
                 },
                 (err: any) => {
                     console.error("Stomp Connection Error:", err);
+                    this.isConnected = false;
+                    
+                    // 연결 상태 콜백 호출
+                    if (this.onConnectionChangeCallback) {
+                        this.onConnectionChangeCallback(false);
+                    }
+                    
                     reject(err);
                 }
             );
@@ -178,6 +212,18 @@ export class WebRTCService {
                 .on(RoomEvent.TrackSubscribed, (track, publication, participant) => this.handleTrackSubscribed(track, publication, participant))
                 .on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => this.handleTrackUnsubscribed(track, publication, participant))
                 .on(RoomEvent.Disconnected, () => console.log('LiveKit Disconnected'))
+                .on(RoomEvent.ParticipantConnected, (participant) => {
+                    console.log("[WebRTCService] Participant connected:", participant.identity);
+                    if (this.onParticipantConnectedCallback) {
+                        this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
+                    }
+                })
+                .on(RoomEvent.ParticipantDisconnected, (participant) => {
+                    console.log("[WebRTCService] Participant disconnected:", participant.identity);
+                    if (this.onParticipantDisconnectedCallback) {
+                        this.onParticipantDisconnectedCallback(participant.identity);
+                    }
+                })
                 .on(RoomEvent.TrackMuted, (pub, participant) => {
                     // Can update UI state here if needed
                 })
