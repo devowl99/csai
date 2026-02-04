@@ -16,7 +16,6 @@ interface WebRTCContextType {
     remoteStreams: Map<string, MediaStream>; // identity 기반 Map으로 변경
     isAudioEnabled: boolean;
     isVideoEnabled: boolean;
-    messages: ChatMessage[];
     joinRoom: (roomId: string) => Promise<void>;
     leaveRoom: () => void;
     toggleAudio: () => void;
@@ -43,7 +42,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
     const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map()); // identity 기반 Map
     const [isAudioEnabled, setIsAudioEnabled] = useState(true);
     const [isVideoEnabled, setIsVideoEnabled] = useState(true);
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    // messages는 ChatContext에서 관리하므로 제거
 
     // Initialize service callback
     useEffect(() => {
@@ -65,17 +64,8 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             });
         });
 
-        webrtcService.onChatMessage((data) => {
-            const newMessage: ChatMessage = {
-                id: Date.now().toString() + Math.random().toString(),
-                senderId: data.senderId || 'unknown',
-                sender: data.nickname || data.senderName || 'Unknown',
-                message: data.content,
-                timestamp: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
-                isSystem: data.type === 'ENTER' || data.type === 'LEAVE'
-            };
-            setMessages(prev => [...prev, newMessage]);
-        });
+        // 채팅 메시지는 ChatContext에서 처리하므로 여기서는 제거
+        // webrtcService.onChatMessage는 ChatContext에서만 등록
     }, []);
 
     const joinRoom = useCallback(async (roomId: string) => {
@@ -90,16 +80,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             setLocalStream(stream);
             await webrtcService.initialize(stream, user?.nickname || 'Guest'); // Pass username
             await webrtcService.joinRoom(roomId);
-
-            // System message for join
-            setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                senderId: 'system',
-                sender: 'System',
-                message: '면접 세션이 시작되었습니다.',
-                timestamp: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
-                isSystem: true
-            }]);
+            // System message는 ChatContext에서 ENTER 메시지로 처리됨
         } catch (error) {
             console.error("[WebRTCContext] Failed to access media devices:", error);
             alert("카메라/마이크 권한이 필요합니다.");
@@ -116,7 +97,6 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             return null;
         });
         setRemoteStreams(new Map()); // Map 초기화
-        setMessages([]); // Reset messages
     }, []);
 
     const toggleAudio = useCallback(() => {
@@ -144,15 +124,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
 
     const sendMessage = useCallback((content: string) => {
         webrtcService.sendChatMessage(content);
-        // Add my message immediately
-        const myMessage: ChatMessage = {
-            id: Date.now().toString(),
-            senderId: 'me', // handled by UI
-            sender: '나',
-            message: content,
-            timestamp: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
-        };
-        setMessages(prev => [...prev, myMessage]);
+        // 메시지는 ChatContext에서 처리됨
     }, []);
 
     return (
@@ -162,7 +134,6 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
                 remoteStreams,
                 isAudioEnabled,
                 isVideoEnabled,
-                messages,
                 joinRoom,
                 leaveRoom,
                 toggleAudio,

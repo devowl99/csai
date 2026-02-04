@@ -4,7 +4,6 @@
  */
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { chatService } from '@/services/chatService';
 import { webrtcService } from '@/services/webrtcService';
 import { Message, isSystemMessage, SystemMessage, ChatMessage } from '@/types/chat';
 
@@ -42,25 +41,12 @@ export function ChatProvider({ children }: ChatProviderProps) {
     const [participants, setParticipants] = useState<number[]>([]);
     const [isConnected, setIsConnected] = useState(false);
 
-    // 채팅 서비스 콜백 설정
+    // 채팅 서비스 콜백 설정 (webrtcService만 사용)
     useEffect(() => {
-        // chatService 메시지 수신 콜백
-        chatService.onMessage((message: Message) => {
-            console.log('[ChatContext] Message received from chatService:', message);
-
-            // 메시지 추가
-            setMessages((prev) => [...prev, message]);
-
-            // SystemMessage인 경우 참가자 목록 업데이트
-            if (isSystemMessage(message)) {
-                if (message.participants) {
-                    setParticipants(message.participants);
-                }
-            }
-        });
-
-        // webrtcService 메시지 수신 콜백 (webrtcService가 채팅 연결을 담당하므로)
-        webrtcService.onChatMessage((data: any) => {
+        console.log('[ChatContext] Setting up webrtcService callbacks');
+        
+        // webrtcService 메시지 수신 콜백 (webrtcService가 채팅 연결을 담당)
+        const handleChatMessage = (data: any) => {
             console.log('[ChatContext] Message received from webrtcService:', data);
             
             // 백엔드에서 오는 메시지 형식에 맞게 변환
@@ -76,7 +62,7 @@ export function ChatProvider({ children }: ChatProviderProps) {
                     userId: data.userId ?? null,
                     nickname: data.nickname || 'System',
                     participants: data.participants ?? null,
-                    timestamp: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
+                    timestamp: data.timestamp ? (typeof data.timestamp === 'string' ? data.timestamp : new Date(data.timestamp).toISOString()) : new Date().toISOString(),
                 } as SystemMessage;
             } else {
                 // ChatMessage (일반 채팅 메시지)
@@ -85,9 +71,11 @@ export function ChatProvider({ children }: ChatProviderProps) {
                     userId: data.userId || 0,
                     nickname: data.nickname || 'Unknown',
                     content: data.content || '',
-                    timestamp: data.timestamp ? new Date(data.timestamp).toISOString() : new Date().toISOString(),
+                    timestamp: data.timestamp ? (typeof data.timestamp === 'string' ? data.timestamp : new Date(data.timestamp).toISOString()) : new Date().toISOString(),
                 } as ChatMessage;
             }
+
+            console.log('[ChatContext] Converted message:', message);
 
             // 메시지 추가
             setMessages((prev) => [...prev, message]);
@@ -98,65 +86,58 @@ export function ChatProvider({ children }: ChatProviderProps) {
                     setParticipants(message.participants);
                 }
             }
-        });
+        };
 
         // webrtcService 연결 상태 콜백
-        webrtcService.onConnectionChange((connected: boolean) => {
+        const handleConnectionChange = (connected: boolean) => {
             console.log('[ChatContext] Connection status from webrtcService:', connected);
             setIsConnected(connected);
-        });
+        };
 
-        // 에러 콜백
-        chatService.onError((error: string) => {
-            console.error('[ChatContext] Error:', error);
-            // 에러를 시스템 메시지로 표시
-            const errorMessage: SystemMessage = {
-                type: 'ERROR',
-                sessionId: 0,
-                userId: null,
-                nickname: error,
-                participants: null,
-                timestamp: new Date().toISOString(),
-            };
-            setMessages((prev) => [...prev, errorMessage]);
-        });
+        // 콜백 등록 (항상 등록하여 메시지를 놓치지 않도록)
+        webrtcService.onChatMessage(handleChatMessage);
+        webrtcService.onConnectionChange(handleConnectionChange);
+        
+        console.log('[ChatContext] Callbacks registered');
 
-        // 연결 상태 콜백
-        chatService.onConnectionChange((connected: boolean) => {
-            console.log('[ChatContext] Connection status:', connected);
-            setIsConnected(connected);
-        });
-
-        // Cleanup
+        // Cleanup (필요시 콜백 제거)
         return () => {
-            chatService.disconnect();
+            // 콜백은 webrtcService에서 관리하므로 여기서는 제거하지 않음
+            // 대신 메시지 초기화만 수행
+            setMessages([]);
+            setParticipants([]);
+            setIsConnected(false);
         };
     }, []);
 
     /**
      * 채팅 연결
      * @param sessionId - 참여할 세션 ID
+     * 
+     * 주의: 실제 채팅 연결은 webrtcService.joinRoom()에서 처리됩니다.
+     * 이 함수는 메시지 초기화만 수행합니다.
      */
     const connect = async (sessionId: number): Promise<void> => {
-        try {
-            await chatService.connect(sessionId);
-            // 연결 성공 시 이전 메시지 초기화
-            setMessages([]);
-            setParticipants([]);
-        } catch (error) {
-            console.error('[ChatContext] Failed to connect:', error);
-            throw error;
-        }
+        // webrtcService.joinRoom()이 채팅 연결을 담당하므로
+        // 여기서는 메시지 초기화만 수행
+        setMessages([]);
+        setParticipants([]);
+        console.log('[ChatContext] connect called (messages cleared, actual connection via webrtcService)');
     };
 
     /**
      * 채팅 연결 해제
+     * 
+     * 주의: 실제 채팅 연결 해제는 webrtcService.leaveRoom()에서 처리됩니다.
+     * 이 함수는 상태 초기화만 수행합니다.
      */
     const disconnect = (): void => {
-        chatService.disconnect();
+        // webrtcService.leaveRoom()이 채팅 연결 해제를 담당하므로
+        // 여기서는 상태 초기화만 수행
         setMessages([]);
         setParticipants([]);
         setIsConnected(false);
+        console.log('[ChatContext] disconnect called (state cleared, actual disconnection via webrtcService)');
     };
 
     /**
@@ -166,13 +147,6 @@ export function ChatProvider({ children }: ChatProviderProps) {
     const sendMessage = (content: string): void => {
         // webrtcService가 채팅 연결을 담당하므로 webrtcService를 통해 메시지 전송
         webrtcService.sendChatMessage(content);
-        // chatService는 연결되어 있지 않을 수 있으므로 에러 처리
-        try {
-            chatService.sendMessage(content);
-        } catch (error) {
-            // chatService가 연결되어 있지 않아도 webrtcService로 전송되므로 무시
-            console.log('[ChatContext] chatService not connected, using webrtcService only');
-        }
     };
 
     return (

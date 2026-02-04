@@ -168,6 +168,8 @@ export class WebRTCService {
     }
 
     private handleSocketMessage(data: any) {
+        console.log("[WebRTCService] Received STOMP message:", data);
+        
         // Handle Chat & System messages
         if (data.type === 'ENTER') {
             // Check if it's me or someone else? 
@@ -187,7 +189,15 @@ export class WebRTCService {
                 this.room.disconnect();
                 this.room = null;
             }
-        } else if (data.type === 'TALK' || !data.type) { // Chat
+        } else if (data.type === 'ERROR') {
+            // 에러 메시지
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        } else if (data.type === 'TALK' || !data.type) {
+            // 일반 채팅 메시지 (type이 없거나 TALK)
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        } else {
+            // 알 수 없는 타입도 콜백으로 전달
+            console.warn("[WebRTCService] Unknown message type:", data.type);
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
         }
     }
