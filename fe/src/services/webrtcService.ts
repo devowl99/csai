@@ -140,6 +140,14 @@ export class WebRTCService {
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
         } else if (data.type === 'LEAVE') {
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        } else if (data.type === 'END') {
+            // 세션 종료 메시지
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+            // LiveKit 연결 해제
+            if (this.room) {
+                this.room.disconnect();
+                this.room = null;
+            }
         } else if (data.type === 'TALK' || !data.type) { // Chat
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
         }
