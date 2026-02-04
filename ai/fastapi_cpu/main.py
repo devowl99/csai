@@ -111,17 +111,38 @@ jobs: dict[str, GenJob] = {}
 # -----------------------------
 async def post_callback(callback_url: str, payload: dict) -> None:
     timeout = httpx.Timeout(10.0, connect=5.0)
+    headers = {"X-Internal-Token": INTERNAL_TOKEN}
+    print(f"콜백 발송 시도: {callback_url}") # 로그 추가
     async with httpx.AsyncClient(timeout=timeout) as client:
-        r = await client.post(callback_url, json=payload)
+        r = await client.post(callback_url, json=payload, headers=headers)
+        print(f"콜백 응답 결과: {r.status_code}") # 로그 추가
         r.raise_for_status()
 
 # -----------------------------
 # prompt builder
 # -----------------------------
 def make_user_prompt(prompt: str, req: list[JobInfo]) -> str:
+    print(f"[DEBUG] 현재 NCS_data 대분류 목록: {list(NCS_data.keys())}") # 이 로그를 추가하세요.
     req_dicts = [j.model_dump() for j in req]
     for i, job in enumerate(req_dicts):
-        jobdo = NCS_data[job["highLevel"]][job["midLevel"]][job["lowLevel"]][job["jobName"]]
+        high = job["highLevel"].strip()
+        mid  = job["midLevel"].strip()
+        low  = job["lowLevel"].strip()
+        name = job["jobName"].strip()
+
+        # 3. 디버깅 로그: 정확한 문자열과 길이를 확인
+        print(f"[DEBUG] 매칭 시도 ({i}): high=['{high}'](len={len(high)}), mid=['{mid}'], low=['{low}'], name=['{name}']")
+
+        # 4. 안전한 계층적 조회
+        # .get()을 사용하여 중간에 키가 없어도 바로 에러가 나지 않게 합니다.
+        try:
+            jobdo = NCS_data[high][mid][low][name]
+        except KeyError as e:
+            # 어느 단계에서 매칭이 실패했는지 상세히 로그 출력
+            print(f"[ERROR] NCS_data 매칭 실패 단계: {repr(e)}")
+            # 만약 데이터가 없으면 에러를 던져서 FAIL 콜백이 가도록 함
+            raise KeyError(f"NCS 데이터 세부 항목을 찾을 수 없습니다: {high} > {mid} > {low} > {name}")
+        
         req_dicts[i]["desc"] = []
         for key in jobdo.keys():
             if key in ["hard_skill", "soft_skill"]:
@@ -163,9 +184,12 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
         jobs[job_id].started_at = _now_iso()
 
     try:
+        print(f"[DEBUG-Q] 질문/작업 시작 - job_id: {job_id}, requestId: {req.requestId}")
         client = get_ai_client()
         user_payload = make_user_prompt(QUESTION_USER_PROMPT, req.jobs)
+        print(f"[DEBUG-Q] 질문/프롬프트 빌드 완료 (Payload 길이: {len(user_payload)})")
 
+        print(f"[DEBUG-Q] 질문/OpenAI API 호출 시도 (모델: gpt-5-mini)...")
         resp = await asyncio.to_thread(
             lambda: client.responses.create(
                 model="gpt-5-mini",
@@ -183,12 +207,14 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
                 },
             )
         )
+        print(f"[DEBUG-Q] 질문/OpenAI 응답 수신 성공")
 
         raw = _safe_json_text(resp.output_text).strip()
         decoder = json.JSONDecoder()
         json_data, _ = decoder.raw_decode(raw)
 
         questions = json_data["questions"][: req.questionCount]
+        print(f"[DEBUG-Q] 추출된 질문 개수: {len(questions)}")
 
         callback_body = QuestionsCallbackBody(
             groupId=req.groupId,
@@ -198,6 +224,7 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
         ).model_dump()
 
         await post_callback(req.callbackUrl, callback_body)
+        print(f"[DEBUG-Q] SUCCESS 콜백 전송 완료")
 
         async with jobs_lock:
             jobs[job_id].status = "done"
@@ -206,6 +233,7 @@ async def _run_questions_job(job_id: str, req: QuestionsGenerateRequest):
 
     except Exception as e:
         err = repr(e)
+        print(f"[ERROR-Q] _run_questions_job 예외 발생: {err}")
         try:
             callback_body = QuestionsCallbackBody(
                 groupId=req.groupId,
@@ -254,9 +282,14 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
         jobs[job_id].started_at = _now_iso()
 
     try:
+        # 로그 추가
+        print(f"[DEBUG] 작업 시작 - job_id: {job_id}, requestId: {req.requestId}")
         client = get_ai_client()
+        print(f"[DEBUG] AI 클라이언트 획득 완료")
         user_payload = make_user_prompt(TOPIC_USER_PROMPT, req.jobs)
-
+        print(f"[DEBUG] 프롬프트 빌드 완료 (Payload 길이: {len(user_payload)})")
+        
+        print(f"[DEBUG] OpenAI API 호출 시도 (모델: gpt-5-mini)...")
         resp = await asyncio.to_thread(
             lambda: client.responses.create(
                 model="gpt-5-mini",
@@ -270,16 +303,21 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
                         "name": "topic_generator",
                         "strict": True,
                         "schema": TOPIC_SCHEMA,
-                    }
+                    }   
                 },
             )
         )
+        print(f"[DEBUG] OpenAI 응답 수신 성공")
 
         raw = _safe_json_text(resp.output_text).strip()
+        print(f"[DEBUG] 추출된 텍스트 원본: {raw[:100]}...") # 앞부분 일부 출력
+        
         decoder = json.JSONDecoder()
         json_data, _ = decoder.raw_decode(raw)
+        print(f"[DEBUG] JSON 디코딩 완료")
 
         topics = json_data["topics"][: req.topicCount]
+        print(f"[DEBUG] 추출된 주제 개수: {len(topics)}")
 
         callback_body = TopicsCallbackBody(
             groupId=req.groupId,
@@ -289,6 +327,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
         ).model_dump()
 
         await post_callback(req.callbackUrl, callback_body)
+        print(f"[DEBUG] SUCCESS 콜백 전송 완료")
 
         async with jobs_lock:
             jobs[job_id].status = "done"
@@ -297,6 +336,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
 
     except Exception as e:
         err = repr(e)
+        print(f"[ERROR] _run_topics_job 중 예외 발생: {err}")
         try:
             callback_body = TopicsCallbackBody(
                 groupId=req.groupId,
@@ -306,6 +346,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
             ).model_dump()
             await post_callback(req.callbackUrl, callback_body)
         except Exception:
+            print(f"[ERROR] FAIL 콜백 전송 중 추가 에러: {repr(cb_e)}")
             pass
 
         async with jobs_lock:

@@ -1,53 +1,47 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Plus, Users, Video } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Card } from "@/app/components/ui/card";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-
-interface Study {
-  id: string;
-  title: string;
-  category: string;
-  participants: number;
-  maxParticipants: number;
-  isSessionActive: boolean;
-}
-
-const mockStudies: Study[] = [
-  {
-    id: "1",
-    title: "백엔드 개발 면접 준비",
-    category: "백엔드",
-    participants: 3,
-    maxParticipants: 4,
-    isSessionActive: true
-  },
-  {
-    id: "2",
-    title: "프론트엔드 기술 면접",
-    category: "프론트엔드",
-    participants: 4,
-    maxParticipants: 4,
-    isSessionActive: false
-  }
-];
+import { groupService } from "@/services/groupService";
+import { Group } from "@/types/api";
 
 export function MyStudyCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [myGroups, setMyGroups] = useState<Group[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const { navigateTo } = useNavigation();
-  const studies = mockStudies;
+
+  // 내가 참여한 그룹 데이터 로드
+  useEffect(() => {
+    const loadMyGroups = async () => {
+      setIsLoading(true);
+      try {
+        const groups = await groupService.getUserGroups();
+        setMyGroups(groups);
+      } catch (error) {
+        console.error("Failed to load my groups:", error);
+        setMyGroups([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadMyGroups();
+  }, []);
 
   const handlePrev = () => {
     setCurrentIndex((prev) => Math.max(0, prev - 1));
   };
 
   const handleNext = () => {
-    const maxIndex = Math.ceil(studies.length / 3);
+    const maxIndex = Math.ceil(myGroups.length / 3);
     setCurrentIndex((prev) => Math.min(maxIndex, prev + 1));
   };
 
-  const handleJoinSession = (studyId: string) => {
-    navigateTo("interview");
+  const handleJoinSession = (groupId: string) => {
+    // 세션이 활성화되어 있으면 바로 room으로, 아니면 prep으로
+    navigateTo("interview-prep", { groupId });
   };
 
   const handleCreateStudy = () => {
@@ -56,14 +50,30 @@ export function MyStudyCarousel() {
 
   const visibleSlots = [];
   const startIdx = currentIndex * 3;
-  
+
   for (let i = 0; i < 3; i++) {
-    const study = studies[startIdx + i];
-    visibleSlots.push(study || null);
+    const group = myGroups[startIdx + i];
+    visibleSlots.push(group || null);
   }
 
-  const hasNext = startIdx + 3 < studies.length;
+  const hasNext = startIdx + 3 < myGroups.length;
   const hasPrev = currentIndex > 0;
+
+  // 로딩 중일 때 표시
+  if (isLoading) {
+    return (
+      <section className="py-12 bg-white">
+        <div className="max-w-6xl mx-auto px-6">
+          <h2 className="text-2xl font-black text-gray-900 tracking-tight mb-8">내 스터디</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-[300px] bg-gray-100 animate-pulse rounded-2xl"></div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="py-12 bg-white">
@@ -71,7 +81,7 @@ export function MyStudyCarousel() {
       <div className="max-w-6xl mx-auto px-6">
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-2xl font-black text-gray-900 tracking-tight">내 스터디</h2>
-          
+
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrev}
@@ -93,28 +103,35 @@ export function MyStudyCarousel() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {visibleSlots.map((study, index) => (
-            <div key={study?.id || `empty-${index}`} className="h-full">
-              {study ? (
+          {visibleSlots.map((group, index) => (
+            <div key={group?.id || `empty-${index}`} className="h-full">
+              {group ? (
                 <Card className="p-7 hover:shadow-xl transition-all duration-300 h-full flex flex-col border-gray-100">
                   <div className="flex-1">
                     <div className="mb-5">
-                      <span className="inline-block px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold mb-4">
-                        {study.category}
-                      </span>
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {group.categories.slice(0, 2).map((category, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-block px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold"
+                          >
+                            {category}
+                          </span>
+                        ))}
+                      </div>
                       <h3 className="font-black text-xl text-gray-900 mb-3 leading-snug">
-                        {study.title}
+                        {group.title}
                       </h3>
                     </div>
 
                     <div className="space-y-2 mb-6">
                       <div className="flex items-center gap-2 text-sm text-gray-600 font-medium">
                         <Users className="size-4 text-gray-400" />
-                        <span>{study.participants}/{study.maxParticipants}명 참여 중</span>
+                        <span>{group.currentMembers}/{group.maxMembers}명 참여 중</span>
                       </div>
                     </div>
 
-                    {study.isSessionActive ? (
+                    {group.hasActiveSession ? (
                       <div className="bg-green-50 border border-green-100 rounded-xl p-4 mb-6">
                         <div className="flex items-center gap-2">
                           <div className="relative flex items-center">
@@ -141,15 +158,15 @@ export function MyStudyCarousel() {
                     )}
                   </div>
 
-                  <Button 
+                  <Button
                     className="w-full mt-auto font-bold h-11"
-                    onClick={() => handleJoinSession(study.id)}
+                    onClick={() => handleJoinSession(group.id)}
                   >
-                    세션 입장하기
+                    {group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"}
                   </Button>
                 </Card>
               ) : (
-                <Card 
+                <Card
                   className="p-6 h-full min-h-[250px] flex items-center justify-center cursor-pointer hover:shadow-xl transition-all border-2 border-dashed border-gray-200 bg-gray-50/50 group"
                   onClick={handleCreateStudy}
                 >

@@ -41,6 +41,13 @@ public class GroupController {
                 return ResponseEntity.ok(groupService.getGroupPreview());
         }
 
+        @GetMapping("/my")
+        @Operation(summary = "내가 참여한 그룹 목록 조회", description = "현재 로그인한 사용자가 멤버로 속한 그룹 목록을 조회합니다.")
+        public ResponseEntity<List<GroupSummaryResponse>> getUserGroups() {
+                Long userId = getCurrentUserId();
+                return ResponseEntity.ok(groupService.getUserGroups(userId));
+        }
+
         @GetMapping
         @Operation(summary = "그룹 목록 조회(로비)", description = "필터링 및 페이징을 지원하는 그룹 목록 조회 API입니다. 비로그인도 접근 가능합니다.")
         public ResponseEntity<Page<GroupSummaryResponse>> getGroupList(

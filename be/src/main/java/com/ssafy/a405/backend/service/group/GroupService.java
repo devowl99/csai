@@ -293,7 +293,6 @@ public class GroupService {
                 // 2) 그룹 조회
                 StudyGroup group = studyGroupRepository.findById(groupId)
                                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 그룹입니다."));
-
                 // 3) 소프트 삭제
                 group.softDelete();
         }
@@ -306,6 +305,28 @@ public class GroupService {
                 Pageable pageable = PageRequest.of(0, 6);
                 Page<StudyGroup> groups = studyGroupRepository.findFilteredGroups(null, null, null, null, pageable);
                 return convertToGroupSummaryResponses(groups.getContent());
+        }
+
+        /**
+         * 사용자가 참여한 그룹 목록 조회
+         */
+        @Transactional(readOnly = true)
+        public List<GroupSummaryResponse> getUserGroups(Long userId) {
+                // 1) 사용자가 멤버로 속한 그룹 조회 (가입일 최신순)
+                List<GroupMember> members = groupMemberRepository.findByUserIdOrderByJoinedAtDesc(userId);
+
+                if (members.isEmpty()) {
+                        return List.of();
+                }
+
+                // 2) 그룹 정보 조회 (deleted가 아닌 것만)
+                List<StudyGroup> groups = members.stream()
+                                .map(GroupMember::getGroup)
+                                .filter(g -> g.getDeletedAt() == null)
+                                .toList();
+
+                // 3) GroupSummaryResponse로 변환
+                return convertToGroupSummaryResponses(groups);
         }
 
         /**
