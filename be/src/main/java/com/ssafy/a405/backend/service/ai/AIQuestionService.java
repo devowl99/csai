@@ -76,6 +76,7 @@ public class AIQuestionService {
                                 .highLevel(job.getHighLevel())
                                 .midLevel(job.getMidLevel())
                                 .lowLevel(job.getLowLevel())
+                                .jobName(job.getJobName())
                                 .competencies(
                                         competencyMap.getOrDefault(job.getJobId(), List.of())
                                 )
