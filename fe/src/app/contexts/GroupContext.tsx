@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { Group } from "@/types/api";
 import { groupService } from "@/services/groupService";
 
@@ -7,12 +7,10 @@ interface GroupContextType {
   isLoading: boolean;
   addGroup: (group: Group) => void;
   getGroup: (id: string) => Group | undefined;
+  refreshGroups: () => Promise<void>;
 }
 
 const GroupContext = createContext<GroupContextType | undefined>(undefined);
-
-// Current logged in user ID - in real app, this would come from auth context
-export const CURRENT_USER_ID = "1";
 
 /**
  * Provider component for group data.
@@ -27,31 +25,38 @@ export function GroupProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const loadGroups = async () => {
-      try {
-        const data = await groupService.getGroups();
-        setGroups(data);
-      } catch (error) {
-        console.error("Failed to load groups:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadGroups();
+  const loadGroups = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await groupService.getGroups();
+      setGroups(data);
+    } catch (error) {
+      console.error("Failed to load groups:", error);
+      // 에러 발생 시에도 빈 배열로 설정하여 UI가 표시되도록 함
+      setGroups([]);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  const addGroup = (group: Group) => {
-    setGroups([group, ...groups]);
-  };
+  useEffect(() => {
+    loadGroups();
+  }, [loadGroups]);
 
-  const getGroup = (id: string) => {
+  const addGroup = useCallback((group: Group) => {
+    setGroups((prev) => [group, ...prev]);
+  }, []);
+
+  const getGroup = useCallback((id: string) => {
     return groups.find(g => g.id === id);
-  };
+  }, [groups]);
+
+  const refreshGroups = useCallback(async () => {
+    await loadGroups();
+  }, [loadGroups]);
 
   return (
-    <GroupContext.Provider value={{ groups, isLoading, addGroup, getGroup }}>
+    <GroupContext.Provider value={{ groups, isLoading, addGroup, getGroup, refreshGroups }}>
       {children}
     </GroupContext.Provider>
   );
@@ -72,6 +77,7 @@ export function useGroups() {
       isLoading: false,
       addGroup: () => { },
       getGroup: (_id: string) => undefined,
+      refreshGroups: async () => { },
     };
   }
   return context;

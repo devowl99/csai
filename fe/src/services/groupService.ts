@@ -114,14 +114,29 @@ export const groupService = {
             });
         }
 
-        const response = await apiGet<Group[] | { content: Group[] }>('/api/groups');
+        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups');
 
         // Handle paginated response (Spring Page<T>)
+        let summaries: import('@/types/backend').GroupSummaryResponse[] = [];
         if ('content' in response && Array.isArray(response.content)) {
-            return response.content;
+            summaries = response.content;
+        } else if (Array.isArray(response)) {
+            summaries = response;
         }
 
-        return Array.isArray(response) ? response : [];
+        // 백엔드 응답을 프론트엔드 Group 타입으로 변환
+        return summaries.map(summary => ({
+            id: String(summary.groupId),
+            title: summary.title,
+            description: summary.description,
+            categories: summary.jobTags || [],
+            currentMembers: summary.currentMemberCount,
+            maxMembers: summary.maxMemberCount,
+            createdBy: summary.leaderName,
+            createdAt: '', // 백엔드에서 제공하지 않음
+            status: summary.recruiting ? 'recruiting' : 'full',
+            hasActiveSession: false // 백엔드에서 제공하지 않음
+        }));
     },
 
     /**
@@ -205,7 +220,7 @@ export const groupService = {
             });
         }
 
-        return apiPost<void>(`/api/groups/${groupId}/join`);
+        return apiPost<void>(`/api/groups/${groupId}/join`, {});
     },
 
     /**
@@ -371,27 +386,31 @@ export const groupService = {
         if (config.features.useMockData) {
             return new Promise((resolve) => {
                 setTimeout(() => {
-                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기 or
-                    // MOCK_GROUPS 전체 리턴 (단순화) - 원본 MyPage도 MOCK_GROUPS 전체를 뿌리고 있었음
-                    resolve(MOCK_GROUPS); // MyPage 로직 유지
+                    // MOCK_MEMBERS_DATA를 뒤져서 내가(ID: "1") 포함된 그룹 찾기
+                    const myGroupIds = Object.entries(MOCK_MEMBERS_DATA)
+                        .filter(([_, members]) => members.some(m => m.id === "1"))
+                        .map(([groupId]) => groupId);
+
+                    const myGroups = MOCK_GROUPS.filter(g => myGroupIds.includes(g.id));
+                    resolve(myGroups);
                 }, 500);
             });
         }
 
-        // 실제 API: /api/users/me/groups
-        const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/users/me/groups');
+        // 실제 API: /api/groups/my
+        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[]>('/api/groups/my');
 
-        // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
-        return response.map(item => ({
-            id: String(item.groupId),
-            title: item.groupName, // MyGroupResponse 필드명 확인 필요 (보통 groupName or title)
-            description: "", // 목록에서는 없을 수 있음
-            categories: item.tags || [],
-            currentMembers: item.currentMemberCount,
-            maxMembers: item.maxMembers,
-            createdBy: "", // 리스트 뷰에서 불필요하거나 별도 처리
-            createdAt: item.createdAt,
-            status: item.recruiting ? "recruiting" : "full",
+        // 백엔드 GroupSummaryResponse 응답을 프론트엔드 Group 모델로 변환
+        return response.map(summary => ({
+            id: String(summary.groupId),
+            title: summary.title,
+            description: summary.description,
+            categories: summary.jobTags || [],
+            currentMembers: summary.currentMemberCount,
+            maxMembers: summary.maxMemberCount,
+            createdBy: summary.leaderName,
+            createdAt: '', // GroupSummaryResponse에 없음
+            status: summary.recruiting ? 'recruiting' : 'full',
             hasActiveSession: false
         }));
     }

@@ -65,9 +65,6 @@ public class GroupService {
                 }
                 // - 정원 초과 여부
                 long currentCount = groupMemberRepository.countByGroupId(groupId);
-                log.info("Group join request check - GroupId: {}, currentMembers: {}, maxMembers: {}",
-                                groupId, currentCount, group.getMaxMembers());
-
                 if (currentCount >= group.getMaxMembers()) {
                         throw new IllegalArgumentException("그룹 정원이 가득 찼습니다.");
                 }
@@ -296,7 +293,6 @@ public class GroupService {
                 // 2) 그룹 조회
                 StudyGroup group = studyGroupRepository.findById(groupId)
                                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 그룹입니다."));
-
                 // 3) 소프트 삭제
                 group.softDelete();
         }
@@ -309,6 +305,28 @@ public class GroupService {
                 Pageable pageable = PageRequest.of(0, 6);
                 Page<StudyGroup> groups = studyGroupRepository.findFilteredGroups(null, null, null, null, pageable);
                 return convertToGroupSummaryResponses(groups.getContent());
+        }
+
+        /**
+         * 사용자가 참여한 그룹 목록 조회
+         */
+        @Transactional(readOnly = true)
+        public List<GroupSummaryResponse> getUserGroups(Long userId) {
+                // 1) 사용자가 멤버로 속한 그룹 조회 (가입일 최신순)
+                List<GroupMember> members = groupMemberRepository.findByUserIdOrderByJoinedAtDesc(userId);
+
+                if (members.isEmpty()) {
+                        return List.of();
+                }
+
+                // 2) 그룹 정보 조회 (deleted가 아닌 것만)
+                List<StudyGroup> groups = members.stream()
+                                .map(GroupMember::getGroup)
+                                .filter(g -> g.getDeletedAt() == null)
+                                .toList();
+
+                // 3) GroupSummaryResponse로 변환
+                return convertToGroupSummaryResponses(groups);
         }
 
         /**
@@ -407,5 +425,24 @@ public class GroupService {
                                 .toList();
 
                 return new PageImpl<>(dtos, pageable, reportPage.getTotalElements());
+        }
+
+        /**
+         * 그룹 탈퇴
+         * - 리더는 탈퇴 불가 (그룹 삭제 필요)
+         * - 일반 멤버는 탈퇴 처리 (GroupMember 삭제)
+         */
+        public void leaveGroup(Long groupId, Long userId) {
+                // 1) 멤버 정보 조회
+                GroupMember member = groupMemberRepository.findByGroup_IdAndUser_Id(groupId, userId)
+                                .orElseThrow(() -> new IllegalArgumentException("그룹 멤버가 아닙니다."));
+
+                // 2) 권한 체크 (리더 탈퇴 불가)
+                if (member.getRole() == GroupRole.LEADER) {
+                        throw new IllegalStateException("그룹장은 탈퇴할 수 없습니다. 그룹을 삭제하거나 리더를 위임해주세요.");
+                }
+
+                // 3) 탈퇴 처리 (삭제)
+                groupMemberRepository.delete(member);
         }
 }
