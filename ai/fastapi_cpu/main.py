@@ -257,9 +257,14 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
         jobs[job_id].started_at = _now_iso()
 
     try:
+        # 로그 추가
+        print(f"[DEBUG] 작업 시작 - job_id: {job_id}, requestId: {req.requestId}")
         client = get_ai_client()
+        print(f"[DEBUG] AI 클라이언트 획득 완료")
         user_payload = make_user_prompt(TOPIC_USER_PROMPT, req.jobs)
-
+        print(f"[DEBUG] 프롬프트 빌드 완료 (Payload 길이: {len(user_payload)})")
+        
+        print(f"[DEBUG] OpenAI API 호출 시도 (모델: gpt-5-mini)...")
         resp = await asyncio.to_thread(
             lambda: client.responses.create(
                 model="gpt-5-mini",
@@ -277,12 +282,17 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
                 },
             )
         )
+        print(f"[DEBUG] OpenAI 응답 수신 성공")
 
         raw = _safe_json_text(resp.output_text).strip()
+        print(f"[DEBUG] 추출된 텍스트 원본: {raw[:100]}...") # 앞부분 일부 출력
+        
         decoder = json.JSONDecoder()
         json_data, _ = decoder.raw_decode(raw)
+        print(f"[DEBUG] JSON 디코딩 완료")
 
         topics = json_data["topics"][: req.topicCount]
+        print(f"[DEBUG] 추출된 주제 개수: {len(topics)}")
 
         callback_body = TopicsCallbackBody(
             groupId=req.groupId,
@@ -292,6 +302,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
         ).model_dump()
 
         await post_callback(req.callbackUrl, callback_body)
+        print(f"[DEBUG] SUCCESS 콜백 전송 완료")
 
         async with jobs_lock:
             jobs[job_id].status = "done"
@@ -300,6 +311,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
 
     except Exception as e:
         err = repr(e)
+        print(f"[ERROR] _run_topics_job 중 예외 발생: {err}")
         try:
             callback_body = TopicsCallbackBody(
                 groupId=req.groupId,
@@ -309,6 +321,7 @@ async def _run_topics_job(job_id: str, req: TopicsGenerateRequest):
             ).model_dump()
             await post_callback(req.callbackUrl, callback_body)
         except Exception:
+            print(f"[ERROR] FAIL 콜백 전송 중 추가 에러: {repr(cb_e)}")
             pass
 
         async with jobs_lock:
