@@ -253,7 +253,8 @@
             const data = await response.json();
             statusDiv.innerHTML = `<span style="color:green;">✓ 로그인 성공: ${data.user?.nickname || "OK"}</span>`;
             isLoggedIn = true;
-            currentUserId = data.user?.id || null;
+            currentUserId = data.user?.userId || null;
+            console.log("로그인 사용자 ID:", currentUserId);
             
             // 로그인 성공 시 그룹 목록 자동 로드
             if (isLoggedIn) {
@@ -809,6 +810,12 @@
     function displayGroupDetail(group) {
         const infoDiv = document.getElementById("groupDetailInfo");
         
+        // 디버깅: 응답 데이터 확인
+        console.log("그룹 상세 응답:", group);
+        console.log("현재 사용자 ID:", currentUserId);
+        console.log("리더 ID:", group.leader?.userId);
+        console.log("isLeader 필드:", group.isLeader);
+        
         // isLeader 필드가 없으면 리더 ID와 현재 사용자 ID를 비교
         const isLeader = group.isLeader !== undefined 
             ? group.isLeader 
@@ -941,11 +948,18 @@
             joinBtn.style.display = "block";
             joinBtn.dataset.sessionId = String(activeSession.sessionId);
             currentHostId = activeSession.hostId;
+            
+            console.log("활성 세션 버튼 업데이트:", {
+                activeSession: activeSession,
+                hostId: currentHostId,
+                currentUserId: currentUserId
+            });
         } else {
             // 활성 세션이 없음
             startBtn.style.display = "block";
             joinBtn.style.display = "none";
             joinBtn.dataset.sessionId = "";
+            currentHostId = null; // 활성 세션이 없으면 호스트 ID 초기화
         }
     }
 
@@ -976,6 +990,12 @@
             currentSessionId = data.sessionId;
             currentHostId = currentUserId; // 세션 시작한 사람이 호스트
             
+            console.log("세션 시작 완료:", {
+                sessionId: currentSessionId,
+                hostId: currentHostId,
+                currentUserId: currentUserId
+            });
+            
             // 세션 페이지로 이동
             showSessionPage();
             await connectChat();
@@ -1004,6 +1024,12 @@
                 // 응답이 { activeSession: {...} } 형태일 수도 있고, 직접 객체일 수도 있음
                 const sessionData = data.activeSession || data;
                 currentHostId = sessionData.hostId;
+                
+                console.log("세션 참여 - 호스트 ID 설정:", {
+                    sessionData: sessionData,
+                    hostId: currentHostId,
+                    currentUserId: currentUserId
+                });
             }
         } catch (e) {
             console.error("활성 세션 정보 조회 실패:", e);
@@ -1021,6 +1047,12 @@
         
         // 세션 종료 버튼은 호스트만 표시
         const endBtn = document.getElementById("endSessionBtn");
+        console.log("세션 페이지 표시 - 버튼 표시 여부:", {
+            currentHostId: currentHostId,
+            currentUserId: currentUserId,
+            isHost: currentHostId === currentUserId
+        });
+        
         if (currentHostId === currentUserId) {
             endBtn.style.display = "block";
         } else {
@@ -1035,7 +1067,17 @@
 
     async function endSession() {
         if (!currentGroupId || !currentSessionId) return alert("세션 정보가 없습니다.");
-        if (currentHostId !== currentUserId) return alert("세션 호스트만 종료할 수 있습니다.");
+        
+        // 디버깅: ID 확인
+        console.log("세션 종료 시도:");
+        console.log("currentHostId:", currentHostId);
+        console.log("currentUserId:", currentUserId);
+        console.log("currentSessionId:", currentSessionId);
+        
+        if (currentHostId !== currentUserId) {
+            console.error("호스트 ID 불일치:", { currentHostId, currentUserId });
+            return alert("세션 호스트만 종료할 수 있습니다.");
+        }
         
         if (!confirm("세션을 종료하시겠습니까? 모든 참가자가 퇴장합니다.")) {
             return;
@@ -1049,6 +1091,7 @@
             
             if (!response.ok) {
                 const err = await safeJson(response);
+                console.error("세션 종료 API 에러:", err);
                 alert(`세션 종료 실패: ${err.message || response.status}`);
                 return;
             }
