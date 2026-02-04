@@ -1,5 +1,8 @@
 package com.ssafy.a405.backend.config;
 
+import com.ssafy.a405.backend.security.OAuth2SuccessHandler;
+import com.ssafy.a405.backend.service.auth.CustomOAuth2UserService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -19,7 +22,11 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 @EnableRedisHttpSession(maxInactiveIntervalInSeconds = 3600) // 1시간
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final OAuth2SuccessHandler oAuth2SuccessHandler;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -68,11 +75,16 @@ public class SecurityConfig {
                         .requestMatchers("/api/jobs").permitAll() // 직무 카테고리 조회는 비로그인 허용
                         .requestMatchers("/api/ai/callback/**").permitAll() // ai 콜백 함수
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll() // Swagger UI 허용
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll() // kakao Oauth
                         .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                         .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
                         .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
                         .anyRequest().authenticated() // 나머지는 인증 필요
-                );
+                )
+                // OAuth2 로그인 활성화
+                .oauth2Login(oauth -> oauth
+                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+                        .successHandler(oAuth2SuccessHandler));
 
         return http.build();
     }

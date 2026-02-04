@@ -47,4 +47,18 @@ public class User {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+
+    // 카카오 로그인 유저 생ㅅ어
+    public static User createKakaoUser(Long kakaoId, String nickname) {
+        User u = User.builder()
+                .email(kakaoId+"") // String으로 변환
+                .nickname(nickname)
+                .socialType(SocialType.KAKAO)
+                .password(null)
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        return u;
+    }
 }
