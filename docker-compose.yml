@@ -94,7 +94,7 @@ services:
   # ⚠️ 포트 제한 대응: 교육기관 WiFi에서 8000~8999 포트만 개방됨
   livekit:
     image: livekit/livekit-server:latest
-    container_name: livekit_server
+    
     restart: always
     command: ["--config", "/etc/livekit.yaml", "--node-ip", "43.203.126.73"]
     ports:
