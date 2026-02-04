@@ -30,10 +30,7 @@ public class ReportController {
 
     // 보고서 스크랩
     @PostMapping("/{reportId}/scrap")
-    @Operation(
-            summary = "보고서 스크랩",
-            description = "현재 로그인한 사용자가 보고서를 스크랩합니다. 이미 스크랩된 경우에도 성공 처리됩니다."
-    )
+    @Operation(summary = "보고서 스크랩", description = "현재 로그인한 사용자가 보고서를 스크랩합니다. 이미 스크랩된 경우에도 성공 처리됩니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "스크랩 성공"),
             @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
@@ -58,13 +55,9 @@ public class ReportController {
         }
     }
 
-
     // 보고서 스크랩 취소
     @DeleteMapping("/{reportId}/scrap")
-    @Operation(
-            summary = "보고서 스크랩 취소",
-            description = "현재 로그인한 사용자의 보고서 스크랩을 취소합니다. 스크랩이 없어도 성공 처리됩니다."
-    )
+    @Operation(summary = "보고서 스크랩 취소", description = "현재 로그인한 사용자의 보고서 스크랩을 취소합니다. 스크랩이 없어도 성공 처리됩니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "스크랩 취소 성공"),
             @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
@@ -88,13 +81,9 @@ public class ReportController {
         }
     }
 
-
     // 보고서 스크랩 여부 받아오기
     @GetMapping("/{reportId}/scrap")
-    @Operation(
-            summary = "보고서 스크랩 여부 확인",
-            description = "현재 로그인한 사용자가 해당 보고서를 스크랩했는지 여부를 조회합니다."
-    )
+    @Operation(summary = "보고서 스크랩 여부 확인", description = "현재 로그인한 사용자가 해당 보고서를 스크랩했는지 여부를 조회합니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "조회 성공"),
             @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
@@ -118,28 +107,20 @@ public class ReportController {
         }
     }
 
-
     // 보고서 상세보기
     @GetMapping("/{reportId}")
-    @Operation(
-            summary = "보고서 상세 조회",
-            description = "특정 보고서와 해당 보고서에 포함된 모든 청크 정보를 조회합니다."
-    )
+    @Operation(summary = "보고서 상세 조회", description = "특정 보고서와 해당 보고서에 포함된 모든 청크 정보를 조회합니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "보고서 조회 성공"),
             @ApiResponse(responseCode = "404", description = "보고서를 찾을 수 없음"),
             @ApiResponse(responseCode = "500", description = "서버 내부 오류")
     })
     public ResponseEntity<ReportDetailResponse> getReportDetail(
-            @PathVariable Long reportId
-    ) {
-        ReportDetailResponse response =
-                reportService.getReportDetail(reportId);
+            @PathVariable Long reportId) {
+        ReportDetailResponse response = reportService.getReportDetail(reportId);
 
         return ResponseEntity.ok(response);
     }
-
-
 
     // ======================== 공통 매서드 ==========================
 
@@ -161,7 +142,6 @@ public class ReportController {
     private Map<String, Object> error(String message) {
         return Map.of(
                 "success", false,
-                "message", message
-        );
+                "message", message);
     }
 }

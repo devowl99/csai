@@ -26,7 +26,7 @@ interface GroupCardProps {
 }
 
 export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
-  const { navigateTo, setSelectedGroupId } = useNavigation();
+  const { setSelectedGroupId } = useNavigation();
 
   const getStatusBadge = () => {
     switch (group.status) {
@@ -46,7 +46,6 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
   const handleCardClick = () => {
     setSelectedGroupId(group.id);
-    navigateTo("group");
   };
 
   const handleJoinClick = (e: React.MouseEvent) => {

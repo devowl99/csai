@@ -10,3 +10,14 @@ export interface MyGroupResponse {
     leaderName: string; // or leaderNickname
     createdAt: string;
 }
+
+export interface GroupSummaryResponse {
+    groupId: number;
+    title: string;
+    description: string;
+    leaderName: string;
+    currentMemberCount: number;
+    maxMemberCount: number;
+    recruiting: boolean;
+    jobTags: string[];
+}
