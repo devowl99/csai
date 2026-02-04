@@ -200,6 +200,25 @@ export interface AIQuestion {
 // 보고서 관련 타입
 // ============================================
 
+export type ReportStatus = 'CREATING' | 'COMPLETED' | 'FAILED';
+
+export interface ReportChunk {
+    chunkId: number;
+    order: number;
+    questionTopic: string;
+    answer: string;
+    feedback: string;
+}
+
+export interface ReportDetail {
+    reportId: number;
+    sessionId: number;
+    groupId: number;
+    status: ReportStatus;
+    createdAt: string;
+    chunks: ReportChunk[];
+}
+
 export interface ReportSummary {
     reportId: number;
     title: string;
@@ -209,6 +228,30 @@ export interface ReportSummary {
 
 export interface ReportListResponse {
     content: ReportSummary[];
+    pageable: {
+        pageNumber: number;
+        pageSize: number;
+    };
+    totalElements: number;
+    totalPages: number;
+}
+
+// 보고서 스크랩 상태 응답
+export interface SavedReportStatusResponse {
+    scrapped: boolean;
+}
+
+// 그룹 보고서 목록 응답 (백엔드 반환 타입)
+export interface GroupReportSummary {
+    reportId: number;
+    sessionTitle: string;
+    startTime: string;
+    endTime: string;
+    createdAt: string;
+}
+
+export interface GroupReportsResponse {
+    content: GroupReportSummary[];
     pageable: {
         pageNumber: number;
         pageSize: number;

@@ -25,17 +25,10 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
 
-// Mock data
-const MOCK_USER = {
-  name: "김철수",
-  email: "chulsoo@example.com",
-};
-
 export function MyPage() {
-  const { isLoggedIn, logout } = useAuth();
+  const { isLoggedIn, logout, user } = useAuth();
   const { navigateTo, setSelectedGroupId } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-  const [userProfile, setUserProfile] = useState(MOCK_USER);
   const [groups, setGroups] = useState<import('@/types/api').Group[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,7 +51,7 @@ export function MyPage() {
         const mappedGroups = groupsData.map((g) => ({
           id: g.id,
           name: g.title,
-          role: g.createdBy === userProfile.name ? "leader" : "member", // Note: createdBy might want to use ID check if available
+          role: g.createdBy === user?.nickname ? "leader" : "member",
           members: g.currentMembers,
           status: g.status === "recruiting" ? "active" : "completed",
           lastSession: g.createdAt
@@ -74,10 +67,11 @@ export function MyPage() {
     };
 
     loadData();
-  }, [isLoggedIn, navigateTo, userProfile.name]);
+  }, [isLoggedIn, navigateTo, user?.id]);
 
   const handleSaveProfile = (profile: { name: string }) => {
-    setUserProfile({ ...userProfile, ...profile });
+    // TODO: 백엔드 API 통합 시 프로필 업데이트 구현
+    console.log("Profile update requested:", profile);
   };
 
   const handleViewReport = () => {
@@ -86,6 +80,7 @@ export function MyPage() {
 
   const handleGroupClick = (groupId: string) => {
     setSelectedGroupId(groupId);
+    navigateTo("groupDetailPage");
   };
 
   const handleLogout = async () => {
@@ -110,13 +105,13 @@ export function MyPage() {
                 <div className="flex flex-col items-center text-center mb-8">
                   <Avatar className="size-28 mb-5 ring-4 ring-blue-50 shadow-inner">
                     <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-3xl font-bold">
-                      {userProfile.name.charAt(0)}
+                      {user?.nickname?.charAt(0) || 'U'}
                     </AvatarFallback>
                   </Avatar>
-                  <h2 className="text-2xl font-black text-gray-900 mb-2">{userProfile.name}</h2>
+                  <h2 className="text-2xl font-black text-gray-900 mb-2">{user?.nickname || '사용자'}</h2>
                   <div className="flex items-center gap-1.5 text-sm text-gray-500 font-medium mb-6">
                     <Mail className="size-4" />
-                    <span>{userProfile.email}</span>
+                    <span>{user?.email || ''}</span>
                   </div>
                   <Button className="w-full gap-2 font-bold h-11 rounded-xl shadow-md shadow-blue-100 transition-transform active:scale-95" onClick={() => setIsEditProfileOpen(true)}>
                     <Edit className="size-4" />
@@ -244,7 +239,7 @@ export function MyPage() {
         open={isEditProfileOpen}
         onOpenChange={setIsEditProfileOpen}
         onSave={handleSaveProfile}
-        initialData={userProfile}
+        initialData={{ name: user?.nickname || '' }}
       />
     </div>
   );

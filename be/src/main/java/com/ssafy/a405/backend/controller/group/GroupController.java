@@ -148,6 +148,19 @@ public class GroupController {
                 return ResponseEntity.ok().build();
         }
 
+        @PostMapping("/{groupId}/leave")
+        @Operation(summary = "그룹 탈퇴", description = "가입된 그룹에서 탈퇴합니다. 그룹 리더는 탈퇴할 수 없습니다.")
+        @ApiResponses(value = {
+                        @ApiResponse(responseCode = "200", description = "탈퇴 성공"),
+                        @ApiResponse(responseCode = "400", description = "그룹 멤버가 아니거나 리더인 경우"),
+                        @ApiResponse(responseCode = "404", description = "그룹을 찾을 수 없음")
+        })
+        public ResponseEntity<Void> leaveGroup(@PathVariable Long groupId) {
+                Long userId = getCurrentUserId();
+                groupService.leaveGroup(groupId, userId);
+                return ResponseEntity.ok().build();
+        }
+
         private Long getCurrentUserId() {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
                 if (auth == null || !auth.isAuthenticated()) {

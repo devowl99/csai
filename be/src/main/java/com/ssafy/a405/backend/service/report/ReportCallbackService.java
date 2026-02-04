@@ -66,7 +66,10 @@ public class ReportCallbackService {
                 .order(request.order())
                 .questionTopic(request.question_topic())
                 .answer(request.answer())
+                .summary(request.summary())
                 .feedback(request.feedback())
+                .sentiment(request.sentiment())
+                .intention(request.intention())
                 .build();
 
         reportChunkRepository.save(chunk);

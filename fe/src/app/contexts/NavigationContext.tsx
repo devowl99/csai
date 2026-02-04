@@ -8,6 +8,7 @@ interface NavigationContextType {
   navigateTo: (page: Page) => void;
   selectedGroupId: string | null;
   setSelectedGroupId: (id: string | null) => void;
+  navigateToReport: (reportId: string | number) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -23,7 +24,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     // 경로 패턴 매칭을 통해 ID 추출
     const groupMatch = matchPath({ path: "/groups/:id" }, path);
     const interviewMatch = matchPath({ path: "/interview/:id/*" }, path);
-    
+
     return groupMatch?.params.id || interviewMatch?.params.id || null;
   };
 
@@ -67,13 +68,19 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     }
   }, [navigate]);
 
+  // 5. Navigate to Report Detail
+  const navigateToReport = useCallback((reportId: string | number) => {
+    navigate(`/reports/${reportId}`);
+  }, [navigate]);
+
   return (
     <NavigationContext.Provider
-      value={{ 
-        currentPage: getCurrentPage(), 
-        navigateTo, 
-        selectedGroupId, 
-        setSelectedGroupId 
+      value={{
+        currentPage: getCurrentPage(),
+        navigateTo,
+        selectedGroupId,
+        setSelectedGroupId,
+        navigateToReport
       }}
     >
       {children}

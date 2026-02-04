@@ -1,9 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Plus, X, Filter } from "lucide-react";
 import { GroupCardSkeletonGrid } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
-import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
+import { Footer } from "@/app/components/Footer";
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
 import { GroupCard, Group } from "@/app/components/GroupCard";
 import { LoginDialog } from "@/app/components/LoginDialog";
@@ -18,89 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/app/components/ui/select";
-
-// NCS 기반 IT 직무 분류 체계 (원본 유지)
-const NCS_HIERARCHY: any = {
-  "개발": {
-    "백엔드 개발": {
-      "Java/Kotlin": ["Spring Boot", "JPA/Hibernate", "MyBatis", "Kotlin"],
-      "Python": ["Django", "FastAPI", "Flask"],
-      "Node.js": ["Express", "NestJS", "Koa"],
-      "C#/.NET": [".NET Core", "ASP.NET", "Entity Framework"],
-      "Go": ["Gin", "Echo", "gRPC"],
-      "PHP": ["Laravel", "Symfony", "CodeIgniter"]
-    },
-    "프론트엔드 개발": {
-      "React": ["Next.js", "Redux", "Recoil", "React Query"],
-      "Vue": ["Vue 3", "Nuxt.js", "Vuex", "Pinia"],
-      "Angular": ["Angular 15+", "RxJS", "NgRx"],
-      "기타": ["Svelte", "jQuery", "Vanilla JS"]
-    },
-    "모바일 개발": {
-      "iOS": ["Swift", "SwiftUI", "UIKit", "Objective-C"],
-      "Android": ["Kotlin", "Jetpack Compose", "Java"],
-      "크로스 플랫폼": ["React Native", "Flutter", "Ionic"]
-    },
-    "게임 개발": {
-      "Unity": ["Unity 2D", "Unity 3D", "Unity UI"],
-      "Unreal Engine": ["UE5", "Blueprint", "C++"],
-      "기타 엔진": ["Godot", "Cocos2d", "Web Game"]
-    }
-  },
-  "인프라/DevOps": {
-    "DevOps": {
-      "CI/CD": ["Jenkins", "GitLab CI", "GitHub Actions", "CircleCI"],
-      "컨테이너": ["Docker", "Kubernetes", "Docker Compose"],
-      "IaC": ["Terraform", "Ansible", "CloudFormation"],
-      "모니터링": ["Prometheus", "Grafana", "ELK Stack"]
-    },
-    "클라우드": {
-      "AWS": ["EC2", "S3", "Lambda", "RDS"],
-      "Azure": ["Azure VM", "Azure Functions", "Cosmos DB"],
-      "GCP": ["Compute Engine", "Cloud Functions", "BigQuery"],
-      "기타": ["네이버 클라우드", "Oracle Cloud"]
-    },
-    "보안": {
-      "웹 보안": ["OWASP", "침투 테스트", "보안 취약점 분석"],
-      "네트워크 보안": ["방화벽", "VPN", "IDS/IPS"],
-      "애플리케이션 보안": ["인증/인가", "암호화", "보안 코딩"]
-    }
-  },
-  "데이터": {
-    "데이터 엔지니어링": {
-      "데이터 파이프라인": ["Apache Airflow", "Apache Kafka", "Apache Spark"],
-      "데이터베이스": ["MySQL", "PostgreSQL", "MongoDB", "Redis"],
-      "ETL": ["Hadoop", "Hive", "Presto"]
-    },
-    "데이터 분석": {
-      "분석 도구": ["Python", "R", "SQL"],
-      "시각화": ["Tableau", "Power BI", "Matplotlib"],
-      "통계": ["회귀 분석", "A/B 테스트", "시계열 분석"]
-    },
-    "AI/ML": {
-      "머신러닝": ["scikit-learn", "XGBoost", "LightGBM"],
-      "딥러닝": ["TensorFlow", "PyTorch", "Keras"],
-      "NLP": ["BERT", "GPT", "LangChain"],
-      "컴퓨터 비전": ["OpenCV", "YOLO", "CNN"]
-    }
-  },
-  "기타": {
-    "QA/테스트": {
-      "자동화 테스트": ["Selenium", "Cypress", "Jest", "JUnit"],
-      "성능 테스트": ["JMeter", "Gatling", "k6"],
-      "모바일 테스트": ["Appium", "Espresso", "XCUITest"]
-    },
-    "임베디드": {
-      "펌웨어": ["C", "C++", "Assembly"],
-      "IoT": ["Arduino", "Raspberry Pi", "MQTT"],
-      "RTOS": ["FreeRTOS", "Embedded Linux"]
-    },
-    "블록체인": {
-      "스마트 컨트랙트": ["Solidity", "Web3.js"],
-      "플랫폼": ["Ethereum", "Hyperledger", "Klaytn"]
-    }
-  }
-};
+import { groupService } from "@/services/groupService";
+import { jobService, Job } from "@/services/jobService"; // jobService 추가
 
 export function LobbyPage() {
   const { isLoggedIn, user } = useAuth();
@@ -108,12 +27,53 @@ export function LobbyPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
 
+  // 직무 데이터 상태
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+
   const [majorCategory, setMajorCategory] = useState<string>("");
   const [middleCategory, setMiddleCategory] = useState<string>("");
   const [minorCategory, setMinorCategory] = useState<string>("");
   const [detailCategory, setDetailCategory] = useState<string>("");
 
   const { navigateTo } = useNavigation();
+
+  // Jobs 데이터 로드
+  useEffect(() => {
+    const loadJobs = async () => {
+      setJobsLoading(true);
+      try {
+        const data = await jobService.getJobs();
+        setJobs(data);
+      } catch (error) {
+        console.error("Failed to load jobs:", error);
+      } finally {
+        setJobsLoading(false);
+      }
+    };
+    loadJobs();
+  }, []);
+
+  // Jobs 데이터를 기반으로 계층 구조 동적 생성 Helper Functions
+  const getMajorCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.map((j) => j.highLevel)));
+  };
+
+  const getMiddleCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory).map(j => j.midLevel)));
+  };
+
+  const getMinorCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory && j.midLevel === middleCategory).map(j => j.lowLevel)));
+  };
+
+  const getDetailCategories = () => {
+    if (!jobs || !Array.isArray(jobs)) return [];
+    return Array.from(new Set(jobs.filter(j => j.highLevel === majorCategory && j.midLevel === middleCategory && j.lowLevel === minorCategory).map(j => j.name)));
+  };
 
   const handleCreateGroup = (newGroup: {
     title: string;
@@ -133,12 +93,24 @@ export function LobbyPage() {
     alert("그룹이 생성되었습니다!");
   };
 
-  const handleJoinRequest = (groupId: string) => {
+  const handleJoinRequest = async (groupId: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
       return;
     }
-    alert(`그룹 ${groupId}에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
+
+    try {
+      await groupService.joinGroup(groupId);
+
+      // 성공 시 참여 중인 그룹 목록 업데이트
+      const updatedMyGroups = await groupService.getUserGroups();
+      setJoinedGroupIds(new Set(updatedMyGroups.map(g => g.id)));
+
+      alert("그룹에 참여했습니다!");
+    } catch (error: any) {
+      console.error("Failed to join group:", error);
+      alert(error.message || "그룹 참여 중 오류가 발생했습니다.");
+    }
   };
 
   const handleSignupClick = () => {
@@ -146,15 +118,35 @@ export function LobbyPage() {
     navigateTo("signup");
   };
 
+  // 내가 속한 그룹도 가리기 위해 그룹 정보 가져오기
+  const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      groupService.getUserGroups().then(myGroups => {
+        setJoinedGroupIds(new Set(myGroups.map(g => g.id)));
+      });
+    } else {
+      setJoinedGroupIds(new Set());
+    }
+  }, [isLoggedIn]);
+
   const filteredGroups = useMemo(() => {
     return groups.filter((group) => {
       if (group.status === "full") return false;
       if (isLoggedIn && user && group.createdBy === user.nickname) return false;
+      if (joinedGroupIds.has(group.id)) return false; // 내가 참여한 그룹 숨기기
 
+      // 카테고리 필터링 로직 개선
       const matchesCategory =
         !majorCategory || majorCategory === "all" ||
         group.categories.some((category) => {
-          const [major, middle, minor, detail] = category.split("/");
+          // 카테고리 문자열이 "대분류/중분류/소분류/세분류" 형식이거나 부분 일치하는 경우 처리
+          const parts = category.split("/");
+          if (parts.length < 4) return false; // 형식이 맞지 않으면 패스 (혹은 유연하게 처리)
+
+          const [major, middle, minor, detail] = parts;
+
           return (
             major === majorCategory &&
             (!middleCategory || middleCategory === "all" || middle === middleCategory) &&
@@ -164,7 +156,7 @@ export function LobbyPage() {
         });
       return matchesCategory;
     });
-  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user]);
+  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user, joinedGroupIds]);
 
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col">
@@ -199,55 +191,74 @@ export function LobbyPage() {
 
             <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Select value={majorCategory} onValueChange={setMajorCategory}>
+                {/* 대분류 선택 */}
+                <Select value={majorCategory} onValueChange={(value) => {
+                  setMajorCategory(value);
+                  setMiddleCategory("");
+                  setMinorCategory("");
+                  setDetailCategory("");
+                }}>
                   <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
                     <Filter className="size-4 mr-2 text-blue-500" />
                     <SelectValue placeholder="대분류" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">전체</SelectItem>
-                    {Object.keys(NCS_HIERARCHY).map((major) => (
+                    {getMajorCategories().map((major) => (
                       <SelectItem key={major} value={major}>{major}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
 
-                <Select value={middleCategory} onValueChange={setMiddleCategory}>
+                {/* 중분류 선택 */}
+                <Select value={middleCategory} onValueChange={(value) => {
+                  setMiddleCategory(value);
+                  setMinorCategory("");
+                  setDetailCategory("");
+                }}
+                  disabled={!majorCategory || majorCategory === 'all'}
+                >
                   <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
                     <SelectValue placeholder="중분류" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">전체</SelectItem>
-                    {majorCategory && majorCategory !== "all" &&
-                      Object.keys(NCS_HIERARCHY[majorCategory]).map((middle) => (
-                        <SelectItem key={middle} value={middle}>{middle}</SelectItem>
-                      ))}
+                    {getMiddleCategories().map((middle) => (
+                      <SelectItem key={middle} value={middle}>{middle}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
 
-                <Select value={minorCategory} onValueChange={setMinorCategory}>
+                {/* 소분류 선택 */}
+                <Select value={minorCategory} onValueChange={(value) => {
+                  setMinorCategory(value);
+                  setDetailCategory("");
+                }}
+                  disabled={!middleCategory || middleCategory === 'all'}
+                >
                   <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
                     <SelectValue placeholder="소분류" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">전체</SelectItem>
-                    {majorCategory && middleCategory && middleCategory !== "all" &&
-                      Object.keys(NCS_HIERARCHY[majorCategory][middleCategory]).map((minor) => (
-                        <SelectItem key={minor} value={minor}>{minor}</SelectItem>
-                      ))}
+                    {getMinorCategories().map((minor) => (
+                      <SelectItem key={minor} value={minor}>{minor}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
 
-                <Select value={detailCategory} onValueChange={setDetailCategory}>
+                {/* 세분류 선택 */}
+                <Select value={detailCategory} onValueChange={setDetailCategory}
+                  disabled={!minorCategory || minorCategory === 'all'}
+                >
                   <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
                     <SelectValue placeholder="세분류" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">전체</SelectItem>
-                    {majorCategory && middleCategory && minorCategory && minorCategory !== "all" &&
-                      NCS_HIERARCHY[majorCategory][middleCategory][minorCategory].map((detail: string) => (
-                        <SelectItem key={detail} value={detail}>{detail}</SelectItem>
-                      ))}
+                    {getDetailCategories().map((detail) => (
+                      <SelectItem key={detail} value={detail}>{detail}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -262,22 +273,22 @@ export function LobbyPage() {
                     </Badge>
                   )}
                   {middleCategory && middleCategory !== "all" && (
-                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                       {middleCategory}
-                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMiddleCategory("")} />
-                     </Badge>
+                    <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                      {middleCategory}
+                      <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMiddleCategory("")} />
+                    </Badge>
                   )}
                   {minorCategory && minorCategory !== "all" && (
-                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                       {minorCategory}
-                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMinorCategory("")} />
-                     </Badge>
+                    <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                      {minorCategory}
+                      <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setMinorCategory("")} />
+                    </Badge>
                   )}
                   {detailCategory && detailCategory !== "all" && (
-                     <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                       {detailCategory}
-                       <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setDetailCategory("")} />
-                     </Badge>
+                    <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
+                      {detailCategory}
+                      <X className="size-3.5 cursor-pointer hover:text-red-500 transition-colors" onClick={() => setDetailCategory("")} />
+                    </Badge>
                   )}
                   <Button
                     variant="ghost"
