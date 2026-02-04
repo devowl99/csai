@@ -31,6 +31,7 @@ import { Message, isSystemMessage } from "@/types/chat";
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
 import { sessionService } from "@/services/sessionService";
+import { webrtcService } from "@/services/webrtcService";
 import { ActiveSessionResponse } from "@/types/backend";
 
 export function InterviewRoomPage() {
@@ -97,7 +98,7 @@ export function InterviewRoomPage() {
   // Get group data
   const group = groupId ? getGroup(groupId) : undefined;
 
-  // Load members, active session and initialize participants
+  // Load active session (participants는 LiveKit 이벤트로 관리)
   useEffect(() => {
     const loadData = async () => {
       if (groupId) {
@@ -107,15 +108,22 @@ export function InterviewRoomPage() {
             sessionService.getActiveSession(Number(groupId))
           ]);
           
-          const initialParticipants: Participant[] = detail.members.map((member, index) => ({
-            id: member.id,
-            name: member.name,
-            role: member.role === "leader" ? "interviewer" : "interviewee",
-            isMuted: false,
-            isVideoOn: true,
-            isSpeaking: false,
-          }));
-          setParticipants(initialParticipants);
+          // 그룹 멤버 전체를 participants로 초기화하지 않음
+          // 실제 세션 참가자는 LiveKit ParticipantConnected 이벤트로 추가됨
+          // 초기에는 로컬 참가자만 추가
+          const userIdStr = user?.id?.toString() || String(user?.id);
+          if (user) {
+            setParticipants([{
+              id: userIdStr,
+              name: user.nickname || '나',
+              role: detail.members.find(m => m.id === userIdStr)?.role === "leader" ? "interviewer" : "interviewee",
+              isMuted: false,
+              isVideoOn: true,
+              isSpeaking: false,
+            }]);
+          } else {
+            setParticipants([]);
+          }
           
           if (sessionData) {
             setActiveSession(sessionData);
@@ -130,7 +138,53 @@ export function InterviewRoomPage() {
       }
     };
     loadData();
-  }, [groupId, sessionIdFromUrl]);
+  }, [groupId, sessionIdFromUrl, user]);
+
+  // LiveKit 참가자 이벤트 처리: 실제 세션 참가자만 추가/제거
+  useEffect(() => {
+    const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
+      console.log('[InterviewRoomPage] Participant connected:', participantIdentity, participantName);
+      const userIdStr = user?.id?.toString() || String(user?.id);
+      
+      // 로컬 참가자는 이미 추가되어 있으므로 제외
+      if (participantIdentity === userIdStr) {
+        return;
+      }
+      
+      setParticipants((prev) => {
+        // 이미 존재하는지 확인
+        if (prev.find(p => p.id === participantIdentity)) {
+          return prev;
+        }
+        
+        // 새 참가자 추가
+        return [...prev, {
+          id: participantIdentity,
+          name: participantName || participantIdentity,
+          role: "interviewee", // 기본값, 필요시 수정
+          isMuted: false,
+          isVideoOn: true,
+          isSpeaking: false,
+        }];
+      });
+    };
+
+    const handleParticipantDisconnected = (participantIdentity: string) => {
+      console.log('[InterviewRoomPage] Participant disconnected:', participantIdentity);
+      setParticipants((prev) => prev.filter(p => p.id !== participantIdentity));
+    };
+
+    // webrtcService 콜백 등록
+    webrtcService.onParticipantConnected(handleParticipantConnected);
+    webrtcService.onParticipantDisconnected(handleParticipantDisconnected);
+
+    // Cleanup
+    return () => {
+      // 콜백 제거는 webrtcService에서 처리하거나, 여기서 null로 설정
+      webrtcService.onParticipantConnected(() => {});
+      webrtcService.onParticipantDisconnected(() => {});
+    };
+  }, [user]);
 
   // Sync streams to participants
   useEffect(() => {
@@ -330,21 +384,19 @@ export function InterviewRoomPage() {
     }
 
     try {
-      // 세션 종료 API 호출
+      // 세션 종료 API 호출 (END 메시지 브로드캐스트)
       await sessionService.endSession(Number(groupId), currentSessionId);
       toast.success("세션이 종료되었습니다.");
       
-      leaveRoom();
       setIsEndDialogOpen(false);
-      // 그룹 상세로 돌아가기
-      if (groupId) {
-        window.location.href = `/groups/${groupId}`;
-      } else {
-        navigateTo("lobby");
-      }
+      
+      // END 메시지를 받아서 자동으로 나가도록 함 (다른 참가자들과 동일하게 처리)
+      // handleConfirmEnd에서는 바로 나가지 않고, END 메시지 수신 시 자동 처리되도록 함
+      // 호스트도 END 메시지를 받아서 처리하므로 다른 참가자들과 동일하게 나가짐
     } catch (error: any) {
       console.error("Failed to end session:", error);
       toast.error("세션 종료에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+      setIsEndDialogOpen(false);
     }
   };
 
