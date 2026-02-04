@@ -106,15 +106,15 @@ export default function App() {
     <ErrorBoundary FallbackComponent={GlobalErrorFallback}>
       <BrowserRouter>
         <AuthProvider>
-          <WebRTCProvider>
-            <ChatProvider>
+          <ChatProvider>
+            <WebRTCProvider>
               <GroupProvider>
                 <NavigationProvider>
                   <AppContent />
                 </NavigationProvider>
               </GroupProvider>
-            </ChatProvider>
-          </WebRTCProvider>
+            </WebRTCProvider>
+          </ChatProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>
