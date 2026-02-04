@@ -67,6 +67,20 @@ export class WebRTCService {
      * Join Room: Connects Chat (Stomp) first, then Video (LiveKit) triggers on ENTER.
      */
     public async joinRoom(sessionId: string): Promise<void> {
+        // 이미 연결되어 있으면 중복 연결 방지
+        if (this.isConnected && this.sessionId === sessionId) {
+            console.log(`[WebRTCService] Already connected to session: ${sessionId}`);
+            return;
+        }
+
+        // 이전 연결이 있으면 먼저 해제
+        if (this.stompClient && this.stompClient.connected) {
+            console.log(`[WebRTCService] Disconnecting previous connection`);
+            this.stompClient.disconnect();
+            this.stompClient = null;
+            this.isConnected = false;
+        }
+
         this.sessionId = sessionId;
         console.log(`[WebRTCService] Joining session: ${sessionId}`);
 
@@ -81,9 +95,18 @@ export class WebRTCService {
             this.room = null;
         }
 
-        // Disconnect Chat
+        // Disconnect Chat (구독 해제 포함)
         if (this.stompClient) {
-            this.stompClient.disconnect();
+            // 구독 해제
+            if ((this.stompClient as any).subscription) {
+                (this.stompClient as any).subscription.unsubscribe();
+                (this.stompClient as any).subscription = null;
+            }
+            
+            // 연결 해제
+            if (this.stompClient.connected) {
+                this.stompClient.disconnect();
+            }
             this.stompClient = null;
         }
 
@@ -126,6 +149,13 @@ export class WebRTCService {
 
     private connectChat(sessionId: string): Promise<void> {
         return new Promise((resolve, reject) => {
+            // 이미 연결되어 있으면 중복 연결 방지
+            if (this.stompClient && this.stompClient.connected) {
+                console.log("[WebRTCService] Stomp already connected");
+                resolve();
+                return;
+            }
+
             const socket = new SockJS('/ws/chat'); // Proxy handles /ws/chat -> backend
             this.stompClient = Stomp.over(socket);
             this.stompClient.debug = () => { }; // Disable verbose debug
@@ -141,14 +171,22 @@ export class WebRTCService {
                         this.onConnectionChangeCallback(true);
                     }
 
-                    // Subscribe
-                    this.stompClient.subscribe(`/topic/room/${sessionId}`, (message: any) => {
+                    // Subscribe (중복 구독 방지)
+                    // 백엔드가 구독 시 자동으로 ENTER를 처리하므로, 여기서는 구독만 하고
+                    // /app/chat.enter는 보내지 않음 (중복 방지)
+                    const subscription = this.stompClient.subscribe(`/topic/room/${sessionId}`, (message: any) => {
                         const data = JSON.parse(message.body);
+                        console.log("[WebRTCService] Received STOMP message:", data);
                         this.handleSocketMessage(data);
                     });
 
-                    // Enter Room
-                    this.stompClient.send("/app/chat.enter", {}, JSON.stringify({ sessionId: Number(sessionId) }));
+                    // 구독 정보 저장 (나중에 해제하기 위해)
+                    (this.stompClient as any).subscription = subscription;
+
+                    // 백엔드의 handleWebSocketSubscribeListener가 구독 시 자동으로 ENTER를 처리하므로
+                    // 여기서는 /app/chat.enter를 보내지 않음 (중복 방지)
+                    // 만약 백엔드에서 자동 처리가 안 되면 아래 주석을 해제
+                    // this.stompClient.send("/app/chat.enter", {}, JSON.stringify({ sessionId: Number(sessionId) }));
 
                     resolve();
                 },

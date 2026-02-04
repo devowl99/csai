@@ -77,8 +77,30 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
             console.log('[ChatContext] Converted message:', message);
 
-            // 메시지 추가
-            setMessages((prev) => [...prev, message]);
+            // 메시지 추가 (중복 방지)
+            setMessages((prev) => {
+                // 같은 메시지가 이미 있는지 확인 (userId, type, timestamp로 판단)
+                const isDuplicate = prev.some((existingMsg) => {
+                    if (isSystemMessage(message) && isSystemMessage(existingMsg)) {
+                        return existingMsg.type === message.type &&
+                               existingMsg.userId === message.userId &&
+                               existingMsg.sessionId === message.sessionId;
+                    } else if (!isSystemMessage(message) && !isSystemMessage(existingMsg)) {
+                        return existingMsg.userId === message.userId &&
+                               existingMsg.content === message.content &&
+                               existingMsg.sessionId === message.sessionId &&
+                               Math.abs(new Date(existingMsg.timestamp).getTime() - new Date(message.timestamp).getTime()) < 1000; // 1초 이내
+                    }
+                    return false;
+                });
+                
+                if (isDuplicate) {
+                    console.log('[ChatContext] Duplicate message ignored:', message);
+                    return prev;
+                }
+                
+                return [...prev, message];
+            });
 
             // SystemMessage인 경우 참가자 목록 업데이트
             if (isSystemMessage(message)) {
