@@ -17,7 +17,7 @@ export interface ChatMessage {
 /**
  * 시스템 메시지 타입
  */
-export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR';
+export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR' | 'END';
 
 /**
  * 시스템 메시지

@@ -17,7 +17,7 @@ const MOCK_NOTIFICATIONS: Notification[] = [
 // ============================================
 // Helper: Backend Response -> Frontend Model
 // ============================================
-function mapToFrontendNotification(item: any): Notification {
+function mapToFrontendNotification(item: import('@/types/backend').NotificationResponse): Notification {
     // 1. Title & Action URL Derivation
     let title = "알림";
     let actionUrl = "/lobby";
@@ -25,11 +25,11 @@ function mapToFrontendNotification(item: any): Notification {
     switch (item.notiType) {
         case "JOIN_REQUEST":
             title = "새로운 참여 신청";
-            actionUrl = item.requestId ? `/group/${item.requestId}` : "/lobby"; // Note: requestId might not be groupId. Adjust validation needed.
+            actionUrl = item.groupId ? `/group/${item.groupId}` : "/lobby";
             break;
         case "JOIN_APPROVED":
             title = "참여 신청 승인";
-            actionUrl = item.requestId ? `/group/${item.requestId}` : "/lobby";
+            actionUrl = item.groupId ? `/group/${item.groupId}` : "/lobby";
             break;
         case "JOIN_REJECTED":
             title = "참여 신청 거절";
@@ -43,19 +43,26 @@ function mapToFrontendNotification(item: any): Notification {
 
     // 2. Format Timestamp (Simple relative time or iso string)
     // Backend sends ISO string probably.
-    const timestamp = item.createdAt ? new Date(item.createdAt).toLocaleString() : "방금 전";
+    const timestamp = item.createdAt ? new Date(item.createdAt).toLocaleString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    }) : "방금 전";
 
     return {
         id: String(item.id),
-        type: item.notiType.toLowerCase(), // BE: JOIN_REQUEST -> FE: join_request
+        type: item.notiType.toLowerCase() as Notification['type'],
         title: title,
         message: item.message,
         timestamp: timestamp,
         isRead: item.isRead,
         actionUrl: actionUrl,
         userName: item.senderName,
-        reportId: item.reportId,
-        // groupId: ... // Backend doesn't send groupId directly? might be in message or relation. 
+        requestId: item.requestId ? String(item.requestId) : undefined,
+        groupId: item.groupId ? String(item.groupId) : undefined,
+        reportId: item.reportId ? String(item.reportId) : undefined,
     };
 }
 
