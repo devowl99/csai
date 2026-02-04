@@ -248,6 +248,11 @@ async def lifespan(app: FastAPI):
         sent_overlap=NLP.SENT_OVERLAP,
         intent_min_chars=NLP.INTENT_MIN_CHARS,
         intent_score_threshold=0.0,
+
+        summarization_repo=NLP.SUMMARIZATION_MODEL,
+        sum_max_input_length=NLP.SUM_MAX_INPUT_LENGTH,
+        sum_max_new_tokens=NLP.SUM_MAX_NEW_TOKENS,
+        sum_num_beams=NLP.SUM_NUM_BEAMS,
     )
 
     async def _warmup_asr():
@@ -698,19 +703,28 @@ def _analyze_sync(job_id: str, group_id: int, session_id: int, order: int) -> di
     except Exception as e:
         fb = {"answer": "", "feedback": "", "error": repr(e)}
 
+    answer_for_models = (fb.get("answer") or full_text or "").strip()
+
     _set_job(job_id, stage="analyze", progress=0.85)
     analysis_result = analyzer.analyze_text(
         room_id=f"{group_id}:{session_id}:{order}",   # Analyzer 내부 추적용
         participants=["single_stream"],               # 단일 스트림 명시(형식상)
-        full_text=fb["answer"] or full_text,
+        full_text=answer_for_models,
     )
+
+    # ✅ 요약 (Analyzer가 담당)
+    try:
+        summary = analyzer.summarize_text(answer_for_models)
+    except Exception as e:
+        summary = ""
+
     payload = analysis_result.to_dict()
 
     payload["meta"] = meta
     payload["question"] = question
-    payload["answer_transcript"] = fb["answer"] or full_text
+    payload["answer_transcript"] = answer_for_models
     payload["llm_feedback"] = fb
-    
+    payload["summarization"] = summary
 
     return payload
 
@@ -723,9 +737,9 @@ def _make_callback_payload_from_analysis(analysis: dict) -> dict:
     order = meta.get("order")
     question = (analysis.get("question") or "").strip()
 
-    sentiment = (analysis.get("sentiment") or "").strip()
-    intent = analysis.get("intent") or []
-    llm_fb = (analysis.get("llm_feedback") or "").strip()
+    sentiment = analysis.get("sentiment") or []
+    intent = analysis.get("intent") or {}
+    llm_fb = analysis.get("llm_feedback") or {}
 
     answer = (
             llm_fb.get("answer")
@@ -740,7 +754,7 @@ def _make_callback_payload_from_analysis(analysis: dict) -> dict:
         "question_topic": question,
         "answer": answer,
         "feedback": (llm_fb.get("feedback") or ""),
-        "summarization": "",
+        "summarization": (analysis.get("summarization") or "").strip(),
         "sentiment": _sentiment_scalar_series(sentiment),
         "intention": _intention_str(intent),
     }

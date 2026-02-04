@@ -25,20 +25,26 @@ class NLP:
     INTENT_MODEL = "aetin/roberta-interview-intent"
     SENTIMENT_MODEL = "aetin/kcbert-interview-sentiment-ex1"
 
+    # ✅ Summarization model (추가)
+    SUMMARIZATION_MODEL = "aetin/KoT5-summarization-mydata"
+    SUM_NUM_BEAMS = 1
+    SUM_MAX_INPUT_LENGTH = 512
+    SUM_MAX_NEW_TOKENS = 128
+    
     # sentiment chunking
-    SENT_MAX_TOKENS = 256
-    SENT_OVERLAP = 32
+    SENT_MAX_TOKENS = 32
+    SENT_OVERLAP = 8
 
     # intent filtering
-    INTENT_MIN_CHARS = 8
-    INTENT_SCORE_THRESHOLD = 0.55
+    INTENT_MIN_CHARS = 4
+    INTENT_SCORE_THRESHOLD = 0.4
 
     DEVICE = None
 
     SENTIMENT_ID2LABEL = {
-        0: "negative",
-        1: "neutral",
-        2: "positive",
+        0: "NEGATIVE",
+        1: "NEUTRAL",
+        2: "POSITIVE",
     }
 
     INTENT_LABEL_MAP = {
