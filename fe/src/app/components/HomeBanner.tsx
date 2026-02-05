@@ -18,7 +18,9 @@ export function HomeBanner() {
   };
 
   const handleBannerClick = () => {
-    if (currentSlide === 1) {
+    if (currentSlide === 0) {
+      navigateTo("lobby");
+    } else if (currentSlide === 1) {
       navigateTo("recruit-calendar");
     }
   };
@@ -28,17 +30,14 @@ export function HomeBanner() {
       <div className="max-w-6xl mx-auto px-6">
         <div
           onClick={handleBannerClick}
-          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center ${
-            currentSlide === 1 ? "cursor-pointer hover:shadow-lg" : ""
-          } ${
-            currentSlide === 0
-              ? "bg-gradient-to-r from-purple-400 via-pink-300 to-rose-200"
-              : "bg-gradient-to-r from-blue-400 via-blue-300 to-cyan-200"
-          }`}
+          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center cursor-pointer hover:shadow-lg ${currentSlide === 0
+            ? "bg-gradient-to-r from-purple-400 via-pink-300 to-rose-200"
+            : "bg-gradient-to-r from-blue-400 via-blue-300 to-cyan-200"
+            }`}
         >
           {/* Content Wrapper */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-6 w-full p-8 md:p-12">
-            
+
             {/* Slide 1: 이용 방법 */}
             {currentSlide === 0 && (
               <>
@@ -102,7 +101,7 @@ export function HomeBanner() {
                         <p className="text-gray-800 text-xs md:text-sm font-medium">네이버, 카카오 채용 시작!</p>
                       </div>
                       <div className="bg-white/90 backdrop-blur-sm rounded-2xl rounded-tr-sm px-4 py-2 shadow-md ml-auto text-right">
-                        <p className="text-gray-800 text-xs md:text-sm leading-tight">주요 기업 채용 일정이<br/>업데이트 되었어요! 📅</p>
+                        <p className="text-gray-800 text-xs md:text-sm leading-tight">주요 기업 채용 일정이<br />업데이트 되었어요! 📅</p>
                       </div>
                       <div className="bg-blue-500 rounded-2xl rounded-bl-sm px-4 py-2 shadow-md mr-auto">
                         <p className="text-white text-xs md:text-sm font-medium">실전 연습하고 합격 가자! 💪</p>
@@ -126,7 +125,7 @@ export function HomeBanner() {
             >
               <ChevronLeft className="size-4 md:size-5 text-gray-600" />
             </button>
-            
+
             <div className="flex items-center gap-1.5 px-1">
               {Array.from({ length: totalSlides }).map((_, index) => (
                 <button
@@ -135,15 +134,14 @@ export function HomeBanner() {
                     e.stopPropagation();
                     setCurrentSlide(index);
                   }}
-                  className={`text-xs md:text-sm transition-colors ${
-                    index === currentSlide ? "text-gray-900 font-bold" : "text-gray-400"
-                  }`}
+                  className={`text-xs md:text-sm transition-colors ${index === currentSlide ? "text-gray-900 font-bold" : "text-gray-400"
+                    }`}
                 >
                   {index + 1}
                 </button>
               ))}
             </div>
-            
+
             <button
               onClick={nextSlide}
               className="hover:bg-gray-100 rounded-full p-1 transition-colors"

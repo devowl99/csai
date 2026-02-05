@@ -21,6 +21,9 @@ export function NotificationDropdown() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
+  // 안 읽은 알림만 필터링
+  const unreadNotifications = notifications.filter((n) => !n.isRead);
+
   // Load notifications and Subscribe SSE
   useEffect(() => {
     if (!user) return;
@@ -59,8 +62,13 @@ export function NotificationDropdown() {
       await notificationService.markAsRead(id, user.id);
     } catch (error) {
       console.error("Failed to mark as read", error);
-      // 실패 시 롤백 로직이 필요하다면 여기에 추가 (현재는 생략)
-      // toast.error("읽음 처리에 실패했습니다.");
+
+      // 3. 실패 시 롤백 (다시 안 읽음으로 복구)
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: false } : n))
+      );
+
+      toast.error("읽음 처리에 실패했습니다. 네트워크 상태를 확인해주세요.");
     }
   };
 
@@ -97,13 +105,17 @@ export function NotificationDropdown() {
           toast.success(`${notification.userName}님의 신청을 거절했습니다.`);
           console.log(`${notification.userName}님의 참여 신청을 거절했습니다.`);
         }
+        // 승인/거절 성공 시 읽음 처리도 함께 수행
+        if (user) {
+          await notificationService.markAsRead(notification.id, user.id);
+        }
       } catch (error) {
         console.error("Failed to process join request:", error);
         toast.error("요청 처리에 실패했습니다.");
         return; // 실패 시 알림 삭제 안 함
       }
 
-      // 성공 시 알림 삭제
+      // 성공 시 알림 삭제 (목록에서 제거)
       handleDelete(notification.id);
       return;
     }
@@ -115,6 +127,7 @@ export function NotificationDropdown() {
       } else {
         navigateTo("mypage");
       }
+      if (user) await notificationService.markAsRead(notification.id, user.id);
       handleDelete(notification.id);
       setIsOpen(false);
       return;
@@ -124,8 +137,10 @@ export function NotificationDropdown() {
     if (notification.type === "join_approved") {
       if (notification.groupId) {
         setSelectedGroupId(notification.groupId);
-        navigateTo("group");
+        // NavigationContext에 의해 setSelectedGroupId 호출 시 자동으로 상세 페이지(/groups/:id)로 이동합니다.
+        // 따라서 별도의 navigateTo 호출은 필요하지 않습니다.
       }
+      if (user) await notificationService.markAsRead(notification.id, user.id);
       handleDelete(notification.id);
       setIsOpen(false);
       return;
@@ -133,6 +148,7 @@ export function NotificationDropdown() {
 
     if (notification.type === "join_rejected") {
       navigateTo("lobby");
+      if (user) await notificationService.markAsRead(notification.id, user.id);
       handleDelete(notification.id);
       setIsOpen(false);
       return;
@@ -156,23 +172,23 @@ export function NotificationDropdown() {
           <h3 className="font-bold text-lg">알림</h3>
         </div>
 
-        {notifications.length === 0 ? (
+        {unreadNotifications.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
             <Bell className="size-12 mx-auto mb-3 text-gray-300" />
-            <p className="text-sm">알림이 없습니다</p>
+            <p className="text-sm">새로운 알림이 없습니다</p>
           </div>
         ) : (
           <>
             <Tabs defaultValue="all" className="w-full">
               <TabsList className="w-full rounded-none border-b">
                 <TabsTrigger value="all" className="rounded-none flex-1">
-                  전체 ({notifications.length})
+                  안 읽음 ({unreadNotifications.length})
                 </TabsTrigger>
               </TabsList>
 
               <div className="max-h-[400px] overflow-y-auto">
                 <TabsContent value="all" className="m-0">
-                  {notifications.slice(0, 5).map((notification) => (
+                  {unreadNotifications.map((notification) => (
                     <NotificationItem
                       key={notification.id}
                       notification={notification}

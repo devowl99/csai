@@ -134,6 +134,7 @@ export function ChatProvider({ children }: ChatProviderProps) {
                     nickname: data.nickname || "System",
                     participants: data.participants ?? null,
                     timestamp: toIso(data.timestamp),
+                    content: data.content, // ✅ TOPIC_UPDATE, QUESTION_UPDATE를 위한 content 필드
                 } as SystemMessage;
             } else {
                 nextMsg = {

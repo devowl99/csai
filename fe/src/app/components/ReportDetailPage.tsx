@@ -13,27 +13,30 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle,
-  Bookmark,
-  Printer,
-  Calendar,
   MessageSquare,
   Bot,
   User,
-  Quote
+  Quote,
+  Users,
+  Clock,
+  FileText,
+  Target,
+  Smile,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { reportService } from "@/services/reportService";
-import type { ReportDetail, ReportStatus } from "@/types/api";
+import type { ReportDetail, ReportStatus, ReportChunk } from "@/types/api";
 
 export function ReportDetailPage() {
-  const { isLoggedIn } = useAuth();
   const { navigateTo } = useNavigation();
+  const { isLoggedIn } = useAuth();
   const { reportId } = useParams<{ reportId: string }>();
 
   const [report, setReport] = useState<ReportDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isScrapped, setIsScrapped] = useState(false);
-  const [isScrapLoading, setIsScrapLoading] = useState(false);
+  const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
 
   // 로그인 체크
   useEffect(() => {
@@ -64,47 +67,18 @@ export function ReportDetailPage() {
     loadReport();
   }, [reportId]);
 
-  // 스크랩 상태 로드
-  useEffect(() => {
-    if (!reportId || !isLoggedIn) return;
 
-    const loadScrapStatus = async () => {
-      try {
-        const scrapped = await reportService.checkScrapStatus(reportId);
-        setIsScrapped(scrapped);
-      } catch (error) {
-        console.error('Failed to check scrap status:', error);
-      }
-    };
 
-    loadScrapStatus();
-  }, [reportId, isLoggedIn]);
-
-  // 스크랩 토글 핸들러
-  const handleScrapToggle = async () => {
-    if (!reportId) return;
-
-    setIsScrapLoading(true);
-    try {
-      if (isScrapped) {
-        await reportService.unscrapReport(reportId);
-        toast.success('스크랩이 취소되었습니다.');
-        setIsScrapped(false);
+  const toggleCard = (chunkId: number) => {
+    setExpandedCards(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(chunkId)) {
+        newSet.delete(chunkId);
       } else {
-        await reportService.scrapReport(reportId);
-        toast.success('보고서를 스크랩했습니다.');
-        setIsScrapped(true);
+        newSet.add(chunkId);
       }
-    } catch (error) {
-      console.error('Failed to toggle scrap:', error);
-      toast.error('스크랩 처리 중 오류가 발생했습니다.');
-    } finally {
-      setIsScrapLoading(false);
-    }
-  };
-
-  const handlePrint = () => {
-    window.print();
+      return newSet;
+    });
   };
 
   const getStatusBadge = (status: ReportStatus) => {
@@ -116,6 +90,169 @@ export function ReportDetailPage() {
       case 'FAILED':
         return <Badge variant="destructive" className="gap-1.5 px-3 py-1"><AlertCircle className="size-3.5" />분석 실패</Badge>;
     }
+  };
+
+  // 감정 그래프 렌더링 (emotionScores: number[] 배열 처리)
+  const renderEmotionGraph = (emotionScores: number[]) => {
+    if (!emotionScores || emotionScores.length === 0) return null;
+
+    const width = 600;
+    const height = 200;
+    const padding = { top: 20, right: 20, bottom: 20, left: 80 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    // X축: 배열 인덱스 (0, 1, 2, ...)
+    const maxIndex = emotionScores.length - 1;
+    const minIndex = 0;
+
+    // Y축: confidence (-1 ~ 1)
+    const yMin = -1;
+    const yMax = 1;
+
+    // 좌표 변환 함수
+    const getX = (index: number) => {
+      if (maxIndex === 0) return graphWidth / 2;
+      return (index / maxIndex) * graphWidth;
+    };
+
+    const getY = (confidence: number) => {
+      return graphHeight - ((confidence - yMin) / (yMax - yMin)) * graphHeight;
+    };
+
+    // SVG Path 생성
+    const pathData = emotionScores
+      .map((confidence, index) => {
+        const x = getX(index);
+        const y = getY(confidence);
+        return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
+      })
+      .join(' ');
+
+    // 영역 채우기를 위한 Path
+    const areaPathData =
+      `M ${getX(0)} ${getY(0)} ` + // 시작점 (0에서 시작)
+      emotionScores.map((confidence, index) =>
+        `L ${getX(index)} ${getY(confidence)}`
+      ).join(' ') +
+      ` L ${getX(emotionScores.length - 1)} ${getY(0)} Z`; // 0으로 마감
+
+    return (
+      <div className="w-full overflow-x-auto">
+        <svg
+          width={width}
+          height={height}
+          className="mx-auto"
+          style={{ minWidth: '400px' }}
+        >
+          {/* 배경 영역 구분 (망설임, 차분함, 자신감) */}
+          <rect
+            x={padding.left}
+            y={padding.top}
+            width={graphWidth}
+            height={graphHeight / 2}
+            fill="#FEE2E2"
+            opacity={0.2}
+          />
+          <rect
+            x={padding.left}
+            y={padding.top + graphHeight / 2}
+            width={graphWidth}
+            height={graphHeight / 2}
+            fill="#DBEAFE"
+            opacity={0.2}
+          />
+
+          {/* Y축 기준선 */}
+          <line
+            x1={padding.left}
+            y1={padding.top + getY(1)}
+            x2={padding.left + graphWidth}
+            y2={padding.top + getY(1)}
+            stroke="#10B981"
+            strokeWidth={1}
+            strokeDasharray="4 2"
+            opacity={0.3}
+          />
+          <line
+            x1={padding.left}
+            y1={padding.top + getY(0)}
+            x2={padding.left + graphWidth}
+            y2={padding.top + getY(0)}
+            stroke="#6B7280"
+            strokeWidth={1.5}
+            strokeDasharray="4 2"
+            opacity={0.5}
+          />
+          <line
+            x1={padding.left}
+            y1={padding.top + getY(-1)}
+            x2={padding.left + graphWidth}
+            y2={padding.top + getY(-1)}
+            stroke="#EF4444"
+            strokeWidth={1}
+            strokeDasharray="4 2"
+            opacity={0.3}
+          />
+
+          {/* 영역 채우기 (그라데이션) */}
+          <defs>
+            <linearGradient id="emotion-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#10B981" stopOpacity={0.3} />
+              <stop offset="50%" stopColor="#6B7280" stopOpacity={0.1} />
+              <stop offset="100%" stopColor="#EF4444" stopOpacity={0.3} />
+            </linearGradient>
+          </defs>
+          <path
+            d={areaPathData}
+            fill="url(#emotion-gradient)"
+            transform={`translate(${padding.left}, ${padding.top})`}
+          />
+
+          {/* 메인 라인 */}
+          <path
+            d={pathData}
+            fill="none"
+            stroke="#4F46E5"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            transform={`translate(${padding.left}, ${padding.top})`}
+          />
+
+          {/* 데이터 포인트 제거 (점 표시 안함) */}
+
+          {/* Y축 라벨 */}
+          <text
+            x={padding.left - 10}
+            y={padding.top + getY(1)}
+            textAnchor="end"
+            alignmentBaseline="middle"
+            className="text-xs font-semibold fill-green-600"
+          >
+            자신감
+          </text>
+          <text
+            x={padding.left - 10}
+            y={padding.top + getY(0)}
+            textAnchor="end"
+            alignmentBaseline="middle"
+            className="text-xs font-semibold fill-gray-600"
+          >
+            차분함
+          </text>
+          <text
+            x={padding.left - 10}
+            y={padding.top + getY(-1)}
+            textAnchor="end"
+            alignmentBaseline="middle"
+            className="text-xs font-semibold fill-red-600"
+          >
+            망설임
+          </text>
+        </svg>
+      </div>
+    );
   };
 
   return (
@@ -163,45 +300,40 @@ export function ReportDetailPage() {
             <div className="print:w-full">
               {/* Header Section */}
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-8 print:mb-6">
-                <div>
+                <div className="flex-1">
                   <div className="flex items-center gap-3 mb-3">
                     {getStatusBadge(report.status)}
-                    <span className="text-sm text-gray-500 font-medium flex items-center gap-1.5">
-                      <Calendar className="size-3.5" />
-                      {new Date(report.createdAt).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
-                    </span>
                   </div>
-                  <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-2 tracking-tight">
-                    면접 분석 보고서
+                  <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-4 tracking-tight">
+                    화상 스터디 분석 보고서
                   </h1>
-                  <p className="text-gray-500 text-lg">
-                    AI가 분석한 면접 세션의 상세 리포트입니다.
-                  </p>
+
+                  {/* 메타 정보 */}
+                  <div className="space-y-2">
+                    {report.groupName && (
+                      <div className="flex items-center gap-2 text-gray-700">
+                        <Users className="size-5 text-blue-600" />
+                        <span className="font-semibold text-lg">{report.groupName}</span>
+                      </div>
+                    )}
+                    {report.createdAt && (
+                      <div className="flex items-center gap-2 text-gray-600">
+                        <Clock className="size-4" />
+                        <span className="text-sm">
+                          분석 생성: {new Date(report.createdAt).toLocaleDateString('ko-KR', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3 print:hidden">
-                  <Button
-                    variant="outline"
-                    className="gap-2"
-                    onClick={handlePrint}
-                  >
-                    <Printer className="size-4" />
-                    인쇄 / PDF 저장
-                  </Button>
-                  <Button
-                    variant={isScrapped ? "default" : "outline"}
-                    className={isScrapped ? "gap-2 bg-blue-600 hover:bg-blue-700" : "gap-2"}
-                    onClick={handleScrapToggle}
-                    disabled={isScrapLoading}
-                  >
-                    {isScrapLoading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Bookmark className={`size-4 ${isScrapped ? 'fill-current' : ''}`} />
-                    )}
-                    {isScrapped ? '스크랩됨' : '스크랩'}
-                  </Button>
-                </div>
+
               </div>
 
               {/* Summary Cards */}
@@ -218,7 +350,6 @@ export function ReportDetailPage() {
                       </div>
                     </div>
                   </Card>
-                  {/* duration 정보가 있다면 여기에 추가 가능 */}
                 </div>
               )}
 
@@ -227,7 +358,7 @@ export function ReportDetailPage() {
                 <Card className="p-10 text-center border-blue-200 bg-blue-50/50 mb-8">
                   <Loader2 className="size-10 animate-spin text-blue-600 mx-auto mb-4" />
                   <h3 className="font-bold text-xl text-blue-900 mb-2">보고서를 생성하고 있습니다</h3>
-                  <p className="text-blue-700">AI가 면접 내용을 정밀하게 분석 중입니다.<br />잠시만 기다려주시면 분석이 완료됩니다.</p>
+                  <p className="text-blue-700">AI가 화상 스터디 내용을 정밀하게 분석 중입니다.<br />잠시만 기다려주시면 분석이 완료됩니다.</p>
                 </Card>
               )}
 
@@ -239,63 +370,137 @@ export function ReportDetailPage() {
                 </Card>
               )}
 
-              {/* Chunks List */}
+              {/* Chunks List - Accordion Style */}
               {report.status === 'COMPLETED' && (
-                <div className="space-y-8">
-                  {report.chunks.map((chunk, index) => (
+                <div className="space-y-4">
+                  {report.chunks.map((chunk) => (
                     <div key={chunk.chunkId} className="break-inside-avoid">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="flex items-center justify-center size-8 rounded-full bg-gray-900 text-white font-bold text-sm">
-                          Q{chunk.order}
-                        </div>
-                        <h3 className="text-xl font-bold text-gray-900">
-                          {chunk.questionTopic}
-                        </h3>
-                      </div>
-
-                      <Card className="overflow-hidden border-gray-200 shadow-sm print:shadow-none print:border">
-                        {/* User Answer */}
-                        <div className="p-6 md:p-8 bg-white border-b border-gray-100">
-                          <div className="flex gap-4">
-                            <div className="flex-shrink-0 mt-1">
-                              <div className="size-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
-                                <User className="size-5 text-gray-500" />
-                              </div>
+                      <Card className="overflow-hidden border-gray-200 shadow-sm hover:shadow-md transition-shadow print:shadow-none print:border">
+                        {/* Card Header - Always Visible */}
+                        <button
+                          onClick={() => toggleCard(chunk.chunkId)}
+                          className="w-full p-6 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white hover:from-gray-100 hover:to-gray-50 transition-colors print:cursor-default print:hover:from-gray-50"
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center justify-center size-10 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-white font-bold text-sm shadow-md">
+                              Q{chunk.order}
                             </div>
-                            <div className="flex-1">
-                              <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1">
-                                <Quote className="size-3" />
-                                답변 내용
-                              </p>
-                              <div className="prose prose-gray max-w-none text-gray-800 leading-relaxed whitespace-pre-wrap">
-                                {chunk.answer}
-                              </div>
-                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 text-left">
+                              {chunk.questionTopic}
+                            </h3>
                           </div>
-                        </div>
-
-                        {/* AI Feedback */}
-                        <div className="p-6 md:p-8 bg-slate-50 relative overflow-hidden">
-                          {/* Decorative Background Icon */}
-                          <Bot className="absolute -right-6 -bottom-6 size-32 text-slate-100 opacity-50 rotate-12 pointer-events-none" />
-
-                          <div className="flex gap-4 relative z-10">
-                            <div className="flex-shrink-0 mt-1">
-                              <div className="size-10 rounded-full bg-blue-100 flex items-center justify-center border border-blue-200 shadow-sm">
-                                <Bot className="size-5 text-blue-600" />
-                              </div>
-                            </div>
-                            <div className="flex-1">
-                              <p className="text-xs font-bold text-blue-600 uppercase tracking-wide mb-2 flex items-center gap-1">
-                                <MessageSquare className="size-3" />
-                                AI 피드백
-                              </p>
-                              <div className="prose prose-blue max-w-none text-slate-800 leading-relaxed whitespace-pre-wrap">
-                                {chunk.feedback}
-                              </div>
-                            </div>
+                          <div className="print:hidden">
+                            {expandedCards.has(chunk.chunkId) ? (
+                              <ChevronUp className="size-5 text-gray-400" />
+                            ) : (
+                              <ChevronDown className="size-5 text-gray-400" />
+                            )}
                           </div>
-                        </div>
+                        </button>
+
+                        {/* Card Body - Expandable */}
+                        {(expandedCards.has(chunk.chunkId) || typeof window !== 'undefined' && window.matchMedia('print').matches) && (
+                          <div className="border-t border-gray-100">
+                            {/* User Answer */}
+                            <div className="p-6 md:p-8 bg-white border-b border-gray-100">
+                              <div className="flex gap-4">
+                                <div className="flex-shrink-0 mt-1">
+                                  <div className="size-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
+                                    <User className="size-5 text-gray-500" />
+                                  </div>
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1">
+                                    <Quote className="size-3" />
+                                    답변 내용
+                                  </p>
+                                  <div className="prose prose-gray max-w-none text-gray-800 leading-relaxed whitespace-pre-wrap">
+                                    {chunk.answer}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Summary */}
+                            {chunk.summary && (
+                              <div className="p-6 md:p-8 bg-amber-50/30 border-b border-gray-100">
+                                <div className="flex gap-4">
+                                  <div className="flex-shrink-0 mt-1">
+                                    <div className="size-10 rounded-full bg-amber-100 flex items-center justify-center border border-amber-200">
+                                      <FileText className="size-5 text-amber-600" />
+                                    </div>
+                                  </div>
+                                  <div className="flex-1">
+                                    <p className="text-xs font-bold text-amber-700 uppercase tracking-wide mb-2 flex items-center gap-1">
+                                      <FileText className="size-3" />
+                                      답변 요약
+                                    </p>
+                                    <p className="text-gray-800 leading-relaxed">{chunk.summary}</p>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* AI Feedback */}
+                            <div className="p-6 md:p-8 bg-slate-50 border-b border-gray-100 relative overflow-hidden">
+                              {/* Decorative Background Icon */}
+                              <Bot className="absolute -right-6 -bottom-6 size-32 text-slate-100 opacity-50 rotate-12 pointer-events-none" />
+
+                              <div className="flex gap-4 relative z-10">
+                                <div className="flex-shrink-0 mt-1">
+                                  <div className="size-10 rounded-full bg-blue-100 flex items-center justify-center border border-blue-200 shadow-sm">
+                                    <Bot className="size-5 text-blue-600" />
+                                  </div>
+                                </div>
+                                <div className="flex-1 space-y-4">
+                                  {/* 긍정 노트 (Intent) */}
+                                  {chunk.intent && (
+                                    <div className="mb-4">
+                                      <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide mb-2 flex items-center gap-1">
+                                        <Target className="size-3" />
+                                        긍정 노트
+                                      </p>
+                                      <p className="text-slate-700 leading-relaxed">{chunk.intent}</p>
+                                    </div>
+                                  )}
+
+                                  {/* AI 피드백 내용 */}
+                                  <div>
+                                    <p className="text-xs font-bold text-blue-600 uppercase tracking-wide mb-2 flex items-center gap-1">
+                                      <MessageSquare className="size-3" />
+                                      AI 피드백
+                                    </p>
+                                    <div className="prose prose-blue max-w-none text-slate-800 leading-relaxed whitespace-pre-wrap">
+                                      {chunk.feedback}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+
+
+                            {/* Emotion Graph */}
+                            {chunk.emotionScores && chunk.emotionScores.length > 0 && (
+                              <div className="p-6 md:p-8 bg-gradient-to-br from-indigo-50/30 to-pink-50/30">
+                                <div className="flex gap-4">
+                                  <div className="flex-shrink-0 mt-1">
+                                    <div className="size-10 rounded-full bg-gradient-to-br from-indigo-100 to-pink-100 flex items-center justify-center border border-indigo-200">
+                                      <Smile className="size-5 text-indigo-600" />
+                                    </div>
+                                  </div>
+                                  <div className="flex-1">
+                                    <p className="text-xs font-bold text-indigo-700 uppercase tracking-wide mb-4 flex items-center gap-1">
+                                      <Smile className="size-3" />
+                                      감정 분석 그래프
+                                    </p>
+                                    {renderEmotionGraph(chunk.emotionScores)}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </Card>
                     </div>
                   ))}

@@ -79,12 +79,29 @@ export function GroupDetailPage() {
 
   const members = group?.members || [];
   const isMember = isLoggedIn && user && members.some((member) =>
-    member.id === String(user.id) || member.id === user.id
+    member.id === String(user.id) || member.id === String(user.id)
   );
+  const isLeader = isLoggedIn && user && group?.createdById === user.id;
+
+  // 삭제 핸들러
+  const handleDeleteGroup = async () => {
+    if (!group) return;
+    const confirmed = window.confirm(`'${group.title}' 그룹을 삭제할까요? 되돌릴 수 없습니다.`);
+    if (!confirmed) return;
+
+    try {
+      await groupService.deleteGroup(group.id);
+      alert("그룹이 삭제되었습니다.");
+      navigateTo("lobby");
+    } catch (error) {
+      console.error("Failed to delete group: ", error);
+      alert("그룹 삭제에 실패했습니다.");
+    }
+  };
 
   const handleGenerateTopics = async () => {
     if (!group) return;
-    if (confirm("AI 면접 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+    if (confirm("AI 스터디 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
       try {
         await Promise.all([
           aiService.generateTopics(Number(group.id)),
@@ -108,7 +125,7 @@ export function GroupDetailPage() {
     }
 
     // 2. 새 세션 시작
-    if (confirm("새로운 면접 세션을 시작하시겠습니까?")) {
+    if (confirm("새로운 화상 스터디를 시작하시겠습니까?")) {
       try {
         const response = await sessionService.startSession(Number(group.id));
         toast.success("세션이 시작되었습니다.");
@@ -139,7 +156,7 @@ export function GroupDetailPage() {
     if (!group || !user) return;
 
     const currentUserMember = members.find(
-      (m) => m.id === String(user.id) || m.id === user.id
+      (m) => m.id === String(user.id) || m.id === String(user.id)
     );
 
     if (currentUserMember?.role === "leader") {
@@ -279,7 +296,7 @@ export function GroupDetailPage() {
                   <>
                     <Button size="lg" className="gap-2 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
                       <Video className="size-5" />
-                      면접 세션 시작
+                      화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
                       <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
@@ -363,6 +380,15 @@ export function GroupDetailPage() {
                 )}
 
                 {/* 그룹장 전용: 그룹 해체 등 추가 로직이 필요할 경우 여기에 버튼 배치 */}
+                {isLeader && (
+                  <Button
+                    variant="ghost"
+                    className="w-full h-12 rounded-xl font-bold bg-red-600 text-white shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 hover:text-white"
+                    onClick={handleDeleteGroup}
+                  >
+                    그룹 삭제하기
+                  </Button>
+                )}
               </Card>
             </div>
           </div>

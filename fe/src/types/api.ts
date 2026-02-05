@@ -203,19 +203,21 @@ export interface AIQuestion {
 export type ReportStatus = 'CREATING' | 'COMPLETED' | 'FAILED';
 
 export interface ReportChunk {
-    chunkId: number;
+    chunkId: number;          // Backend의 order를 chunkId로 사용 (질문 번호)
     order: number;
     questionTopic: string;
     answer: string;
     feedback: string;
+    summary?: string;         // 답변 요약
+    intent?: string;          // 질문과 답변의 의도 (BE: intention)
+    emotionScores?: number[]; // 감정 분석 점수 배열 (BE: sentiment, -1~1 범위)
 }
 
 export interface ReportDetail {
     reportId: number;
-    sessionId: number;
-    groupId: number;
+    groupName: string;        // 스터디 그룹 이름 (Backend에서 추가됨)
     status: ReportStatus;
-    createdAt: string;
+    createdAt: string;        // 보고서 생성 시간 (sessionStartTime 대체)
     chunks: ReportChunk[];
 }
 

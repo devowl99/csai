@@ -32,10 +32,10 @@ export function SessionEndDialog({
       <AlertDialogContent className="max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-xl">
-            면접 세션을 종료하시겠습니까?
+            화상 스터디를 종료하시겠습니까?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            세션을 종료하면 AI가 자동으로 면접 분석 보고서를 생성합니다.
+            세션을 종료하면 AI가 자동으로 화상 스터디 분석 보고서를 생성합니다.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

@@ -5,12 +5,14 @@ import { Card } from "@/app/components/ui/card";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { Group } from "@/types/api";
+import { CreateGroupDialog } from "./CreateGroupDialog";
 
 export function MyStudyCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { navigateTo } = useNavigation();
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const { navigateTo, setSelectedGroupId } = useNavigation();
 
   // 내가 참여한 그룹 데이터 로드
   useEffect(() => {
@@ -39,13 +41,13 @@ export function MyStudyCarousel() {
     setCurrentIndex((prev) => Math.min(maxIndex, prev + 1));
   };
 
-  const handleJoinSession = (groupId: string) => {
+  const handleGoToGroup = (groupId: string) => {
     // 세션이 활성화되어 있으면 바로 room으로, 아니면 prep으로
-    navigateTo("interview-prep", { groupId });
+    setSelectedGroupId(groupId);
   };
 
   const handleCreateStudy = () => {
-    navigateTo("lobby");
+    setIsCreateDialogOpen(true);
   };
 
   const visibleSlots = [];
@@ -142,7 +144,7 @@ export function MyStudyCarousel() {
                             </span>
                           </div>
                           <p className="text-sm text-green-700 font-bold">
-                            면접 세션 진행 중
+                            화상 스터디 진행 중
                           </p>
                         </div>
                       </div>
@@ -160,9 +162,9 @@ export function MyStudyCarousel() {
 
                   <Button
                     className="w-full mt-auto font-bold h-11"
-                    onClick={() => handleJoinSession(group.id)}
+                    onClick={() => handleGoToGroup(group.id)}
                   >
-                    {group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"}
+                    {"그룹 바로가기" /*group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"*/}
                   </Button>
                 </Card>
               ) : (
@@ -182,6 +184,10 @@ export function MyStudyCarousel() {
           ))}
         </div>
       </div>
+      <CreateGroupDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+      />
     </section>
   );
 }

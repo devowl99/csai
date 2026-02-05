@@ -34,7 +34,8 @@ public class NotificationController {
 
     @Operation(summary = "내 알림 목록 조회", description = "로그인한 사용자의 모든 알림을 최신순으로 조회합니다.")
     @GetMapping
-    public ResponseEntity<List<NotificationResponse>> getNotifications(@AuthenticationPrincipal UserDetails userDetails) {
+    public ResponseEntity<List<NotificationResponse>> getNotifications(
+            @AuthenticationPrincipal UserDetails userDetails) {
         Long userId = resolveUserId(userDetails);
         return ResponseEntity.ok(notificationService.getMyNotifications(userId));
     }
@@ -56,4 +57,3 @@ public class NotificationController {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 }
-
