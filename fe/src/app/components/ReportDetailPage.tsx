@@ -175,7 +175,7 @@ export function ReportDetailPage() {
                     면접 분석 보고서
                   </h1>
                   <p className="text-gray-500 text-lg">
-                    AI가 분석한 면접 세션의 상세 리포트입니다.
+                    AI가 분석한 화상 스터디의 상세 리포트입니다.
                   </p>
                 </div>
 

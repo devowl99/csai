@@ -142,7 +142,7 @@ export function MyStudyCarousel() {
                             </span>
                           </div>
                           <p className="text-sm text-green-700 font-bold">
-                            면접 세션 진행 중
+                            화상 스터디 진행 중
                           </p>
                         </div>
                       </div>
