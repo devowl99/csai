@@ -5,11 +5,13 @@ import { Card } from "@/app/components/ui/card";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { Group } from "@/types/api";
+import { CreateGroupDialog } from "./CreateGroupDialog";
 
 export function MyStudyCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { navigateTo, setSelectedGroupId } = useNavigation();
 
   // 내가 참여한 그룹 데이터 로드
@@ -45,7 +47,7 @@ export function MyStudyCarousel() {
   };
 
   const handleCreateStudy = () => {
-    navigateTo("lobby");
+    setIsCreateDialogOpen(true);
   };
 
   const visibleSlots = [];
@@ -182,6 +184,10 @@ export function MyStudyCarousel() {
           ))}
         </div>
       </div>
+      <CreateGroupDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+      />
     </section>
   );
 }

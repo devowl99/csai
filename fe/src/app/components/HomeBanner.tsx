@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
-import { CreateGroupDialog } from "./CreateGroupDialog";
 
 export function HomeBanner() {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { navigateTo } = useNavigation();
   const totalSlides = 2;
 
@@ -21,7 +19,7 @@ export function HomeBanner() {
 
   const handleBannerClick = () => {
     if (currentSlide === 0) {
-      setIsCreateDialogOpen(true);
+      navigateTo("lobby");
     } else if (currentSlide === 1) {
       navigateTo("recruit-calendar");
     }
@@ -154,10 +152,6 @@ export function HomeBanner() {
           </div>
         </div>
       </div>
-      <CreateGroupDialog
-        open={isCreateDialogOpen}
-        onOpenChange={setIsCreateDialogOpen}
-      />
     </section>
   );
 }
