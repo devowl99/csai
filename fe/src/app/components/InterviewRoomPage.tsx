@@ -285,9 +285,6 @@ export function InterviewRoomPage() {
         muted: boolean,
         videoOn: boolean
     ) => {
-      // ✅ 로컬은 무시 (로컬 UI는 버튼/로컬 상태가 관리)
-      if (participantIdentity === currentUserIdStr) return;
-
       setParticipants((prev) =>
           prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
       );
@@ -305,31 +302,39 @@ export function InterviewRoomPage() {
   }, [currentUserIdStr, messages, chatParticipants]);
 
   /**
-   * ✅ stream 매칭: identity 기반 (stream만 업데이트, isVideoOn은 건드리지 않음)
-   * - 로컬의 비디오 on/off는 로컬 버튼 상태가 단일 진실
-   * - 원격의 비디오 on/off는 LiveKit 상태 이벤트가 단일 진실
-   * - stream은 stream대로 "연결/해제"만 반영
+   * ✅ stream 매칭: identity 기반
    */
   useEffect(() => {
     if (participants.length === 0) return;
 
     setParticipants((prev) => {
-      let hasChanges = false;
-      const next = prev.map((p) => {
-        const nextStream = p.id === currentUserIdStr ? localStream : (remoteStreams.get(p.id) ?? null);
-        
-        // stream이 실제로 변경된 경우에만 업데이트 (isVideoOn은 건드리지 않음)
-        if (p.stream !== nextStream) {
-          hasChanges = true;
-          return { ...p, stream: nextStream };
+      const next = [...prev];
+
+      // local
+      const localIdx = next.findIndex((p) => p.id === currentUserIdStr);
+      if (localIdx !== -1) {
+        next[localIdx] = {
+          ...next[localIdx],
+          stream: localStream,
+          isVideoOn: !!localStream,
+        };
+      }
+
+      // remote
+      next.forEach((p, idx) => {
+        if (p.id !== currentUserIdStr) {
+          const stream = remoteStreams.get(p.id);
+          next[idx] = {
+            ...p,
+            stream: stream || null,
+            isVideoOn: !!stream,
+          };
         }
-        return p;
       });
 
-      // 실제로 변경사항이 있을 때만 새 배열 반환 (참조 동일성 유지)
-      return hasChanges ? next : prev;
+      return next;
     });
-  }, [localStream, remoteStreams, currentUserIdStr]);
+  }, [localStream, remoteStreams, currentUserIdStr, participants.length]);
 
   /**
    * ✅ END 메시지 처리: 세션 종료되면 자동 나가기 + STT 정리

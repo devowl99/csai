@@ -44,20 +44,6 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
                 return newMap;
             });
         });
-
-        // ✅ 로컬 stream 업데이트 콜백 등록
-        webrtcService.onLocalStream((stream) => {
-            setLocalStream((prev) => {
-                // 이전 stream의 track 정리
-                if (prev) {
-                    prev.getTracks().forEach((track) => {
-                        // 다른 곳에서 사용 중이 아닐 수 있으므로 주의
-                        // 하지만 새로운 stream이 생성되었으므로 이전 stream은 정리
-                    });
-                }
-                return stream;
-            });
-        });
     }, []);
 
     const joinRoom = useCallback(

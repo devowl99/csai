@@ -81,6 +81,23 @@ export function GroupDetailPage() {
   const isMember = isLoggedIn && user && members.some((member) =>
     member.id === String(user.id) || member.id === String(user.id)
   );
+  const isLeader = isLoggedIn && user && group?.createdById === user.id;
+
+  // 삭제 핸들러
+  const handleDeleteGroup = async () => {
+    if (!group) return;
+    const confirmed = window.confirm(`'${group.title}' 그룹을 삭제할까요? 되돌릴 수 없습니다.`);
+    if (!confirmed) return;
+
+    try {
+      await groupService.deleteGroup(group.id);
+      alert("그룹이 삭제되었습니다.");
+      navigateTo("lobby");
+    } catch (error) {
+      console.error("Failed to delete group: ", error);
+      alert("그룹 삭제에 실패했습니다.");
+    }
+  };
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -363,6 +380,15 @@ export function GroupDetailPage() {
                 )}
 
                 {/* 그룹장 전용: 그룹 해체 등 추가 로직이 필요할 경우 여기에 버튼 배치 */}
+                {isLeader && (
+                  <Button
+                    variant="ghost"
+                    className="w-full h-12 rounded-xl font-bold bg-red-600 text-white shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
+                    onClick={handleDeleteGroup}
+                  >
+                    그룹 삭제하기
+                  </Button>
+                )}
               </Card>
             </div>
           </div>

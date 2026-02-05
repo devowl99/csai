@@ -91,9 +91,9 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
         return (
             <div className="text-center my-2">
                 <span className={`text-xs px-3 py-1 rounded-full inline-flex items-center gap-1 ${isError
-                        ? "text-red-400 bg-red-900/30"
-                        : "text-gray-400 bg-gray-700"
-                    }`}>
+                    ? "text-red-400 bg-red-900/30"
+                    : "text-gray-400 bg-gray-700"
+                }`}>
                     {isError && <AlertCircle className="size-3" />}
                     {isEnter && `${msg.nickname}님이 입장했습니다.`}
                     {isLeave && `${msg.nickname}님이 퇴장했습니다.`}
@@ -159,7 +159,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                     // 일반 채팅 메시지
                                     <div
                                         className={`flex gap-2 ${msg.userId === user?.id ? "flex-row-reverse" : ""
-                                            }`}
+                                        }`}
                                     >
                                         <Avatar className="size-8 flex-shrink-0">
                                             <AvatarFallback className="text-xs">
@@ -168,7 +168,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                         </Avatar>
                                         <div
                                             className={`flex flex-col ${msg.userId === user?.id ? "items-end" : "items-start"
-                                                }`}
+                                            }`}
                                         >
                                             <div className="flex items-center gap-2 mb-1">
                                                 <span className="text-xs font-medium text-gray-300">
@@ -183,9 +183,9 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                             </div>
                                             <div
                                                 className={`px-3 py-2 rounded-lg max-w-xs ${msg.userId === user?.id
-                                                        ? "bg-blue-600 text-white"
-                                                        : "bg-gray-700 text-gray-100"
-                                                    }`}
+                                                    ? "bg-blue-600 text-white"
+                                                    : "bg-gray-700 text-gray-100"
+                                                }`}
                                             >
                                                 <p className="text-sm whitespace-pre-wrap break-words">
                                                     {msg.content}
