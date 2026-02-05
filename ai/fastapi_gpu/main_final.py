@@ -464,13 +464,13 @@ def _silence_feedback(ratio: float) -> tuple[str, str]:
     """
     r = max(0.0, min(1.0, float(ratio)))
 
-    if r <= 0.15:
+    if r <= 0.10:
         label = "매우 매끄러움"
         msg = f"답변 구간의 침묵 비율이 {r*100:.0f}%로 낮아서 흐름이 매끄러웠어요."
-    elif r <= 0.30:
+    elif r <= 0.15:
         label = "대체로 안정적"
         msg = f"답변 구간의 침묵 비율이 {r*100:.0f}%로 무난했어요. 생각 정리 구간은 좋지만, 핵심 문장은 더 또렷하게 시작해보세요."
-    elif r <= 0.45:
+    elif r <= 0.35:
         label = "다소 끊김"
         msg = f"답변 구간의 침묵 비율이 {r*100:.0f}%로 다소 높았어요. 결론을 먼저 말하고(1문장), 근거를 2~3개로 이어가면 끊김이 줄어요."
     else:
@@ -592,7 +592,7 @@ async def _run_analyze_job(job_id: str, group_id: int, session_id: int, order: i
             json.dump(callback_payload, f, ensure_ascii=False, indent=2)
 
         print("\n========== ANALYZE RESULT ==========")
-        pprint(callback_payload)
+        # pprint(callback_payload)
         print("====================================\n")
 
     except asyncio.TimeoutError:
