@@ -79,7 +79,7 @@ export function GroupDetailPage() {
 
   const members = group?.members || [];
   const isMember = isLoggedIn && user && members.some((member) =>
-    member.id === String(user.id) || member.id === user.id
+    member.id === String(user.id) || member.id === String(user.id)
   );
 
   const handleGenerateTopics = async () => {
@@ -139,7 +139,7 @@ export function GroupDetailPage() {
     if (!group || !user) return;
 
     const currentUserMember = members.find(
-      (m) => m.id === String(user.id) || m.id === user.id
+      (m) => m.id === String(user.id) || m.id === String(user.id)
     );
 
     if (currentUserMember?.role === "leader") {

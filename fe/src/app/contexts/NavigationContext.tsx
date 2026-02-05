@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useCallback, ReactNode, useEffect } from "react";
 import { useNavigate, useLocation, useParams, matchPath } from "react-router-dom";
 
 type Page = "home" | "lobby" | "group" | "mypage" | "signup" | "interview" | "generating" | "recruit-calendar" | "notifications" | "interview-prep" | "report";
@@ -16,6 +16,10 @@ const NavigationContext = createContext<NavigationContextType | undefined>(undef
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   // 1. URL로부터 현재 ID들을 추출 (useState를 대체)
   // /groups/:id, /interview/:id/prep 등 다양한 경로에서 id 추출
@@ -48,7 +52,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   // 3. 기존 인터페이스 유지: navigateTo
   const navigateTo = useCallback((page: Page) => {
-    window.scrollTo(0, 0);
+    // window.scrollTo(0, 0);
     switch (page) {
       case "home": navigate("/"); break;
       case "lobby": navigate("/lobby"); break;
