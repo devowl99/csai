@@ -28,6 +28,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     const { messages, participants, isConnected, sendMessage, connect } = useChat();
     const [newMessage, setNewMessage] = useState("");
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
 
     // 세션 연결은 webrtcService에서 처리하므로 여기서는 연결하지 않음
     // webrtcService.joinRoom()이 호출되면 자동으로 채팅 연결됨
@@ -39,13 +40,17 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     //     }
     // }, [sessionId]);
 
-    // 컴포넌트가 마운트될 때 (채팅창이 열릴 때) 즉시 맨 아래로 이동 (애니메이션 없음)
+    // 컴포넌트가 마운트될 때 (채팅창이 열릴 때) 처음부터 맨 아래 위치에서 시작
     useEffect(() => {
         const timeoutId = setTimeout(() => {
-            if (messagesEndRef.current) {
-                messagesEndRef.current.scrollIntoView({ behavior: 'auto' }); // 즉시 이동
+            // ScrollArea의 Viewport를 찾아서 scrollTop을 최대값으로 설정
+            if (scrollContainerRef.current) {
+                const viewport = scrollContainerRef.current.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
+                if (viewport) {
+                    viewport.scrollTop = viewport.scrollHeight;
+                }
             }
-        }, 100);
+        }, 50); // 짧은 지연으로 DOM 렌더링 완료 보장
 
         return () => clearTimeout(timeoutId);
     }, []); // 마운트 시 한 번만 실행
@@ -143,7 +148,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-hidden">
                 <ScrollArea className="h-full">
                     <div className="p-4 space-y-4">
                         {messages.map((msg, index) => (
