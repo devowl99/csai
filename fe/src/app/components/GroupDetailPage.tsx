@@ -383,7 +383,7 @@ export function GroupDetailPage() {
                 {isLeader && (
                   <Button
                     variant="ghost"
-                    className="w-full h-12 rounded-xl font-bold bg-red-600 text-white shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
+                    className="w-full h-12 rounded-xl font-bold bg-red-600 text-white shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 hover:text-white"
                     onClick={handleDeleteGroup}
                   >
                     그룹 삭제하기
