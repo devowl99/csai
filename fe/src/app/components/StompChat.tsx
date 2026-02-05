@@ -94,7 +94,9 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
             <div className="text-center my-2">
                 <span className={`text-xs px-3 py-1 rounded-full inline-flex items-center gap-1 ${isError
                     ? "text-red-400 bg-red-900/30"
-                    : isTopicUpdate || isQuestionUpdate
+                    : isTopicUpdate
+                    ? "text-red-400 bg-red-900/30"
+                    : isQuestionUpdate
                     ? "text-blue-400 bg-blue-900/30"
                     : "text-gray-400 bg-gray-700"
                 }`}>
