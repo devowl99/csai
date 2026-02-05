@@ -29,10 +29,10 @@ class NLP:
     SUMMARIZATION_MODEL = "aetin/KoT5-summarization-mydata"
     SUM_NUM_BEAMS = 1
     SUM_MAX_INPUT_LENGTH = 512
-    SUM_MAX_NEW_TOKENS = 128
+    SUM_MAX_NEW_TOKENS = 192
     
     # sentiment chunking
-    SENT_MAX_TOKENS = 32
+    SENT_MAX_TOKENS = 24
     SENT_OVERLAP = 8
 
     # intent filtering
