@@ -92,9 +92,9 @@ export function ReportDetailPage() {
     }
   };
 
-  // 감정 그래프 렌더링 (chunk별 감정 수치)
-  const renderEmotionGraph = (chunk: ReportChunk) => {
-    if (!chunk.emotionScores || chunk.emotionScores.length === 0) return null;
+  // 감정 그래프 렌더링 (emotionScores: number[] 배열 처리)
+  const renderEmotionGraph = (emotionScores: number[]) => {
+    if (!emotionScores || emotionScores.length === 0) return null;
 
     const width = 600;
     const height = 200;
@@ -102,18 +102,18 @@ export function ReportDetailPage() {
     const graphWidth = width - padding.left - padding.right;
     const graphHeight = height - padding.top - padding.bottom;
 
-    // X축: chunkIndex (0, 1, 2, ...)
-    const maxIndex = Math.max(...chunk.emotionScores.map(s => s.chunkIndex));
-    const minIndex = Math.min(...chunk.emotionScores.map(s => s.chunkIndex));
+    // X축: 배열 인덱스 (0, 1, 2, ...)
+    const maxIndex = emotionScores.length - 1;
+    const minIndex = 0;
 
     // Y축: confidence (-1 ~ 1)
     const yMin = -1;
     const yMax = 1;
 
     // 좌표 변환 함수
-    const getX = (chunkIndex: number) => {
-      if (maxIndex === minIndex) return graphWidth / 2;
-      return ((chunkIndex - minIndex) / (maxIndex - minIndex)) * graphWidth;
+    const getX = (index: number) => {
+      if (maxIndex === 0) return graphWidth / 2;
+      return (index / maxIndex) * graphWidth;
     };
 
     const getY = (confidence: number) => {
@@ -121,21 +121,21 @@ export function ReportDetailPage() {
     };
 
     // SVG Path 생성
-    const pathData = chunk.emotionScores
-      .map((score, index) => {
-        const x = getX(score.chunkIndex);
-        const y = getY(score.confidence);
+    const pathData = emotionScores
+      .map((confidence, index) => {
+        const x = getX(index);
+        const y = getY(confidence);
         return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
       .join(' ');
 
     // 영역 채우기를 위한 Path
     const areaPathData =
-      `M ${getX(chunk.emotionScores[0].chunkIndex)} ${getY(0)} ` + // 시작점 (0에서 시작)
-      chunk.emotionScores.map(score =>
-        `L ${getX(score.chunkIndex)} ${getY(score.confidence)}`
+      `M ${getX(0)} ${getY(0)} ` + // 시작점 (0에서 시작)
+      emotionScores.map((confidence, index) =>
+        `L ${getX(index)} ${getY(confidence)}`
       ).join(' ') +
-      ` L ${getX(chunk.emotionScores[chunk.emotionScores.length - 1].chunkIndex)} ${getY(0)} Z`; // 0으로 마감
+      ` L ${getX(emotionScores.length - 1)} ${getY(0)} Z`; // 0으로 마감
 
     return (
       <div className="w-full overflow-x-auto">
@@ -197,7 +197,7 @@ export function ReportDetailPage() {
 
           {/* 영역 채우기 (그라데이션) */}
           <defs>
-            <linearGradient id={`gradient-${chunk.chunkId}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id="emotion-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#10B981" stopOpacity={0.3} />
               <stop offset="50%" stopColor="#6B7280" stopOpacity={0.1} />
               <stop offset="100%" stopColor="#EF4444" stopOpacity={0.3} />
@@ -205,7 +205,7 @@ export function ReportDetailPage() {
           </defs>
           <path
             d={areaPathData}
-            fill={`url(#gradient-${chunk.chunkId})`}
+            fill="url(#emotion-gradient)"
             transform={`translate(${padding.left}, ${padding.top})`}
           />
 
@@ -220,18 +220,7 @@ export function ReportDetailPage() {
             transform={`translate(${padding.left}, ${padding.top})`}
           />
 
-          {/* 데이터 포인트 */}
-          {chunk.emotionScores.map((score, index) => (
-            <circle
-              key={index}
-              cx={padding.left + getX(score.chunkIndex)}
-              cy={padding.top + getY(score.confidence)}
-              r={4}
-              fill="#4F46E5"
-              stroke="white"
-              strokeWidth={2}
-            />
-          ))}
+          {/* 데이터 포인트 제거 (점 표시 안함) */}
 
           {/* Y축 라벨 */}
           <text
@@ -327,11 +316,11 @@ export function ReportDetailPage() {
                         <span className="font-semibold text-lg">{report.groupName}</span>
                       </div>
                     )}
-                    {report.sessionStartTime && (
+                    {report.createdAt && (
                       <div className="flex items-center gap-2 text-gray-600">
                         <Clock className="size-4" />
                         <span className="text-sm">
-                          세션 시작: {new Date(report.sessionStartTime).toLocaleDateString('ko-KR', {
+                          분석 생성: {new Date(report.createdAt).toLocaleDateString('ko-KR', {
                             year: 'numeric',
                             month: 'long',
                             day: 'numeric',
@@ -505,7 +494,7 @@ export function ReportDetailPage() {
                                       <Smile className="size-3" />
                                       감정 분석 그래프
                                     </p>
-                                    {renderEmotionGraph(chunk)}
+                                    {renderEmotionGraph(chunk.emotionScores)}
                                   </div>
                                 </div>
                               </div>
