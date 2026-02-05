@@ -116,7 +116,7 @@ export function InterviewChat({ onClose, participants }: InterviewChatProps) {
                             <div className="flex items-center gap-1 mb-2">
                               <Sparkles className="size-3 text-purple-400" />
                               <span className="text-xs font-semibold text-purple-400">
-                                추천 면접 주제
+                                추천 스터디 주제
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-2">

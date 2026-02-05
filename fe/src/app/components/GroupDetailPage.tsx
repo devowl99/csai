@@ -101,7 +101,7 @@ export function GroupDetailPage() {
 
   const handleGenerateTopics = async () => {
     if (!group) return;
-    if (confirm("AI 면접 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+    if (confirm("AI 스터디 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
       try {
         await Promise.all([
           aiService.generateTopics(Number(group.id)),
