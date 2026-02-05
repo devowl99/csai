@@ -9,5 +9,7 @@ public record ReportChunkResponse(
         String summary,
         String feedback,
         List<Double> sentiment,
-        String intention
+        String intention,
+        String pause,
+        String silence
 ) {}
