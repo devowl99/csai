@@ -156,6 +156,7 @@ export const groupService = {
             currentMembers: response.currentMemberCount,
             maxMembers: response.maxMembers,
             createdBy: response.leader.nickname,
+            createdById: response.leader.userId,
             createdAt: response.createdAt,
             status: response.recruiting ? "recruiting" : "full",
             hasActiveSession: false, // 백엔드 미구현
