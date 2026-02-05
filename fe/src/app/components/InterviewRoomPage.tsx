@@ -302,39 +302,44 @@ export function InterviewRoomPage() {
   }, [currentUserIdStr, messages, chatParticipants]);
 
   /**
-   * ✅ stream 매칭: identity 기반
+   * ✅ stream 매칭: identity 기반 (최적화: stream이 실제로 변경될 때만 업데이트)
    */
   useEffect(() => {
     if (participants.length === 0) return;
 
     setParticipants((prev) => {
-      const next = [...prev];
-
-      // local
-      const localIdx = next.findIndex((p) => p.id === currentUserIdStr);
-      if (localIdx !== -1) {
-        next[localIdx] = {
-          ...next[localIdx],
-          stream: localStream,
-          isVideoOn: !!localStream,
-        };
-      }
-
-      // remote
-      next.forEach((p, idx) => {
-        if (p.id !== currentUserIdStr) {
+      let hasChanges = false;
+      const next = prev.map((p) => {
+        if (p.id === currentUserIdStr) {
+          // local stream이 실제로 변경된 경우에만 업데이트
+          if (p.stream !== localStream || p.isVideoOn !== !!localStream) {
+            hasChanges = true;
+            return {
+              ...p,
+              stream: localStream,
+              isVideoOn: !!localStream,
+            };
+          }
+          return p;
+        } else {
+          // remote stream이 실제로 변경된 경우에만 업데이트
           const stream = remoteStreams.get(p.id);
-          next[idx] = {
-            ...p,
-            stream: stream || null,
-            isVideoOn: !!stream,
-          };
+          if (p.stream !== stream || p.isVideoOn !== !!stream) {
+            hasChanges = true;
+            return {
+              ...p,
+              stream: stream || null,
+              isVideoOn: !!stream,
+            };
+          }
+          return p;
         }
       });
 
-      return next;
+      // 실제로 변경사항이 있을 때만 새 배열 반환 (참조 동일성 유지)
+      return hasChanges ? next : prev;
     });
-  }, [localStream, remoteStreams, currentUserIdStr, participants.length]);
+  }, [localStream, remoteStreams, currentUserIdStr]); // participants.length 제거
 
   /**
    * ✅ END 메시지 처리: 세션 종료되면 자동 나가기 + STT 정리
