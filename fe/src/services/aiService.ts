@@ -64,12 +64,17 @@ export const aiService = {
      * @returns WebSocket 객체
      */
     connectSTT(roomId: string, participantId: string): WebSocket {
-        const baseUrl = config.api.aiUrl; // 예: https://xxxx.ngrok-free.app
+        const baseUrl = config.api.aiUrl; // Jenkins에서 주입된 ngrok 주소
+        if (!baseUrl) {
+            throw new Error("AI Server URL(VITE_AI_API_URL) is not defined.");
+        }
     
         // http(s)를 ws(s)로 변환
         const wsBase = baseUrl.replace(/^http/, 'ws'); 
+        // 서버 websocket_endpoint의 query_params.get 이름과 일치시킴
         const url = `${wsBase}/ws/stt?groupId=${roomId}&sessionId=${participantId}`;
         
+        console.log(`[aiService] Connecting to STT: ${url}`);
         return new WebSocket(url);
     },
 
