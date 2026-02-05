@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -21,7 +23,10 @@ public class NotificationResponse {
     private String senderName;
     private NotificationType notiType;
     private String message;
+
+    @JsonProperty("isRead")
     private boolean isRead;
+
     private Long requestId;
     private Long groupId;
     private Long reportId;
