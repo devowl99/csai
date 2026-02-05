@@ -45,9 +45,7 @@ public class NotificationController {
     public ResponseEntity<Void> markAsRead(@PathVariable Long id, @AuthenticationPrincipal UserDetails userDetails) {
         Long userId = resolveUserId(userDetails);
         notificationService.markAsRead(id, userId);
-        return ResponseEntity.ok()
-                .header("X-Fix-Applied", "true") // 배포 확인용 헤더
-                .build();
+        return ResponseEntity.ok().build();
     }
 
     private Long resolveUserId(UserDetails userDetails) {
