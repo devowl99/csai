@@ -5,7 +5,7 @@ import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { Footer } from "@/app/components/Footer";
 import { CreateGroupDialog } from "@/app/components/CreateGroupDialog";
-import { GroupCard, Group } from "@/app/components/GroupCard";
+import { GroupCard } from "@/app/components/GroupCard";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { useGroups } from "@/app/contexts/GroupContext";
 import { useNavigation } from "@/app/contexts/NavigationContext";
@@ -93,7 +93,7 @@ export function LobbyPage() {
     alert("그룹이 생성되었습니다!");
   };
 
-  const handleJoinRequest = async (groupId: string) => {
+  const handleJoinRequest = async (groupId: string, groupTitle: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
       return;
@@ -106,7 +106,7 @@ export function LobbyPage() {
       const updatedMyGroups = await groupService.getUserGroups();
       setJoinedGroupIds(new Set(updatedMyGroups.map(g => g.id)));
 
-      alert("그룹에 참여했습니다!");
+      alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
     } catch (error: any) {
       console.error("Failed to join group:", error);
       alert(error.message || "그룹 참여 중 오류가 발생했습니다.");

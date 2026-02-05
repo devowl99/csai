@@ -37,12 +37,12 @@ export function StudyPreview() {
     setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
   };
 
-  const handleJoinRequest = (groupId: string) => {
+  const handleJoinRequest = (groupId: string, groupTitle: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
       return;
     }
-    alert(`그룹 ${groupId}에 참여 신청했습니다.`);
+    alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
   };
 
   const handleSignupClick = () => {

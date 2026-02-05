@@ -6,17 +6,17 @@ import { Button } from "@/app/components/ui/button";
 import { Users, User, UserPlus } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 
+import { cn } from "@/lib/utils";
 import { Group } from "@/types/api";
 
 interface GroupCardProps {
   group: Group;
-  onJoinRequest: (groupId: string) => void;
+  onJoinRequest: (groupId: string, groupTitle: string) => void;
   isLoggedIn: boolean;
   onLoginRequired?: () => void;
 }
 
 export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
-  const { setSelectedGroupId } = useNavigation();
 
   const getStatusBadge = () => {
     switch (group.status) {
@@ -63,13 +63,13 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       return;
     }
 
-    onJoinRequest(group.id);
+    onJoinRequest(group.id, group.title);
   };
 
   return (
     <Card
       data-card
-      className="p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col group"
+      className="p-6 hover:shadow-xl transition-all duration-300 flex flex-col group"
     >
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex-1 min-w-0">
@@ -94,14 +94,19 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
       {/* 하단 정보 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t mt-auto">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
-          <div className="flex items-center gap-1 whitespace-nowrap">
-            <User className="size-4 flex-shrink-0" />
-            <span className="truncate max-w-[120px]">{group.createdBy}</span>
+          {/* 그룹장 표시부 */}
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <User className="size-4 text-gray-400 flex-shrink-0" />
+            <span className="truncate max-w-[100px] font-medium">{group.createdBy}</span>
           </div>
-          <div className="flex items-center gap-1 whitespace-nowrap">
-            <Users className="size-4 flex-shrink-0" />
-            <span>
-              {group.currentMembers}/{group.maxMembers}명
+          
+          {/* [UI 버그 수정] 참여자 인원수 표시부 */}
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <Users className="size-4 text-blue-500 flex-shrink-0" />
+            <span className="font-semibold text-gray-700">
+              {group.currentMembers}
+              <span className="text-gray-400 font-normal mx-0.5">/</span>
+              {group.maxMembers}명
             </span>
           </div>
         </div>
@@ -110,7 +115,11 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
           size="sm"
           disabled={isFull || isInProgress}
           onClick={handleJoinClick}
-          className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto hover:scale-105 active:scale-95 transition-transform"
+          className={cn(
+            "gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all",
+            // 활성화 상태일 때만 손가락 모양 커서와 호버 효과 적용
+            isFull || isInProgress ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95"
+          )}
         >
           <UserPlus className="size-4" />
           {isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
