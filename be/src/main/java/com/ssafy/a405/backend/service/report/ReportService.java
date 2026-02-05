@@ -137,7 +137,9 @@ public class ReportService {
                 chunk.getSummary(),
                 chunk.getFeedback(),
                 parseSentiment(chunk.getSentiment()),
-                chunk.getIntention()
+                chunk.getIntention(),
+                chunk.getPause(),
+                chunk.getSilence()
         );
     }
 
