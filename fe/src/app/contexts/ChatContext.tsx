@@ -1,11 +1,20 @@
 /**
  * STOMP 채팅 Context
- * 채팅 상태 관리 및 Hook 제공
+ * - 재입장 ENTER 메시지 누락 방지
+ * - 늦게 입장한 참가자 닉네임 안정화
  */
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { webrtcService } from '@/services/webrtcService';
-import { Message, isSystemMessage, SystemMessage, ChatMessage } from '@/types/chat';
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    ReactNode,
+} from "react";
+import { webrtcService } from "@/services/webrtcService";
+import { Message, isSystemMessage, SystemMessage, ChatMessage } from "@/types/chat";
 
 /**
  * 참가자 정보
@@ -15,12 +24,9 @@ export interface ChatParticipant {
     nickname: string;
 }
 
-/**
- * 채팅 Context 타입
- */
 interface ChatContextType {
     messages: Message[];
-    participants: ChatParticipant[]; // 통합된 참가자 정보
+    participants: ChatParticipant[];
     isConnected: boolean;
     sendMessage: (content: string) => void;
     connect: (sessionId: number) => Promise<void>;
@@ -29,253 +35,241 @@ interface ChatContextType {
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
-/**
- * 채팅 Provider Props
- */
 interface ChatProviderProps {
     children: ReactNode;
 }
 
+/* ---------------- utils ---------------- */
+
+function toIso(ts?: any): string {
+    if (!ts) return new Date().toISOString();
+    if (typeof ts === "string") return ts;
+    try {
+        return new Date(ts).toISOString();
+    } catch {
+        return new Date().toISOString();
+    }
+}
+
+function toMs(iso: string): number {
+    const t = new Date(iso).getTime();
+    return Number.isFinite(t) ? t : Date.now();
+}
+
 /**
- * STOMP 채팅 기능을 제공하는 Provider
- *
- * @example
- * <ChatProvider>
- *   <InterviewRoom />
- * </ChatProvider>
+ * ✅ 중복 판정 규칙
+ * - ENTER / LEAVE: 같은 유저, 같은 타입, 같은 세션에서
+ *   "1초 이내"에 완전히 동일한 이벤트만 중복으로 판단
+ * - 재입장은 허용되어야 하므로 timestamp 없는 중복 제거 ❌
  */
+function isDuplicateMessage(prev: Message[], next: Message): boolean {
+    const recent = prev.slice(Math.max(0, prev.length - 50));
+    const nextTs = toMs(next.timestamp);
+
+    for (const m of recent) {
+        // system ↔ system
+        if (isSystemMessage(m) && isSystemMessage(next)) {
+            if (m.type !== next.type) continue;
+            if (m.sessionId !== next.sessionId) continue;
+            if ((m.userId ?? null) !== (next.userId ?? null)) continue;
+
+            const dt = Math.abs(toMs(m.timestamp) - nextTs);
+            if (dt < 1000) return true;
+        }
+
+        // chat ↔ chat
+        if (!isSystemMessage(m) && !isSystemMessage(next)) {
+            if (m.sessionId !== next.sessionId) continue;
+            if (m.userId !== next.userId) continue;
+            if (m.content !== next.content) continue;
+
+            const dt = Math.abs(toMs(m.timestamp) - nextTs);
+            if (dt < 1000) return true;
+        }
+    }
+
+    return false;
+}
+
+/* ---------------- Provider ---------------- */
+
 export function ChatProvider({ children }: ChatProviderProps) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [participants, setParticipants] = useState<ChatParticipant[]>([]);
     const [isConnected, setIsConnected] = useState(false);
 
-    // 채팅 서비스 콜백 설정 (webrtcService만 사용)
+    /**
+     * ✅ nicknameMap은 "기억 장치"
+     * - ENTER / TALK에서 한 번이라도 nickname 알면 절대 잃지 않음
+     * - 늦게 입장한 사람에게 participants(userId[])만 와도 복원 가능
+     */
+    const nicknameMapRef = useRef<Map<number, string>>(new Map());
+    const messagesRef = useRef<Message[]>([]);
+
     useEffect(() => {
-        console.log('[ChatContext] Setting up webrtcService callbacks');
+        messagesRef.current = messages;
+    }, [messages]);
 
-        // webrtcService 메시지 수신 콜백 (webrtcService가 채팅 연결을 담당)
-        const handleChatMessage = (data: any) => {
-            console.log('[ChatContext] Message received from webrtcService:', data);
+    useEffect(() => {
+        const map = new Map<number, string>();
+        participants.forEach((p) => map.set(p.userId, p.nickname));
+        nicknameMapRef.current = map;
+    }, [participants]);
 
-            // 백엔드에서 오는 메시지 형식에 맞게 변환
-            // SystemMessage: { type, sessionId, userId, nickname, participants, timestamp }
-            // ChatMessage: { sessionId, userId, nickname, content, timestamp } (type 없음)
-            let message: Message;
-
-            if (data.type) {
-                // SystemMessage (ENTER, LEAVE, END, ERROR)
-                message = {
-                    type: data.type,
-                    sessionId: data.sessionId || 0,
-                    userId: data.userId ?? null,
-                    nickname: data.nickname || 'System',
-                    participants: data.participants ?? null,
-                    timestamp: data.timestamp ? (typeof data.timestamp === 'string' ? data.timestamp : new Date(data.timestamp).toISOString()) : new Date().toISOString(),
-                } as SystemMessage;
-            } else {
-                // ChatMessage (일반 채팅 메시지)
-                message = {
-                    sessionId: data.sessionId || 0,
-                    userId: data.userId || 0,
-                    nickname: data.nickname || 'Unknown',
-                    content: data.content || '',
-                    timestamp: data.timestamp ? (typeof data.timestamp === 'string' ? data.timestamp : new Date(data.timestamp).toISOString()) : new Date().toISOString(),
-                } as ChatMessage;
-            }
-
-            console.log('[ChatContext] Converted message:', message);
-
-            // 메시지 추가 (중복 방지)
-            setMessages((prev) => {
-                // 같은 메시지가 이미 있는지 확인 (userId, type, timestamp로 판단)
-                const isDuplicate = prev.some((existingMsg) => {
-                    if (isSystemMessage(message) && isSystemMessage(existingMsg)) {
-                        return existingMsg.type === message.type &&
-                            existingMsg.userId === message.userId &&
-                            existingMsg.sessionId === message.sessionId;
-                    } else if (!isSystemMessage(message) && !isSystemMessage(existingMsg)) {
-                        return existingMsg.userId === message.userId &&
-                            existingMsg.content === message.content &&
-                            existingMsg.sessionId === message.sessionId &&
-                            Math.abs(new Date(existingMsg.timestamp).getTime() - new Date(message.timestamp).getTime()) < 1000; // 1초 이내
-                    }
-                    return false;
-                });
-
-                if (isDuplicate) {
-                    console.log('[ChatContext] Duplicate message ignored:', message);
-                    return prev;
-                }
-
-                return [...prev, message];
-            });
-
-            // SystemMessage인 경우 참가자 목록 업데이트
-            if (isSystemMessage(message)) {
-                const participantsList = message.participants;
-                if (participantsList && participantsList.length > 0) {
-                    // participants는 userId 리스트이므로, 각 userId에 대한 닉네임을 찾아서 ChatParticipant[]로 변환
-                    setParticipants((prevParticipants: ChatParticipant[]) => {
-                        // 기존 참가자 정보를 Map으로 변환 (빠른 조회를 위해)
-                        const existingMap = new Map<number, string>();
-                        prevParticipants.forEach((p: ChatParticipant) => existingMap.set(p.userId, p.nickname));
-
-                        // ENTER 메시지에서 받은 닉네임 정보 추가/업데이트
-                        if (message.type === 'ENTER' && message.userId && message.nickname) {
-                            existingMap.set(message.userId, message.nickname);
-                        }
-
-                        // LEAVE 메시지인 경우 해당 참가자 제거
-                        if (message.type === 'LEAVE' && message.userId) {
-                            existingMap.delete(message.userId);
-                        }
-
-                        // 새로운 참가자 목록 생성
-                        // participantsList는 userId 리스트이므로, 각 userId에 대한 닉네임을 찾음
-                        const newParticipants: ChatParticipant[] = participantsList
-                            .map((userId: number) => {
-                                // 1. ENTER 메시지에서 받은 닉네임 (가장 최신)
-                                if (message.type === 'ENTER' && message.userId === userId && message.nickname) {
-                                    return { userId, nickname: message.nickname };
-                                }
-
-                                // 2. 기존 Map에서 찾기
-                                const existingNickname = existingMap.get(userId);
-                                if (existingNickname) {
-                                    return { userId, nickname: existingNickname };
-                                }
-
-                                // 3. 메시지 히스토리에서 찾기 (이전 ENTER 메시지)
-                                const enterMsg = messages.find(
-                                    (msg: Message) => isSystemMessage(msg) &&
-                                        msg.type === 'ENTER' &&
-                                        msg.userId === userId
-                                );
-                                if (enterMsg && isSystemMessage(enterMsg) && enterMsg.nickname) {
-                                    return { userId, nickname: enterMsg.nickname };
-                                }
-
-                                // 4. 기본값
-                                return { userId, nickname: `사용자 ${userId}` };
-                            });
-
-                        return newParticipants;
-                    });
-                } else {
-                    // participants가 없는 경우 (END, ERROR 등)
-                    // ENTER/LEAVE 메시지인 경우 개별 참가자 추가/제거
-                    if (message.type === 'ENTER' && message.userId && message.nickname) {
-                        setParticipants((prev: ChatParticipant[]) => {
-                            // 이미 존재하는지 확인
-                            if (prev.some((p: ChatParticipant) => p.userId === message.userId)) {
-                                // 업데이트
-                                return prev.map((p: ChatParticipant) =>
-                                    p.userId === message.userId
-                                        ? { userId: message.userId!, nickname: message.nickname! }
-                                        : p
-                                );
-                            }
-                            // 추가
-                            return [...prev, { userId: message.userId, nickname: message.nickname }];
-                        });
-                    } else if (message.type === 'LEAVE' && message.userId) {
-                        setParticipants((prev: ChatParticipant[]) => prev.filter((p: ChatParticipant) => p.userId !== message.userId));
-                    }
-                }
-            }
-        };
-
-        // webrtcService 연결 상태 콜백
+    useEffect(() => {
+        /* 연결 상태 */
         const handleConnectionChange = (connected: boolean) => {
-            console.log('[ChatContext] Connection status from webrtcService:', connected);
             setIsConnected(connected);
         };
 
-        // 콜백 등록 (항상 등록하여 메시지를 놓치지 않도록)
+        /* 메시지 수신 */
+        const handleChatMessage = (data: any) => {
+            let nextMsg: Message;
+
+            if (data?.type) {
+                nextMsg = {
+                    type: data.type,
+                    sessionId: data.sessionId || 0,
+                    userId: data.userId ?? null,
+                    nickname: data.nickname || "System",
+                    participants: data.participants ?? null,
+                    timestamp: toIso(data.timestamp),
+                } as SystemMessage;
+            } else {
+                nextMsg = {
+                    sessionId: data.sessionId || 0,
+                    userId: data.userId || 0,
+                    nickname: data.nickname || "Unknown",
+                    content: data.content || "",
+                    timestamp: toIso(data.timestamp),
+                } as ChatMessage;
+            }
+
+            /* ✅ nickname 수집 */
+            if (isSystemMessage(nextMsg)) {
+                if (
+                    nextMsg.type === "ENTER" &&
+                    nextMsg.userId != null &&
+                    nextMsg.nickname
+                ) {
+                    nicknameMapRef.current.set(nextMsg.userId, nextMsg.nickname);
+                }
+                if (nextMsg.type === "LEAVE" && nextMsg.userId != null) {
+                    // LEAVE 시 즉시 제거하지 않음 (재입장 대비)
+                }
+            } else {
+                if (
+                    nextMsg.userId &&
+                    nextMsg.nickname &&
+                    nextMsg.nickname !== "Unknown"
+                ) {
+                    nicknameMapRef.current.set(nextMsg.userId, nextMsg.nickname);
+                }
+            }
+
+            /* ✅ 메시지 append (재입장 ENTER 허용) */
+            setMessages((prev) => {
+                if (isDuplicateMessage(prev, nextMsg)) return prev;
+                const merged = [...prev, nextMsg];
+                messagesRef.current = merged;
+                return merged;
+            });
+
+            /* ✅ 참가자 동기화 */
+            if (isSystemMessage(nextMsg)) {
+                const list = Array.isArray(nextMsg.participants)
+                    ? nextMsg.participants
+                    : null;
+
+                // 1) 서버가 participants 전체를 내려주는 경우 (최우선 신뢰)
+                if (list && list.length > 0) {
+                    setParticipants(
+                        list.map((userId) => ({
+                            userId,
+                            nickname:
+                                nicknameMapRef.current.get(userId) ?? `사용자 ${userId}`,
+                        }))
+                    );
+                    return;
+                }
+
+                // 2) ENTER
+                if (nextMsg.type === "ENTER" && nextMsg.userId != null) {
+                    const uid = nextMsg.userId;
+                    const nick =
+                        nicknameMapRef.current.get(uid) ??
+                        nextMsg.nickname ??
+                        `사용자 ${uid}`;
+
+                    setParticipants((prev) => {
+                        const exists = prev.some((p) => p.userId === uid);
+                        if (exists) {
+                            return prev.map((p) =>
+                                p.userId === uid ? { userId: uid, nickname: nick } : p
+                            );
+                        }
+                        return [...prev, { userId: uid, nickname: nick }];
+                    });
+                    return;
+                }
+
+                // 3) LEAVE
+                if (nextMsg.type === "LEAVE" && nextMsg.userId != null) {
+                    setParticipants((prev) =>
+                        prev.filter((p) => p.userId !== nextMsg.userId)
+                    );
+                    return;
+                }
+
+                // 4) END
+                if (nextMsg.type === "END") {
+                    setParticipants([]);
+                    return;
+                }
+            }
+        };
+
         webrtcService.onChatMessage(handleChatMessage);
         webrtcService.onConnectionChange(handleConnectionChange);
 
-        console.log('[ChatContext] Callbacks registered');
-
-        // Cleanup (필요시 콜백 제거)
         return () => {
-            // 콜백은 webrtcService에서 관리하므로 여기서는 제거하지 않음
-            // 대신 메시지 초기화만 수행
-            setMessages([]);
-            setParticipants([]);
-            setIsConnected(false);
+            // webrtcService가 싱글톤이라 콜백 제거 안 함
         };
     }, []);
 
-    /**
-     * 채팅 연결
-     * @param sessionId - 참여할 세션 ID
-     *
-     * 주의: 실제 채팅 연결은 webrtcService.joinRoom()에서 처리됩니다.
-     * 이 함수는 메시지 초기화만 수행합니다.
-     */
-    const connect = async (sessionId: number): Promise<void> => {
-        // webrtcService.joinRoom()이 채팅 연결을 담당하므로
-        // 여기서는 메시지 초기화만 수행
+    /* 외부 API */
+
+    const connect = async (_sessionId: number): Promise<void> => {
         setMessages([]);
+        messagesRef.current = [];
         setParticipants([]);
-        console.log('[ChatContext] connect called (messages cleared, actual connection via webrtcService)');
+        nicknameMapRef.current = new Map();
     };
 
-    /**
-     * 채팅 연결 해제
-     *
-     * 주의: 실제 채팅 연결 해제는 webrtcService.leaveRoom()에서 처리됩니다.
-     * 이 함수는 상태 초기화만 수행합니다.
-     */
     const disconnect = (): void => {
-        // webrtcService.leaveRoom()이 채팅 연결 해제를 담당하므로
-        // 여기서는 상태 초기화만 수행
         setMessages([]);
+        messagesRef.current = [];
         setParticipants([]);
+        nicknameMapRef.current = new Map();
         setIsConnected(false);
-        console.log('[ChatContext] disconnect called (state cleared, actual disconnection via webrtcService)');
     };
 
-    /**
-     * 메시지 전송
-     * @param content - 메시지 내용
-     */
     const sendMessage = (content: string): void => {
-        // webrtcService가 채팅 연결을 담당하므로 webrtcService를 통해 메시지 전송
         webrtcService.sendChatMessage(content);
     };
 
-    return (
-        <ChatContext.Provider
-            value={{
-                messages,
-                participants,
-                isConnected,
-                sendMessage,
-                connect,
-                disconnect,
-            }}
-        >
-            {children}
-        </ChatContext.Provider>
+    const value = useMemo(
+        () => ({ messages, participants, isConnected, sendMessage, connect, disconnect }),
+        [messages, participants, isConnected]
     );
+
+    return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
-/**
- * STOMP 채팅 기능에 접근하기 위한 Hook
- * ChatProvider 내에서만 사용 가능
- *
- * @returns ChatContext
- * @throws Error - Provider 외부에서 사용 시
- *
- * @example
- * const { messages, sendMessage, isConnected } = useChat();
- */
 export function useChat() {
     const context = useContext(ChatContext);
     if (!context) {
-        throw new Error('useChat must be used within a ChatProvider');
+        throw new Error("useChat must be used within a ChatProvider");
     }
     return context;
 }
