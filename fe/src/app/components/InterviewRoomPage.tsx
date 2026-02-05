@@ -60,6 +60,7 @@ export function InterviewRoomPage() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
+  const [lastSeenMessageIndex, setLastSeenMessageIndex] = useState(-1); // 마지막으로 본 메시지 인덱스
 
   // 주제/질문 상태 (마지막에 누른 것만 표시)
   const [currentDisplay, setCurrentDisplay] = useState<{
@@ -387,6 +388,15 @@ export function InterviewRoomPage() {
   }, [messages]);
 
   /**
+   * ✅ 채팅창이 열려있을 때는 항상 최신 메시지를 보고 있다고 가정
+   */
+  useEffect(() => {
+    if (isChatOpen) {
+      setLastSeenMessageIndex(messages.length - 1);
+    }
+  }, [isChatOpen, messages.length]);
+
+  /**
    * ✅ STT: 녹음 버튼(isRecording)으로 연결/전송 제어
    * - on: WS connect + getUserMedia(audio) + MediaRecorder chunk 전송
    * - off: recorder stop + stream track stop + ws close
@@ -499,7 +509,22 @@ export function InterviewRoomPage() {
     setIsRecording((prev) => !prev);
   };
 
-  const handleToggleChat = () => setIsChatOpen((prev) => !prev);
+  const handleToggleChat = () => {
+    setIsChatOpen((prev) => {
+      const newState = !prev;
+      // 채팅창이 열릴 때 마지막으로 본 메시지 인덱스 업데이트
+      if (newState) {
+        setLastSeenMessageIndex(messages.length - 1);
+      }
+      return newState;
+    });
+  };
+
+  // 새 메시지 알림: 채팅창이 닫혀있을 때 새 메시지가 오면 알림 표시
+  const hasNewMessages = useMemo(() => {
+    if (isChatOpen) return false; // 채팅창이 열려있으면 알림 없음
+    return messages.length > lastSeenMessageIndex + 1;
+  }, [isChatOpen, messages.length, lastSeenMessageIndex]);
 
   // 참여자: 세션 나가기
   const handleLeave = async () => {
@@ -717,12 +742,16 @@ export function InterviewRoomPage() {
                 size="icon"
                 variant="secondary"
                 className={cn(
-                    "size-11 rounded-full",
-                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white"
+                    "size-11 rounded-full relative",
+                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white",
+                    hasNewMessages && !isChatOpen && "bg-blue-600 hover:bg-blue-700"
                 )}
                 onClick={handleToggleChat}
             >
               <MessageSquare className="size-5" />
+              {hasNewMessages && (
+                <span className="absolute -top-1 -right-1 size-3 bg-red-500 rounded-full border-2 border-gray-900 animate-pulse" />
+              )}
             </Button>
           </div>
         </div>
