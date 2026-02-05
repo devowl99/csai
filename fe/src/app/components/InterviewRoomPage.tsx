@@ -240,24 +240,12 @@ export function InterviewRoomPage() {
     };
   }, [currentUserIdStr, messages, chatParticipants]);
 
-<<<<<<< HEAD
-  // stream 매칭
-=======
   /**
    * ✅ stream 매칭: identity 기반
    */
->>>>>>> develop
   useEffect(() => {
     if (participants.length === 0) return;
     setParticipants((prev) => {
-<<<<<<< HEAD
-      let hasChanges = false;
-      const next = prev.map((p) => {
-        const nextStream = p.id === currentUserIdStr ? localStream : (remoteStreams.get(p.id) ?? null);
-        if (p.stream !== nextStream) {
-          hasChanges = true;
-          return { ...p, stream: nextStream };
-=======
       const next = [...prev];
 
       // local
@@ -279,15 +267,10 @@ export function InterviewRoomPage() {
             stream: stream || null,
             isVideoOn: !!stream,
           };
->>>>>>> develop
         }
       });
-<<<<<<< HEAD
-      return hasChanges ? next : prev;
-=======
 
       return next;
->>>>>>> develop
     });
   }, [localStream, remoteStreams, currentUserIdStr, participants.length]);
 
@@ -305,9 +288,6 @@ export function InterviewRoomPage() {
   }, [messages, stopSttStreaming, leaveRoom, disconnect, groupId, navigateTo]);
 
   /**
-<<<<<<< HEAD
-   * ✅ STT: 녹음 및 실시간 음성 전송 로직 (수정본)
-=======
    * ✅ 주제/질문 업데이트 메시지 처리: STOMP로 받은 메시지로 currentDisplay 업데이트
    */
   useEffect(() => {
@@ -350,7 +330,6 @@ export function InterviewRoomPage() {
    * ✅ STT: 녹음 버튼(isRecording)으로 연결/전송 제어
    * - on: WS connect + getUserMedia(audio) + MediaRecorder chunk 전송
    * - off: recorder stop + stream track stop + ws close
->>>>>>> develop
    */
   useEffect(() => {
     if (!groupId || !user) return;
@@ -465,10 +444,6 @@ export function InterviewRoomPage() {
     });
   };
 
-<<<<<<< HEAD
-  const handleToggleRecording = () => setIsRecording((prev) => !prev);
-  const handleToggleChat = () => setIsChatOpen((prev) => !prev);
-=======
   const handleToggleRecording = () => {
     setIsRecording((prev) => !prev);
   };
@@ -489,7 +464,6 @@ export function InterviewRoomPage() {
     if (isChatOpen) return false; // 채팅창이 열려있으면 알림 없음
     return messages.length > lastSeenMessageIndex + 1;
   }, [isChatOpen, messages.length, lastSeenMessageIndex]);
->>>>>>> develop
 
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
@@ -526,13 +500,8 @@ export function InterviewRoomPage() {
     if (!groupId) return;
     try {
       const { content } = await aiService.consumeTopic(Number(groupId));
-<<<<<<< HEAD
-      setCurrentTopic(content);
-      toast.success("새로운 주제 생성");
-=======
       setCurrentDisplay({ type: "topic", content });
       toast.success("새로운 주제가 생성되었습니다.");
->>>>>>> develop
     } catch (error) {
       toast.error("사용 가능한 주제가 없습니다.");
     }
@@ -542,46 +511,14 @@ export function InterviewRoomPage() {
     if (!groupId) return;
     try {
       const { content } = await aiService.consumeQuestion(Number(groupId));
-<<<<<<< HEAD
-      setCurrentQuestion(content);
-      toast.success("새로운 질문 생성");
-=======
       setCurrentDisplay({ type: "question", content });
       toast.success("새로운 질문이 생성되었습니다.");
->>>>>>> develop
     } catch (error) {
       toast.error("사용 가능한 질문이 없습니다.");
     }
   };
 
   return (
-<<<<<<< HEAD
-    <div className="h-screen flex flex-col bg-gray-900 relative">
-      {/* 주제/질문 반투명 창 */}
-      {currentTopic && (
-        <div className={cn("absolute top-4 left-4 z-20 transition-all duration-300", isChatOpen ? "w-[calc((100%-20rem-2rem)/2)]" : "w-[calc(50%-2rem)]")}>
-          <div className="bg-red-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1">
-              <Sparkles className="size-5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-semibold mb-1">면접 주제</p>
-                <p className="text-lg font-bold">{currentTopic}</p>
-              </div>
-            </div>
-            <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => setCurrentTopic("")}><X className="size-4" /></Button>
-          </div>
-        </div>
-      )}
-
-      {currentQuestion && (
-        <div className={cn("absolute top-4 z-20 transition-all duration-300", isChatOpen ? "right-[21rem] w-[calc((100%-20rem-2rem)/2)]" : "right-4 w-[calc(50%-2rem)]")}>
-          <div className="bg-blue-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1">
-              <HelpCircle className="size-5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-semibold mb-1">면접 질문</p>
-                <p className="text-lg font-bold">{currentQuestion}</p>
-=======
       <div className="h-screen flex flex-col bg-gray-900 relative">
         {/* 주제/질문 반투명 창 (마지막에 누른 것만 전체 화면 표시) */}
         {currentDisplay.type && currentDisplay.content && (
@@ -618,7 +555,6 @@ export function InterviewRoomPage() {
                 >
                   <X className="size-4" />
                 </Button>
->>>>>>> develop
               </div>
             </div>
             <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => setCurrentQuestion("")}><X className="size-4" /></Button>
@@ -633,13 +569,6 @@ export function InterviewRoomPage() {
         </div>
       )}
 
-<<<<<<< HEAD
-      {/* 상단 툴바 */}
-      <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
-        <div className="flex items-center gap-4">
-          <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
-          <Badge className="bg-red-600"><span className="size-2 bg-white rounded-full animate-pulse mr-2" />LIVE</Badge>
-=======
         {/* 주제/질문 생성 버튼 (방장만 표시) */}
         {isHost && (
             <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
@@ -722,7 +651,6 @@ export function InterviewRoomPage() {
               )}
             </Button>
           </div>
->>>>>>> develop
         </div>
       </div>
 
