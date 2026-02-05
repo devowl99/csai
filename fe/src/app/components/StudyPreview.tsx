@@ -7,6 +7,8 @@ import { GroupCard } from "@/app/components/GroupCard";
 import { useGroups } from "@/app/contexts/GroupContext";
 import { LoginDialog } from "@/app/components/LoginDialog";
 
+import { groupService } from "@/services/groupService";
+
 export function StudyPreview() {
   const { isLoggedIn } = useAuth();
   const { navigateTo } = useNavigation();
@@ -37,18 +39,32 @@ export function StudyPreview() {
     setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
   };
 
-  const handleJoinRequest = (groupId: string, groupTitle: string) => {
-    if (!isLoggedIn) {
-      setIsLoginDialogOpen(true);
-      return;
-    }
-    alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
-  };
+  const handleJoinRequest = async (groupId: string, groupTitle: string) => {
+      if (!isLoggedIn) {
+        setIsLoginDialogOpen(true);
+        return;
+      }
+  
+      try {
+        await groupService.joinGroup(groupId);
+  
+        // 성공 시 참여 중인 그룹 목록 업데이트
+        const updatedMyGroups = await groupService.getUserGroups();
+        setJoinedGroupIds(new Set(updatedMyGroups.map(g => g.id)));
+  
+        alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
+      } catch (error: any) {
+        console.error("Failed to join group:", error);
+        alert(error.message || "그룹 참여 중 오류가 발생했습니다.");
+      }
+    };
 
   const handleSignupClick = () => {
     setIsLoginDialogOpen(false);
     navigateTo("signup");
   };
+
+  const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
 
   return (
     <>
