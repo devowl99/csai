@@ -285,6 +285,9 @@ export function InterviewRoomPage() {
         muted: boolean,
         videoOn: boolean
     ) => {
+      // ✅ 로컬은 무시 (로컬 UI는 버튼/로컬 상태가 관리)
+      if (participantIdentity === currentUserIdStr) return;
+
       setParticipants((prev) =>
           prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
       );
@@ -302,7 +305,10 @@ export function InterviewRoomPage() {
   }, [currentUserIdStr, messages, chatParticipants]);
 
   /**
-   * ✅ stream 매칭: identity 기반 (최적화: stream이 실제로 변경될 때만 업데이트)
+   * ✅ stream 매칭: identity 기반 (stream만 업데이트, isVideoOn은 건드리지 않음)
+   * - 로컬의 비디오 on/off는 로컬 버튼 상태가 단일 진실
+   * - 원격의 비디오 on/off는 LiveKit 상태 이벤트가 단일 진실
+   * - stream은 stream대로 "연결/해제"만 반영
    */
   useEffect(() => {
     if (participants.length === 0) return;
@@ -310,36 +316,20 @@ export function InterviewRoomPage() {
     setParticipants((prev) => {
       let hasChanges = false;
       const next = prev.map((p) => {
-        if (p.id === currentUserIdStr) {
-          // local stream이 실제로 변경된 경우에만 업데이트
-          if (p.stream !== localStream || p.isVideoOn !== !!localStream) {
-            hasChanges = true;
-            return {
-              ...p,
-              stream: localStream,
-              isVideoOn: !!localStream,
-            };
-          }
-          return p;
-        } else {
-          // remote stream이 실제로 변경된 경우에만 업데이트
-          const stream = remoteStreams.get(p.id);
-          if (p.stream !== stream || p.isVideoOn !== !!stream) {
-            hasChanges = true;
-            return {
-              ...p,
-              stream: stream || null,
-              isVideoOn: !!stream,
-            };
-          }
-          return p;
+        const nextStream = p.id === currentUserIdStr ? localStream : (remoteStreams.get(p.id) ?? null);
+        
+        // stream이 실제로 변경된 경우에만 업데이트 (isVideoOn은 건드리지 않음)
+        if (p.stream !== nextStream) {
+          hasChanges = true;
+          return { ...p, stream: nextStream };
         }
+        return p;
       });
 
       // 실제로 변경사항이 있을 때만 새 배열 반환 (참조 동일성 유지)
       return hasChanges ? next : prev;
     });
-  }, [localStream, remoteStreams, currentUserIdStr]); // participants.length 제거
+  }, [localStream, remoteStreams, currentUserIdStr]);
 
   /**
    * ✅ END 메시지 처리: 세션 종료되면 자동 나가기 + STT 정리
