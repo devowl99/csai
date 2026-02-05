@@ -48,13 +48,19 @@ export function NotificationDropdown() {
 
   const handleMarkAsRead = async (id: string) => {
     if (!user) return;
+
+    // 1. Optimistic Update (즉시 UI 반영)
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+    );
+
     try {
+      // 2. Server Request
       await notificationService.markAsRead(id, user.id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
     } catch (error) {
       console.error("Failed to mark as read", error);
+      // 실패 시 롤백 로직이 필요하다면 여기에 추가 (현재는 생략)
+      // toast.error("읽음 처리에 실패했습니다.");
     }
   };
 
@@ -118,7 +124,8 @@ export function NotificationDropdown() {
     if (notification.type === "join_approved") {
       if (notification.groupId) {
         setSelectedGroupId(notification.groupId);
-        navigateTo("group");
+        // NavigationContext에 의해 setSelectedGroupId 호출 시 자동으로 상세 페이지(/groups/:id)로 이동합니다.
+        // 따라서 별도의 navigateTo 호출은 필요하지 않습니다.
       }
       handleDelete(notification.id);
       setIsOpen(false);
@@ -166,7 +173,7 @@ export function NotificationDropdown() {
 
               <div className="max-h-[400px] overflow-y-auto">
                 <TabsContent value="all" className="m-0">
-                  {notifications.slice(0, 5).map((notification) => (
+                  {notifications.map((notification) => (
                     <NotificationItem
                       key={notification.id}
                       notification={notification}

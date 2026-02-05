@@ -161,14 +161,23 @@ public class NotificationService {
      */
     @Transactional
     public void markAsRead(Long notificationId, Long userId) {
+        log.info("Marking notification as read. NotiID: {}, UserID: {}", notificationId, userId);
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid Notification ID"));
 
         if (!notification.getReceiver().getId().equals(userId)) {
+            log.warn("Unauthorized markAsRead attempt. NotiOwner: {}, RequestUser: {}",
+                    notification.getReceiver().getId(), userId);
             throw new IllegalArgumentException("Unauthorized access to notification");
         }
 
+        log.info("Before change - Notification {} isRead: {}", notification.getId(), notification.isRead());
         notification.markAsRead();
+        log.info("After change - Notification {} isRead: {}", notification.getId(), notification.isRead());
+
+        notificationRepository.save(notification);
+        notificationRepository.flush(); // 강제 DB 반영
+        log.info("Notification saved and flushed.");
     }
 
 }

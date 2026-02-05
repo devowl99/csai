@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
 import { Footer } from "@/app/components/Footer"; // 푸터 임포트 추가
@@ -22,6 +22,21 @@ import { toast } from "sonner";
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
+  const navigate = useNavigate();
+
+
+  const formatDate = (dateString: string | undefined) => {
+    if (!dateString) return '-';
+    try {
+      return new Date(dateString).toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).replace(/\. /g, '.').slice(0, -1);
+    } catch (e) {
+      return dateString;
+    }
+  };
 
   const { groupId } = useParams<{ groupId: string }>();
 
@@ -64,8 +79,25 @@ export function GroupDetailPage() {
 
   const members = group?.members || [];
   const isMember = isLoggedIn && user && members.some((member) =>
-    member.id === String(user.id) || member.id === user.id
+    member.id === String(user.id) || member.id === String(user.id)
   );
+  const isLeader = isLoggedIn && user && group?.createdById === user.id;
+
+  // 삭제 핸들러
+  const handleDeleteGroup = async () => {
+    if (!group) return;
+    const confirmed = window.confirm(`'${group.title}' 그룹을 삭제할까요? 되돌릴 수 없습니다.`);
+    if (!confirmed) return;
+
+    try {
+      await groupService.deleteGroup(group.id);
+      alert("그룹이 삭제되었습니다.");
+      navigateTo("lobby");
+    } catch (error) {
+      console.error("Failed to delete group: ", error);
+      alert("그룹 삭제에 실패했습니다.");
+    }
+  };
 
   const handleGenerateTopics = async () => {
     if (!group) return;
@@ -88,7 +120,7 @@ export function GroupDetailPage() {
 
     // 1. 이미 활성 세션이 있는 경우 바로 참여
     if (activeSession) {
-      navigateTo(`interview?sessionId=${activeSession.sessionId}`);
+      navigate(`/interview/${group.id}/room?sessionId=${activeSession.sessionId}`);
       return;
     }
 
@@ -97,7 +129,7 @@ export function GroupDetailPage() {
       try {
         const response = await sessionService.startSession(Number(group.id));
         toast.success("세션이 시작되었습니다.");
-        navigateTo(`interview?sessionId=${response.sessionId}`);
+        navigate(`/interview/${group.id}/room?sessionId=${response.sessionId}`);
       } catch (error: any) {
         console.error("Failed to start session:", error);
         toast.error("세션 시작에 실패했습니다: " + (error.message || "알 수 없는 오류"));
@@ -124,7 +156,7 @@ export function GroupDetailPage() {
     if (!group || !user) return;
 
     const currentUserMember = members.find(
-      (m) => m.id === String(user.id) || m.id === user.id
+      (m) => m.id === String(user.id) || m.id === String(user.id)
     );
 
     if (currentUserMember?.role === "leader") {
@@ -304,7 +336,7 @@ export function GroupDetailPage() {
                         <span className="font-bold text-gray-900 truncate">{member.name}</span>
                         {member.role === "leader" && <Crown className="size-4 text-yellow-500 fill-yellow-500" />}
                       </div>
-                      <p className="text-xs text-gray-400 font-bold">{member.joinedAt} 가입</p>
+                      <p className="text-xs text-gray-400 font-bold">{formatDate(member.joinedAt)} 가입</p>
                     </div>
                   </div>
                 ))}
@@ -332,7 +364,7 @@ export function GroupDetailPage() {
                     </div>
                     <div>
                       <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">그룹 생성일</p>
-                      <p className="font-bold text-gray-900 text-lg">{group.createdAt}</p>
+                      <p className="font-bold text-gray-900 text-lg">{formatDate(group.createdAt)}</p>
                     </div>
                   </div>
                 </div>
@@ -348,6 +380,15 @@ export function GroupDetailPage() {
                 )}
 
                 {/* 그룹장 전용: 그룹 해체 등 추가 로직이 필요할 경우 여기에 버튼 배치 */}
+                {isLeader && (
+                  <Button
+                    variant="ghost"
+                    className="w-full h-12 rounded-xl font-bold bg-red-600 text-white shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
+                    onClick={handleDeleteGroup}
+                  >
+                    그룹 삭제하기
+                  </Button>
+                )}
               </Card>
             </div>
           </div>

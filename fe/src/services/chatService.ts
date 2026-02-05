@@ -104,6 +104,13 @@ class ChatService {
             const data = JSON.parse(message.body);
             console.log('[ChatService] Received message:', data);
 
+            // END 메시지 처리
+            if (data.type === 'END') {
+                console.log('[ChatService] END message received, disconnecting...');
+                // END 메시지 수신 시 연결 해제
+                this.disconnect();
+            }
+
             if (this.messageCallback) {
                 this.messageCallback(data);
             }

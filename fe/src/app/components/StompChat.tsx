@@ -27,22 +27,44 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     const { user } = useAuth();
     const { messages, participants, isConnected, sendMessage, connect } = useChat();
     const [newMessage, setNewMessage] = useState("");
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-    // 세션 연결
-    useEffect(() => {
-        if (sessionId) {
-            connect(sessionId).catch((error) => {
-                console.error('Failed to connect to chat:', error);
-            });
-        }
-    }, [sessionId]);
+    // 세션 연결은 webrtcService에서 처리하므로 여기서는 연결하지 않음
+    // webrtcService.joinRoom()이 호출되면 자동으로 채팅 연결됨
+    // useEffect(() => {
+    //     if (sessionId) {
+    //         connect(sessionId).catch((error) => {
+    //             console.error('Failed to connect to chat:', error);
+    //         });
+    //     }
+    // }, [sessionId]);
 
-    // 자동 스크롤
+    // 컴포넌트가 마운트될 때 (채팅창이 열릴 때) 처음부터 맨 아래 위치에서 시작
     useEffect(() => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }
+        const timeoutId = setTimeout(() => {
+            // ScrollArea의 Viewport를 찾아서 scrollTop을 최대값으로 설정
+            if (scrollContainerRef.current) {
+                const viewport = scrollContainerRef.current.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
+                if (viewport) {
+                    viewport.scrollTop = viewport.scrollHeight;
+                }
+            }
+        }, 50); // 짧은 지연으로 DOM 렌더링 완료 보장
+
+        return () => clearTimeout(timeoutId);
+    }, []); // 마운트 시 한 번만 실행
+
+    // 새 메시지가 올 때마다 부드럽게 스크롤을 맨 아래로 이동
+    useEffect(() => {
+        // DOM 업데이트 후 스크롤 (약간의 지연을 두어 렌더링 완료 보장)
+        const timeoutId = setTimeout(() => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); // 부드럽게 이동
+            }
+        }, 100);
+
+        return () => clearTimeout(timeoutId);
     }, [messages]);
 
     const handleSendMessage = () => {
@@ -69,9 +91,9 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
         return (
             <div className="text-center my-2">
                 <span className={`text-xs px-3 py-1 rounded-full inline-flex items-center gap-1 ${isError
-                        ? "text-red-400 bg-red-900/30"
-                        : "text-gray-400 bg-gray-700"
-                    }`}>
+                    ? "text-red-400 bg-red-900/30"
+                    : "text-gray-400 bg-gray-700"
+                }`}>
                     {isError && <AlertCircle className="size-3" />}
                     {isEnter && `${msg.nickname}님이 입장했습니다.`}
                     {isLeave && `${msg.nickname}님이 퇴장했습니다.`}
@@ -113,21 +135,21 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                     </h4>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {participants.map((userId) => (
+                    {participants.map((participant) => (
                         <Badge
-                            key={userId}
+                            key={participant.userId}
                             variant="outline"
                             className="text-xs border-gray-600 text-gray-300"
                         >
-                            사용자 {userId}
+                            {participant.nickname}
                         </Badge>
                     ))}
                 </div>
             </div>
 
             {/* Messages */}
-            <div className="flex-1 min-h-0 overflow-hidden">
-                <ScrollArea className="h-full" ref={scrollRef}>
+            <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-hidden">
+                <ScrollArea className="h-full">
                     <div className="p-4 space-y-4">
                         {messages.map((msg, index) => (
                             <div key={index}>
@@ -137,7 +159,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                     // 일반 채팅 메시지
                                     <div
                                         className={`flex gap-2 ${msg.userId === user?.id ? "flex-row-reverse" : ""
-                                            }`}
+                                        }`}
                                     >
                                         <Avatar className="size-8 flex-shrink-0">
                                             <AvatarFallback className="text-xs">
@@ -146,7 +168,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                         </Avatar>
                                         <div
                                             className={`flex flex-col ${msg.userId === user?.id ? "items-end" : "items-start"
-                                                }`}
+                                            }`}
                                         >
                                             <div className="flex items-center gap-2 mb-1">
                                                 <span className="text-xs font-medium text-gray-300">
@@ -161,9 +183,9 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                             </div>
                                             <div
                                                 className={`px-3 py-2 rounded-lg max-w-xs ${msg.userId === user?.id
-                                                        ? "bg-blue-600 text-white"
-                                                        : "bg-gray-700 text-gray-100"
-                                                    }`}
+                                                    ? "bg-blue-600 text-white"
+                                                    : "bg-gray-700 text-gray-100"
+                                                }`}
                                             >
                                                 <p className="text-sm whitespace-pre-wrap break-words">
                                                     {msg.content}
@@ -174,6 +196,8 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                 ) : null}
                             </div>
                         ))}
+                        {/* 스크롤 앵커: 이 요소로 스크롤이 이동됨 */}
+                        <div ref={messagesEndRef} />
                     </div>
                 </ScrollArea>
             </div>
