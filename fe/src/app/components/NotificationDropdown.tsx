@@ -48,13 +48,19 @@ export function NotificationDropdown() {
 
   const handleMarkAsRead = async (id: string) => {
     if (!user) return;
+
+    // 1. Optimistic Update (즉시 UI 반영)
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+    );
+
     try {
+      // 2. Server Request
       await notificationService.markAsRead(id, user.id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
     } catch (error) {
       console.error("Failed to mark as read", error);
+      // 실패 시 롤백 로직이 필요하다면 여기에 추가 (현재는 생략)
+      // toast.error("읽음 처리에 실패했습니다.");
     }
   };
 
