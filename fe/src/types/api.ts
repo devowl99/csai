@@ -209,12 +209,20 @@ export interface ReportChunk {
     questionTopic: string;
     answer: string;
     feedback: string;
+    summary?: string; // 답변 요약
+    intent?: string; // 질문과 답변의 의도
+    emotionScores?: {
+        chunkIndex: number; // chunk 순서 (0부터 시작)
+        confidence: number; // -1(부정) ~ 1(긍정)
+    }[]; // 감정 분석 데이터 (chunk별 감정 수치)
 }
 
 export interface ReportDetail {
     reportId: number;
     sessionId: number;
     groupId: number;
+    groupName?: string; // 스터디 그룹 이름
+    sessionStartTime?: string; // 세션 시작 시간
     status: ReportStatus;
     createdAt: string;
     chunks: ReportChunk[];
