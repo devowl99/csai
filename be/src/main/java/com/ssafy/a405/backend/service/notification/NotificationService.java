@@ -169,6 +169,7 @@ public class NotificationService {
         }
 
         notification.markAsRead();
+        notificationRepository.save(notification); // Explicit save to ensure persistence
     }
 
 }
