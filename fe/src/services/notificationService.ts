@@ -129,8 +129,10 @@ export const notificationService = {
             if (index !== -1) MOCK_NOTIFICATIONS[index].isRead = true;
             return;
         }
-        // PATCH /api/notifications/{id}?userId={userId}
-        return apiPatch<void>(`/api/notifications/${id}?userId=${userId}`);
+        // PATCH /api/notifications/{id}
+        // Backend resolves userId via token, so query param is not needed (and might cause issues if backend enforces strict params, though usually ignored)
+        // Controller: @PatchMapping("/{id}") markAsRead(@PathVariable Long id, @AuthenticationPrincipal UserDetails userDetails)
+        return apiPatch<void>(`/api/notifications/${id}`);
     },
 
     /**

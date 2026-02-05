@@ -124,7 +124,8 @@ export function NotificationDropdown() {
     if (notification.type === "join_approved") {
       if (notification.groupId) {
         setSelectedGroupId(notification.groupId);
-        navigateTo("group");
+        // NavigationContext에 의해 setSelectedGroupId 호출 시 자동으로 상세 페이지(/groups/:id)로 이동합니다.
+        // 따라서 별도의 navigateTo 호출은 필요하지 않습니다.
       }
       handleDelete(notification.id);
       setIsOpen(false);
