@@ -62,8 +62,13 @@ export function NotificationDropdown() {
       await notificationService.markAsRead(id, user.id);
     } catch (error) {
       console.error("Failed to mark as read", error);
-      // 실패 시 롤백 로직이 필요하다면 여기에 추가 (현재는 생략)
-      // toast.error("읽음 처리에 실패했습니다.");
+
+      // 3. 실패 시 롤백 (다시 안 읽음으로 복구)
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: false } : n))
+      );
+
+      toast.error("읽음 처리에 실패했습니다. 네트워크 상태를 확인해주세요.");
     }
   };
 
