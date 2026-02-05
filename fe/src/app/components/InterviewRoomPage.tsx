@@ -164,12 +164,11 @@ export function InterviewRoomPage() {
     return () => { cancelled = true; };
   }, [groupId, sessionIdFromUrl, user]);
 
-  // 세션 join (딱 1번 호출)
+  // 세션 join
   useEffect(() => {
     if (!resolvedSessionId || !groupId || !currentUserIdStr) return;
     if (joinedSessionIdRef.current === resolvedSessionId) return;
     joinedSessionIdRef.current = resolvedSessionId;
-    console.log("[InterviewRoomPage] joinRoom once with sessionId:", resolvedSessionId);
     joinRoomRef.current(String(resolvedSessionId));
   }, [resolvedSessionId, groupId, currentUserIdStr]);
 
@@ -227,7 +226,7 @@ export function InterviewRoomPage() {
     };
   }, [currentUserIdStr, messages, chatParticipants]);
 
-  // stream 매칭 (identity 기반)
+  // stream 매칭
   useEffect(() => {
     if (participants.length === 0) return;
     setParticipants((prev) => {
@@ -256,10 +255,9 @@ export function InterviewRoomPage() {
       else navigateTo("lobby");
     }, 800);
   }, [messages, stopSttStreaming, leaveRoom, disconnect, groupId, navigateTo]);
+
   /**
-   * ✅ STT: 녹음 및 실시간 음성 전송 로직
-   * - on: WS connect + start signal 전송 + getUserMedia(audio) + MediaRecorder chunk(ArrayBuffer) 전송
-   * - off: {type: stop} signal 전송 + recorder stop + stream track stop + ws close
+   * ✅ STT: 녹음 및 실시간 음성 전송 로직 (수정본)
    */
   useEffect(() => {
     if (!groupId || !user) return;
@@ -267,9 +265,8 @@ export function InterviewRoomPage() {
     // 1. 녹음 중지 시그널 및 정리
     if (!isRecording) {
       if (sttWsRef.current && sttWsRef.current.readyState === WebSocket.OPEN) {
-        // 서버가 파일 마감을 할 수 있도록 stop 시그널 전송
         sttWsRef.current.send(JSON.stringify({ type: "stop" }));
-        console.log("[InterviewRoom] Sent {type:stop} signal");
+        console.log("[STT] Sent {type:stop} signal");
       }
       stopSttStreaming();
       return;
@@ -283,80 +280,76 @@ export function InterviewRoomPage() {
     const participantId = String(user.id);
     const roomId = String(groupId);
 
-    // AI 서버(ngrok 등)로 웹소켓 연결
-    const ws = aiService.connectSTT(roomId, participantId);
-    sttWsRef.current = ws;
-    ws.binaryType = "arraybuffer"; // 서버의 bytes 수신 규격 준수
-
-    ws.onopen = async () => {
-      console.log("[InterviewRoom] STT WebSocket Connected");
-
-      // ✅ 1. START 시그널 전송 (질문 로직 패스하므로 임시값 전송)
-      ws.send(JSON.stringify({
-        type: "start",
-        order: 1,      // 임시 순서
-        question: ""   // 빈 값
-      }));
-
+    // 내부 함수로 비동기 실행 (마이크 권한 -> 웹소켓 연결 순서로 안정성 확보)
+    const startStreaming = async () => {
       try {
+        // ✅ [수정] 마이크 권한을 먼저 요청하여 브라우저 보안 차단 방지
         const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         sttAudioStreamRef.current = audioStream;
 
-        // 브라우저 호환성을 고려한 MIME 타입 설정
-        let mimeType = "audio/webm;codecs=opus";
-        if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
+        // 웹소켓 연결
+        const ws = aiService.connectSTT(roomId, participantId);
+        sttWsRef.current = ws;
+        ws.binaryType = "arraybuffer";
 
-        const recorder = new MediaRecorder(audioStream, { mimeType });
-        sttRecorderRef.current = recorder;
+        ws.onopen = () => {
+          console.log("[InterviewRoom] STT WebSocket Connected");
 
-        recorder.ondataavailable = async (e) => {
-          if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
-            // ✅ 2. 바이너리 데이터 전송: Blob을 ArrayBuffer로 변환 (서버 msg["bytes"] 대응)
-            const buffer = await e.data.arrayBuffer();
-            ws.send(buffer);
-          }
+          // ✅ 1. START 시그널 전송 (FastAPI 기록 시작 조건)
+          ws.send(JSON.stringify({
+            type: "start",
+            order: 1,
+            question: "" 
+          }));
+
+          // ✅ 2. 레코더 설정 및 시작 (목업 방식)
+          let mimeType = "audio/webm;codecs=opus";
+          if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
+
+          const recorder = new MediaRecorder(audioStream, { mimeType });
+          sttRecorderRef.current = recorder;
+
+          recorder.ondataavailable = async (e) => {
+            if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+              const buffer = await e.data.arrayBuffer();
+              ws.send(buffer);
+            }
+          };
+
+          recorder.onerror = (err) => console.error("[STT] Recorder error:", err);
+          
+          // 500ms 단위 청크 전송
+          recorder.start(500); 
+          console.log(`[STT] Recording start (${mimeType})`);
         };
 
-        recorder.onerror = (e) => {
-          console.error("[InterviewRoom] MediaRecorder error:", e);
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "stopped") console.log("[STT] Server signal: stopped");
+          } catch {}
         };
 
-        // 500ms 단위로 끊어서 전송
-        recorder.start(500); 
-        console.log(`[InterviewRoom] Recording start (${mimeType})`);
+        ws.onerror = (err) => console.error("[STT] WebSocket Error:", err);
+
+        ws.onclose = (ev: CloseEvent) => {
+          console.log(`[STT] WS Closed (code=${ev.code})`);
+          if (!didUnmountRef.current && isRecording) setIsRecording(false);
+          stopSttStreaming();
+        };
+
       } catch (e) {
-        console.error("[InterviewRoom] Failed to start STT streaming:", e);
+        console.error("[STT] Failed to start STT:", e);
         toast.error("마이크 권한이 필요합니다.");
         setIsRecording(false);
         stopSttStreaming();
       }
     };
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "stopped") console.log("[InterviewRoom] Server signal: stopped");
-      } catch {
-        // 필요 시 텍스트 응답 처리
-      }
-    };
-
-    ws.onerror = (err) => {
-      console.error("[InterviewRoom] STT WebSocket Error:", err);
-    };
-
-    ws.onclose = (ev: CloseEvent) => {
-      console.log(`[InterviewRoom] STT WS Closed (code=${ev.code})`);
-      // 비정상 종료 시 버튼 상태 복구
-      if (!didUnmountRef.current && isRecording) {
-        setIsRecording(false);
-      }
-      stopSttStreaming();
-    };
+    startStreaming();
 
     return () => {
-      // isRecording 의존성이 바뀌거나 unmount 시 정리
-      stopSttStreaming();
+      // 의존성 변경 시 클린업
     };
   }, [isRecording, groupId, user, stopSttStreaming]);
 
@@ -379,13 +372,9 @@ export function InterviewRoomPage() {
     });
   };
 
-  const handleToggleRecording = () => {
-    setIsRecording((prev) => !prev);
-  };
-
+  const handleToggleRecording = () => setIsRecording((prev) => !prev);
   const handleToggleChat = () => setIsChatOpen((prev) => !prev);
 
-  // 참여자: 세션 나가기
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
     stopSttStreaming();
@@ -395,7 +384,6 @@ export function InterviewRoomPage() {
     else navigateTo("lobby");
   };
 
-  // 호스트: 세션 종료
   const handleEndSession = () => setIsEndDialogOpen(true);
 
   const handleConfirmEnd = async () => {
