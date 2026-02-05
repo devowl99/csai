@@ -208,7 +208,7 @@ export function MyPage() {
                             <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
                               <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
                               {/* [QA-포맷팅] 날짜 형식 YYYY.MM.DD 적용 */}
-                              <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{new Date(group.lastSession).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1)}</span></div>
+                              <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{group.lastSession ? new Date(group.lastSession).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1) : '-'}</span></div>
                             </div>
                           </div>
                           <div className="flex items-center gap-3">

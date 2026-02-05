@@ -24,6 +24,20 @@ export function GroupDetailPage() {
   const { navigateTo } = useNavigation();
   const navigate = useNavigate();
 
+
+  const formatDate = (dateString: string | undefined) => {
+    if (!dateString) return '-';
+    try {
+      return new Date(dateString).toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).replace(/\. /g, '.').slice(0, -1);
+    } catch (e) {
+      return dateString;
+    }
+  };
+
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
@@ -305,7 +319,7 @@ export function GroupDetailPage() {
                         <span className="font-bold text-gray-900 truncate">{member.name}</span>
                         {member.role === "leader" && <Crown className="size-4 text-yellow-500 fill-yellow-500" />}
                       </div>
-                      <p className="text-xs text-gray-400 font-bold">{member.joinedAt} 가입</p>
+                      <p className="text-xs text-gray-400 font-bold">{formatDate(member.joinedAt)} 가입</p>
                     </div>
                   </div>
                 ))}
@@ -333,7 +347,7 @@ export function GroupDetailPage() {
                     </div>
                     <div>
                       <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">그룹 생성일</p>
-                      <p className="font-bold text-gray-900 text-lg">{group.createdAt}</p>
+                      <p className="font-bold text-gray-900 text-lg">{formatDate(group.createdAt)}</p>
                     </div>
                   </div>
                 </div>
