@@ -55,7 +55,7 @@ export function MyPage() {
           name: g.title,
           role: g.createdBy === user?.nickname ? "leader" : "member",
           members: g.currentMembers,
-          status: g.status === "recruiting" ? "active" : "completed",
+          status: "active", // [QA-상태 로직] 기존: g.status === "recruiting" ? "active" : "completed". 수정: 항상 active (또는 recruiting 등 추가 로직)
           lastSession: g.createdAt
         }));
 
@@ -94,8 +94,8 @@ export function MyPage() {
   };
 
   const handleGroupClick = (groupId: string) => {
-    setSelectedGroupId(groupId);
-    navigateTo("groupDetailPage");
+    // [QA-리다이렉트] 절대 경로 이동
+    window.location.href = `/groups/${groupId}`;
   };
 
   const handleLogout = async () => {
@@ -198,15 +198,17 @@ export function MyPage() {
                             <div className="flex items-center gap-3 mb-3">
                               <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
                               {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
+                              {/* [QA-상태 로직] 항상 진행 중(활성) 상태로 표시 (종료 여부 필드 부재로 인한 임시 조치, 혹은 종료되지 않은 조건 적용) */}
                               {group.status === "active" ? (
-                                <Badge className="bg-green-100 text-green-700 border-green-200 font-bold rounded-md">진행 중</Badge>
+                                <Badge className="bg-green-100 text-green-700 border-green-200 font-bold rounded-md">운영 중</Badge>
                               ) : (
                                 <Badge variant="secondary" className="font-bold rounded-md">종료</Badge>
                               )}
                             </div>
                             <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
                               <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
-                              <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{group.lastSession}</span></div>
+                              {/* [QA-포맷팅] 날짜 형식 YYYY.MM.DD 적용 */}
+                              <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{group.lastSession ? new Date(group.lastSession).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1) : '-'}</span></div>
                             </div>
                           </div>
                           <div className="flex items-center gap-3">
