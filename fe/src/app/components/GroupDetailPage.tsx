@@ -101,7 +101,7 @@ export function GroupDetailPage() {
 
   const handleGenerateTopics = async () => {
     if (!group) return;
-    if (confirm("AI 면접 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+    if (confirm("AI 스터디 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
       try {
         await Promise.all([
           aiService.generateTopics(Number(group.id)),
@@ -125,7 +125,7 @@ export function GroupDetailPage() {
     }
 
     // 2. 새 세션 시작
-    if (confirm("새로운 면접 세션을 시작하시겠습니까?")) {
+    if (confirm("새로운 화상 스터디를 시작하시겠습니까?")) {
       try {
         const response = await sessionService.startSession(Number(group.id));
         toast.success("세션이 시작되었습니다.");
@@ -296,7 +296,7 @@ export function GroupDetailPage() {
                   <>
                     <Button size="lg" className="gap-2 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
                       <Video className="size-5" />
-                      면접 세션 시작
+                      화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
                       <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
