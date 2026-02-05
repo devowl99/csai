@@ -404,13 +404,22 @@ export const groupService = {
         // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
         return response.map(group => ({
             id: String(group.groupId),
-            title: group.groupName, // groupName -> title 매핑
+            title: group.groupName || (group as any).title || '제목 없음', // groupName -> title 매핑 (fallback 추가)
             description: group.description,
             categories: group.tags || [], // tags -> categories
             currentMembers: group.currentMemberCount,
             maxMembers: group.maxMembers,
             createdBy: group.leaderName,
-            createdAt: group.createdAt,
+            createdAt: (() => {
+                const date = group.createdAt;
+                if (!date) return new Date().toISOString(); // 날짜 없으면 현재 시간
+                if (Array.isArray(date)) {
+                    // Java LocalDateTime array [year, month, day, hour, minute, second]
+                    const [year, month, day, hour = 0, minute = 0, second = 0] = date;
+                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
+                }
+                return date;
+            })(),
             status: group.recruiting ? 'recruiting' : 'full', // 기본 매핑, MyPage에서 로직 재처리 가능
             hasActiveSession: false
         }));
