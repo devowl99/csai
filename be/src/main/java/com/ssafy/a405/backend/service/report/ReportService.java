@@ -105,6 +105,9 @@ public class ReportService {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found. id=" + reportId));
 
+        // 그룹명 조회
+        String title = report.getGroup().getTitle();
+
         // ReportChunk 목록 조회 (정렬 포함)
         List<ReportChunk> chunks =
                 reportChunkRepository.findByReportIdOrderByOrderAsc(reportId);
@@ -118,6 +121,7 @@ public class ReportService {
         return new ReportDetailResponse(
                 report.getId(),
                 report.getStatus().name(),
+                title,
                 report.getCreatedAt(),
                 chunkResponses
         );
