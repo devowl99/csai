@@ -38,10 +38,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
   const isFull = group.currentMembers >= group.maxMembers;
   const isInProgress = group.status === "in-progress" || !!group.hasActiveSession;
 
-  const handleCardClick = () => {
-    setSelectedGroupId(group.id);
-  };
-
+  
   const handleJoinClick = (e: React.MouseEvent) => {
     e.stopPropagation();
 
@@ -73,11 +70,11 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
     <Card
       data-card
       className="p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col group"
-      onClick={handleCardClick}
     >
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-lg mb-2 group-hover:text-blue-600 transition-colors">{group.title}</h3>
+          {/* [수정] hover 시 텍스트 색상 변경 효과 제거(선택 사항이나 클릭 불가임을 명시하기 위함) */}
+          <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
           <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
         </div>
         <div className="flex-shrink-0">
