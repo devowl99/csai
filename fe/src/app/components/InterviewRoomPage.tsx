@@ -551,17 +551,51 @@ export function InterviewRoomPage() {
                 </Button>
               </div>
             </div>
-            <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => setCurrentQuestion("")}><X className="size-4" /></Button>
+        )}
+
+        {/* Right Sidebar - Chat */}
+        {isChatOpen && (
+            <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
+              <StompChat sessionId={resolvedSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : 1)} onClose={handleToggleChat} />
+            </div>
+        )}
+
+        {/* Top Bar */}
+        <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
+          <div className="flex items-center gap-4">
+            <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
+            <Badge className="bg-red-600">
+              <span className="size-2 bg-white rounded-full animate-pulse mr-2" />
+              LIVE
+            </Badge>
           </div>
         </div>
-      )}
 
-      {/* 우측 채팅 사이드바 */}
-      {isChatOpen && (
-        <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
-          <StompChat sessionId={resolvedSessionId || 1} onClose={handleToggleChat} />
+        {/* Main Content */}
+        <div className="flex-1 flex overflow-hidden relative">
+          {/* Center - Video Grid */}
+          <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
+            <div
+                className={`grid h-full gap-4 ${
+                    participants.length === 1
+                        ? "grid-cols-1"
+                        : participants.length === 2
+                            ? "grid-cols-2"
+                            : participants.length <= 4
+                                ? "grid-cols-2 grid-rows-2"
+                                : "grid-cols-3 grid-rows-2"
+                }`}
+            >
+              {participants.map((participant) => (
+                  <VideoParticipant
+                      key={participant.id}
+                      participant={participant}
+                      isLocal={participant.id === currentUserIdStr}
+                  />
+              ))}
+            </div>
+          </div>
         </div>
-      )}
 
         {/* 주제/질문 생성 버튼 (방장만 표시) */}
         {isHost && (
@@ -646,55 +680,15 @@ export function InterviewRoomPage() {
             </Button>
           </div>
         </div>
+
+        <SessionEndDialog
+            open={isEndDialogOpen}
+            onOpenChange={setIsEndDialogOpen}
+            onConfirm={handleConfirmEnd}
+            sessionDuration="23분 45초"
+            participantCount={participants.length}
+            questionCount={6}
+        />
       </div>
-
-      {/* 중앙 비디오 그리드 */}
-      <div className="flex-1 flex overflow-hidden relative">
-        <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
-          <div className={`grid h-full gap-4 ${participants.length === 1 ? "grid-cols-1" : participants.length === 2 ? "grid-cols-2" : participants.length <= 4 ? "grid-cols-2 grid-rows-2" : "grid-cols-3 grid-rows-2"}`}>
-            {participants.map((p) => (
-              <VideoParticipant key={p.id} participant={p} isLocal={p.id === currentUserIdStr} />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 주제/질문 생성 버튼 (방장 전용) */}
-      {isHost && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
-          <Button onClick={handleGenerateTopic} className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg"><Sparkles className="size-4" />주제 생성</Button>
-          <Button onClick={handleGenerateQuestion} className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg"><HelpCircle className="size-4" />질문 생성</Button>
-        </div>
-      )}
-
-      {/* 하단 컨트롤러 */}
-      <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
-        <div className="flex items-center gap-3">
-          <Button size="icon" variant={isMuted ? "destructive" : "secondary"} className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 text-white")} onClick={handleToggleMic}>
-            {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-          </Button>
-
-          <Button size="icon" variant={!isVideoOn ? "destructive" : "secondary"} className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 text-white")} onClick={handleToggleVideo}>
-            {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
-          </Button>
-
-          <Button size="icon" variant="secondary" className={cn("size-12 rounded-full", isRecording ? "bg-red-600 text-white animate-pulse" : "bg-gray-700 text-white")} onClick={handleToggleRecording}>
-            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
-          </Button>
-
-          <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={isHost ? handleEndSession : handleLeave}>
-            <PhoneOff className="size-5" />
-          </Button>
-        </div>
-
-        <div className="absolute right-4 bottom-4">
-          <Button size="icon" variant="secondary" className={cn("size-11 rounded-full", isChatOpen ? "bg-blue-600 text-white" : "bg-gray-700 text-white")} onClick={handleToggleChat}>
-            <MessageSquare className="size-5" />
-          </Button>
-        </div>
-      </div>
-
-      <SessionEndDialog open={isEndDialogOpen} onOpenChange={setIsEndDialogOpen} onConfirm={handleConfirmEnd} sessionDuration="23분 45초" participantCount={participants.length} questionCount={6} />
-    </div>
   );
 }
