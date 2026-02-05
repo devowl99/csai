@@ -384,16 +384,24 @@ export class WebRTCService {
                     }
 
                     // ✅ 새 참가자의 track을 명시적으로 subscribe
+                    // setSubscribed(true)를 호출하면 TrackSubscribed 이벤트가 발생하므로
+                    // 이미 subscribe된 track만 즉시 처리하고, 나머지는 이벤트에 맡김
                     participant.trackPublications.forEach((publication) => {
-                        if (!publication.isSubscribed && publication.track) {
-                            publication.setSubscribed(true);
-                        }
-                    });
+                        // video/audio만 강제 subscribe 하고 싶으면 kind로 필터링 가능
+                        const kind = publication.kind; // 'audio' | 'video' | 'data'
+                        if (kind !== Track.Kind.Video && kind !== Track.Kind.Audio) return;
 
-                    // 이미 subscribe된 track 처리
-                    participant.trackPublications.forEach((publication) => {
+                        if (!publication.isSubscribed) {
+                            publication.setSubscribed(true); // ✅ track 없어도 무조건 요청
+                        }
+
+                        // 이미 구독되어 있고 track도 있으면 즉시 반영(선택)
                         if (publication.isSubscribed && publication.track) {
-                            this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, participant);
+                            this.handleTrackSubscribed(
+                                publication.track as RemoteTrack,
+                                publication as RemoteTrackPublication,
+                                participant
+                            );
                         }
                     });
 
@@ -500,16 +508,24 @@ export class WebRTCService {
                 }
 
                 // ✅ 기존 참가자의 track도 명시적으로 subscribe
+                // setSubscribed(true)를 호출하면 TrackSubscribed 이벤트가 발생하므로
+                // 이미 subscribe된 track만 즉시 처리하고, 나머지는 이벤트에 맡김
                 participant.trackPublications.forEach((publication) => {
-                    if (!publication.isSubscribed && publication.track) {
-                        publication.setSubscribed(true);
-                    }
-                });
+                    // video/audio만 강제 subscribe 하고 싶으면 kind로 필터링 가능
+                    const kind = publication.kind; // 'audio' | 'video' | 'data'
+                    if (kind !== Track.Kind.Video && kind !== Track.Kind.Audio) return;
 
-                // 이미 subscribe된 track 처리
-                participant.trackPublications.forEach((publication) => {
+                    if (!publication.isSubscribed) {
+                        publication.setSubscribed(true); // ✅ track 없어도 무조건 요청
+                    }
+
+                    // 이미 구독되어 있고 track도 있으면 즉시 반영(선택)
                     if (publication.isSubscribed && publication.track) {
-                        this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, participant);
+                        this.handleTrackSubscribed(
+                            publication.track as RemoteTrack,
+                            publication as RemoteTrackPublication,
+                            participant
+                        );
                     }
                 });
 
