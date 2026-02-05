@@ -87,17 +87,23 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
         const isError = msg.type === 'ERROR';
         const isEnter = msg.type === 'ENTER';
         const isLeave = msg.type === 'LEAVE';
+        const isTopicUpdate = msg.type === 'TOPIC_UPDATE';
+        const isQuestionUpdate = msg.type === 'QUESTION_UPDATE';
 
         return (
             <div className="text-center my-2">
                 <span className={`text-xs px-3 py-1 rounded-full inline-flex items-center gap-1 ${isError
                     ? "text-red-400 bg-red-900/30"
+                    : isTopicUpdate || isQuestionUpdate
+                    ? "text-blue-400 bg-blue-900/30"
                     : "text-gray-400 bg-gray-700"
                 }`}>
                     {isError && <AlertCircle className="size-3" />}
                     {isEnter && `${msg.nickname}님이 입장했습니다.`}
                     {isLeave && `${msg.nickname}님이 퇴장했습니다.`}
                     {isError && msg.nickname}
+                    {isTopicUpdate && `새로운 면접 주제가 생성되었습니다.`}
+                    {isQuestionUpdate && `새로운 면접 질문이 생성되었습니다.`}
                 </span>
             </div>
         );

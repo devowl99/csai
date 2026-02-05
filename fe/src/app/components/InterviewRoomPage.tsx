@@ -25,7 +25,7 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { useGroups } from "@/app/contexts/GroupContext";
 import { useChat } from "@/app/contexts/ChatContext";
 import { useWebRTC } from "@/app/contexts/WebRTCContext";
-import { Message, isSystemMessage } from "@/types/chat";
+import { Message, isSystemMessage, SystemMessage } from "@/types/chat";
 
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
@@ -60,10 +60,13 @@ export function InterviewRoomPage() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
+  const [lastSeenMessageIndex, setLastSeenMessageIndex] = useState(-1); // 마지막으로 본 메시지 인덱스
 
-  // 주제/질문 상태
-  const [currentTopic, setCurrentTopic] = useState<string>("");
-  const [currentQuestion, setCurrentQuestion] = useState<string>("");
+  // 주제/질문 상태 (마지막에 누른 것만 표시)
+  const [currentDisplay, setCurrentDisplay] = useState<{
+    type: "topic" | "question" | null;
+    content: string;
+  }>({ type: null, content: "" });
 
   // session id 확정 상태 (확정되면 이후 흔들리지 않게)
   const [resolvedSessionId, setResolvedSessionId] = useState<number | null>(null);
@@ -355,6 +358,45 @@ export function InterviewRoomPage() {
   }, [messages, stopSttStreaming, leaveRoom, disconnect, groupId, navigateTo]);
 
   /**
+   * ✅ 주제/질문 업데이트 메시지 처리: STOMP로 받은 메시지로 currentDisplay 업데이트
+   */
+  useEffect(() => {
+    // 가장 최근의 TOPIC_UPDATE 또는 QUESTION_UPDATE 메시지 찾기
+    const topicUpdate = messages
+      .filter((msg: Message) => isSystemMessage(msg) && msg.type === "TOPIC_UPDATE" && msg.content)
+      .slice(-1)[0] as SystemMessage | undefined;
+    
+    const questionUpdate = messages
+      .filter((msg: Message) => isSystemMessage(msg) && msg.type === "QUESTION_UPDATE" && msg.content)
+      .slice(-1)[0] as SystemMessage | undefined;
+
+    // 가장 최근 메시지가 무엇인지 확인 (timestamp 비교)
+    if (topicUpdate && questionUpdate) {
+      const topicTime = new Date(topicUpdate.timestamp).getTime();
+      const questionTime = new Date(questionUpdate.timestamp).getTime();
+      
+      if (topicTime > questionTime) {
+        setCurrentDisplay({ type: "topic", content: topicUpdate.content! });
+      } else {
+        setCurrentDisplay({ type: "question", content: questionUpdate.content! });
+      }
+    } else if (topicUpdate) {
+      setCurrentDisplay({ type: "topic", content: topicUpdate.content! });
+    } else if (questionUpdate) {
+      setCurrentDisplay({ type: "question", content: questionUpdate.content! });
+    }
+  }, [messages]);
+
+  /**
+   * ✅ 채팅창이 열려있을 때는 항상 최신 메시지를 보고 있다고 가정
+   */
+  useEffect(() => {
+    if (isChatOpen) {
+      setLastSeenMessageIndex(messages.length - 1);
+    }
+  }, [isChatOpen, messages.length]);
+
+  /**
    * ✅ STT: 녹음 버튼(isRecording)으로 연결/전송 제어
    * - on: WS connect + getUserMedia(audio) + MediaRecorder chunk 전송
    * - off: recorder stop + stream track stop + ws close
@@ -467,7 +509,22 @@ export function InterviewRoomPage() {
     setIsRecording((prev) => !prev);
   };
 
-  const handleToggleChat = () => setIsChatOpen((prev) => !prev);
+  const handleToggleChat = () => {
+    setIsChatOpen((prev) => {
+      const newState = !prev;
+      // 채팅창이 열릴 때 마지막으로 본 메시지 인덱스 업데이트
+      if (newState) {
+        setLastSeenMessageIndex(messages.length - 1);
+      }
+      return newState;
+    });
+  };
+
+  // 새 메시지 알림: 채팅창이 닫혀있을 때 새 메시지가 오면 알림 표시
+  const hasNewMessages = useMemo(() => {
+    if (isChatOpen) return false; // 채팅창이 열려있으면 알림 없음
+    return messages.length > lastSeenMessageIndex + 1;
+  }, [isChatOpen, messages.length, lastSeenMessageIndex]);
 
   // 참여자: 세션 나가기
   const handleLeave = async () => {
@@ -510,7 +567,7 @@ export function InterviewRoomPage() {
     if (!groupId) return;
     try {
       const { content } = await aiService.consumeTopic(Number(groupId));
-      setCurrentTopic(content);
+      setCurrentDisplay({ type: "topic", content });
       toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
       console.error("Failed to generate topic:", error);
@@ -522,7 +579,7 @@ export function InterviewRoomPage() {
     if (!groupId) return;
     try {
       const { content } = await aiService.consumeQuestion(Number(groupId));
-      setCurrentQuestion(content);
+      setCurrentDisplay({ type: "question", content });
       toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
       console.error("Failed to generate question:", error);
@@ -532,55 +589,38 @@ export function InterviewRoomPage() {
 
   return (
       <div className="h-screen flex flex-col bg-gray-900 relative">
-        {/* 주제 반투명 창 */}
-        {currentTopic && (
+        {/* 주제/질문 반투명 창 (마지막에 누른 것만 전체 화면 표시) */}
+        {currentDisplay.type && currentDisplay.content && (
             <div
                 className={cn(
-                    "absolute top-4 left-4 z-20 transition-all duration-300",
-                    isChatOpen ? "w-[calc((100%-20rem-2rem)/2)]" : "w-[calc(50%-2rem)]"
+                    "absolute top-4 left-4 right-4 z-20 transition-all duration-300",
+                    isChatOpen && "right-[21rem]"
                 )}
             >
-              <div className="bg-red-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
+              <div
+                  className={cn(
+                      "backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between",
+                      currentDisplay.type === "topic" ? "bg-red-500/30" : "bg-blue-500/30"
+                  )}
+              >
                 <div className="flex items-center gap-3 flex-1">
-                  <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
+                  {currentDisplay.type === "topic" ? (
+                      <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
+                  ) : (
+                      <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
+                  )}
                   <div>
-                    <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 주제</p>
-                    <p className="text-lg font-bold drop-shadow-md">{currentTopic}</p>
+                    <p className="text-xs font-semibold mb-1 drop-shadow-md">
+                      {currentDisplay.type === "topic" ? "면접 주제" : "면접 질문"}
+                    </p>
+                    <p className="text-lg font-bold drop-shadow-md">{currentDisplay.content}</p>
                   </div>
                 </div>
                 <Button
                     variant="ghost"
                     size="sm"
                     className="text-white hover:bg-white/20"
-                    onClick={() => setCurrentTopic("")}
-                >
-                  <X className="size-4" />
-                </Button>
-              </div>
-            </div>
-        )}
-
-        {/* 질문 반투명 창 */}
-        {currentQuestion && (
-            <div
-                className={cn(
-                    "absolute top-4 z-20 transition-all duration-300",
-                    isChatOpen ? "right-[21rem] w-[calc((100%-20rem-2rem)/2)]" : "right-4 w-[calc(50%-2rem)]"
-                )}
-            >
-              <div className="bg-blue-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
-                <div className="flex items-center gap-3 flex-1">
-                  <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
-                  <div>
-                    <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 질문</p>
-                    <p className="text-lg font-bold drop-shadow-md">{currentQuestion}</p>
-                  </div>
-                </div>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-white hover:bg-white/20"
-                    onClick={() => setCurrentQuestion("")}
+                    onClick={() => setCurrentDisplay({ type: null, content: "" })}
                 >
                   <X className="size-4" />
                 </Button>
@@ -702,12 +742,16 @@ export function InterviewRoomPage() {
                 size="icon"
                 variant="secondary"
                 className={cn(
-                    "size-11 rounded-full",
-                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white"
+                    "size-11 rounded-full relative",
+                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white",
+                    hasNewMessages && !isChatOpen && "bg-blue-600 hover:bg-blue-700"
                 )}
                 onClick={handleToggleChat}
             >
               <MessageSquare className="size-5" />
+              {hasNewMessages && (
+                <span className="absolute -top-1 -right-1 size-3 bg-red-500 rounded-full border-2 border-gray-900 animate-pulse" />
+              )}
             </Button>
           </div>
         </div>
