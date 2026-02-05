@@ -18,9 +18,10 @@ import { Logo } from "@/app/components/Logo";
 interface LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSignupClick?: () => void; // 이 줄을 추가하세요! (선택적 속성)
 }
 
-export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
+export function LoginDialog({ open, onOpenChange , onSignupClick }: LoginDialogProps) {
   const { login, signup } = useAuth();
 
   const [mode, setMode] = useState<"login" | "signup">("login");

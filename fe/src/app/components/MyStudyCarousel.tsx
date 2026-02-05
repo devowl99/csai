@@ -10,7 +10,7 @@ export function MyStudyCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { navigateTo } = useNavigation();
+  const { navigateTo, setSelectedGroupId } = useNavigation();
 
   // 내가 참여한 그룹 데이터 로드
   useEffect(() => {
@@ -39,9 +39,9 @@ export function MyStudyCarousel() {
     setCurrentIndex((prev) => Math.min(maxIndex, prev + 1));
   };
 
-  const handleJoinSession = (groupId: string) => {
+  const handleGoToGroup = (groupId: string) => {
     // 세션이 활성화되어 있으면 바로 room으로, 아니면 prep으로
-    navigateTo("interview-prep", { groupId });
+    setSelectedGroupId(groupId);
   };
 
   const handleCreateStudy = () => {
@@ -160,9 +160,9 @@ export function MyStudyCarousel() {
 
                   <Button
                     className="w-full mt-auto font-bold h-11"
-                    onClick={() => handleJoinSession(group.id)}
+                    onClick={() => handleGoToGroup(group.id)}
                   >
-                    {group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"}
+                    {"그룹 바로가기" /*group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"*/}
                   </Button>
                 </Card>
               ) : (
