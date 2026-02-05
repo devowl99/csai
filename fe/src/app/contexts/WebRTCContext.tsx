@@ -57,24 +57,11 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
 
                 await webrtcService.initialize(stream, user?.nickname || "Guest");
                 await webrtcService.joinRoom(roomId);
-            } catch (error: any) {
+            } catch (error) {
+                // 실패하면 ref 되돌려서 재시도 가능하게
                 lastJoinedSessionRef.current = null;
-
-                console.error("[WebRTCContext] getUserMedia/join error:", error);
-
-                const name = error?.name;
-                const msg = error?.message;
-
-                if (name === "NotAllowedError" || name === "SecurityError") {
-                    alert("카메라/마이크 권한이 차단되어 있습니다. 주소창 권한 설정을 확인해주세요.");
-                } else if (name === "NotReadableError" || name === "AbortError") {
-                    alert("카메라/마이크를 다른 앱/탭이 사용 중이거나 장치 초기화에 실패했습니다. 다른 앱(줌/디스코드) 종료 후 새로고침 해주세요.");
-                } else if (name === "NotFoundError" || name === "OverconstrainedError") {
-                    alert("사용 가능한 카메라/마이크 장치를 찾지 못했습니다. 장치 연결/설정을 확인해주세요.");
-                } else {
-                    alert(`미디어 장치 오류: ${name || "Unknown"}\n${msg || ""}`);
-                }
-
+                console.error("[WebRTCContext] Failed to join room:", error);
+                alert("카메라/마이크 권한이 필요합니다.");
                 throw error;
             }
         },
