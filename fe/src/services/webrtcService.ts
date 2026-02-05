@@ -6,9 +6,9 @@ import {
     RemoteTrack,
     Participant,
     Track,
-} from 'livekit-client';
-import SockJS from 'sockjs-client';
-import Stomp from 'stompjs';
+} from "livekit-client";
+import SockJS from "sockjs-client";
+import Stomp from "stompjs";
 
 export class WebRTCService {
     private room: Room | null = null;
@@ -33,8 +33,7 @@ export class WebRTCService {
         | ((participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void)
         | null = null;
 
-    private userId: string = '';
-    private userName: string = 'User';
+    private userName: string = "User";
     private sessionId: string | null = null;
 
     // State
@@ -44,12 +43,12 @@ export class WebRTCService {
     private isVideoConnecting = false;
     private connectedVideoSessionId: string | null = null;
 
-    // ✅ join 흐름(세션 생명주기) 식별자: leave 이후에 늦게 끝난 connect가 들어와도 무시
+    // ✅ join 흐름(세션 생명주기) 식별자: leave 이후 늦게 끝난 connect를 무시
     private joinNonce = 0;
 
     constructor() {}
 
-    public async initialize(localStream: MediaStream, userName: string = 'User'): Promise<void> {
+    public async initialize(_localStream: MediaStream, userName: string = "User"): Promise<void> {
         this.userName = userName;
     }
 
@@ -82,11 +81,10 @@ export class WebRTCService {
     }
 
     /**
-     * Join Room: Connect Chat(STOMP) first, then Video(LiveKit) triggers on ENTER.
-     * ✅ HTML과 동일한 플로우를 React에서도 안정적으로 보장
+     * Join Room: Chat(STOMP) 먼저 연결 → ENTER 수신 시 LiveKit 연결
+     * ✅ StrictMode/재입장/레이스에 안전
      */
     public async joinRoom(sessionId: string): Promise<void> {
-        // 이미 같은 세션에 연결되어 있으면 중복 방지
         if (this.isConnected && this.sessionId === sessionId) {
             console.log(`[WebRTCService] Already connected to session: ${sessionId}`);
             return;
@@ -96,11 +94,10 @@ export class WebRTCService {
         this.joinNonce += 1;
         const myNonce = this.joinNonce;
 
-        // 이전 연결이 있으면 먼저 해제 (특히 STOMP)
+        // 이전 STOMP 정리
         if (this.stompClient && this.stompClient.connected) {
             console.log(`[WebRTCService] Disconnecting previous STOMP connection`);
             try {
-                // 구독 해제
                 if ((this.stompClient as any).subscription) {
                     (this.stompClient as any).subscription.unsubscribe();
                     (this.stompClient as any).subscription = null;
@@ -112,22 +109,21 @@ export class WebRTCService {
             if (this.onConnectionChangeCallback) this.onConnectionChangeCallback(false);
         }
 
-        // 이전 LiveKit도 세션 바뀌면 정리
+        // 세션 바뀌면 LiveKit도 정리
         await this.disconnectLiveKitSafely();
 
         this.sessionId = sessionId;
         console.log(`[WebRTCService] Joining session: ${sessionId}`);
 
-        // 1) Connect Chat
         await this.connectChat(sessionId, myNonce);
         // ✅ connectLiveKit는 ENTER 수신 시만 호출
     }
 
     public leaveRoom(): void {
-        // leave도 새로운 생명주기(이전 join의 비동기 완료를 무효화)
+        // leave도 새로운 생명주기 → 이전 join 비동기 완료 무효화
         this.joinNonce += 1;
 
-        // Disconnect LiveKit
+        // LiveKit disconnect
         try {
             if (this.room) {
                 this.room.disconnect();
@@ -137,7 +133,7 @@ export class WebRTCService {
         this.isVideoConnecting = false;
         this.connectedVideoSessionId = null;
 
-        // Disconnect Chat (구독 해제 포함)
+        // STOMP disconnect
         if (this.stompClient) {
             try {
                 if ((this.stompClient as any).subscription) {
@@ -151,7 +147,7 @@ export class WebRTCService {
             this.stompClient = null;
         }
 
-        // ✅ 스트림 캐시 초기화
+        // stream cache clear
         this.participantStreamCache.clear();
 
         const wasConnected = this.isConnected;
@@ -167,7 +163,6 @@ export class WebRTCService {
     public toggleAudio(enabled: boolean): void {
         if (this.room?.localParticipant) {
             this.room.localParticipant.setMicrophoneEnabled(enabled);
-            // 로컬 상태 동기화
             this.syncParticipantState(this.room.localParticipant);
         }
     }
@@ -175,7 +170,6 @@ export class WebRTCService {
     public toggleVideo(enabled: boolean): void {
         if (this.room?.localParticipant) {
             this.room.localParticipant.setCameraEnabled(enabled);
-            // 로컬 상태 동기화
             this.syncParticipantState(this.room.localParticipant);
         }
     }
@@ -189,30 +183,30 @@ export class WebRTCService {
             timestamp: new Date().toISOString(),
         };
 
-        this.stompClient.send('/app/chat.send', {}, JSON.stringify(payload));
+        this.stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
     }
 
-    // --- Internal Logic ---
+    // --- internal ---
 
     private connectChat(sessionId: string, myNonce: number): Promise<void> {
         return new Promise((resolve, reject) => {
-            // 이미 연결되어 있으면 중복 연결 방지
             if (this.stompClient && this.stompClient.connected) {
-                console.log('[WebRTCService] STOMP already connected');
+                console.log("[WebRTCService] STOMP already connected");
                 resolve();
                 return;
             }
 
-            const socket = new SockJS('/ws/chat'); // ✅ vite/nginx proxy가 /ws -> backend 로 보내야 함
+            // ✅ /ws/chat 프록시가 잡혀있어야 함 (너는 nginx 처리 완료라고 했음)
+            const socket = new SockJS("/ws/chat");
             this.stompClient = Stomp.over(socket);
-            this.stompClient.debug = () => {}; // Disable verbose debug
+            this.stompClient.debug = () => {};
 
             this.stompClient.connect(
                 { sessionId: sessionId },
                 () => {
-                    // join 생명주기 체크: 이미 leave된 join이면 즉시 정리하고 resolve
+                    // joinNonce outdated면 즉시 정리
                     if (myNonce !== this.joinNonce) {
-                        console.warn('[WebRTCService] STOMP connected but joinNonce outdated. Disconnecting.');
+                        console.warn("[WebRTCService] STOMP connected but joinNonce outdated. Disconnecting.");
                         try {
                             this.stompClient.disconnect();
                         } catch (_) {}
@@ -221,14 +215,13 @@ export class WebRTCService {
                         return;
                     }
 
-                    console.log('[WebRTCService] STOMP Connected');
+                    console.log("[WebRTCService] STOMP Connected");
                     this.isConnected = true;
 
                     if (this.onConnectionChangeCallback) {
                         this.onConnectionChangeCallback(true);
                     }
 
-                    // Subscribe (백엔드가 구독 시 자동 ENTER broadcast)
                     const subscription = this.stompClient.subscribe(`/topic/room/${sessionId}`, (message: any) => {
                         const data = JSON.parse(message.body);
                         this.handleSocketMessage(data);
@@ -236,17 +229,16 @@ export class WebRTCService {
 
                     (this.stompClient as any).subscription = subscription;
 
-                    // ✅ /app/chat.enter는 보내지 않음 (백엔드 subscribe listener가 ENTER 처리)
+                    // ✅ subscribe만 해도 백엔드가 ENTER broadcast
                     resolve();
                 },
                 (err: any) => {
-                    console.error('STOMP Connection Error:', err);
+                    console.error("STOMP Connection Error:", err);
 
                     this.isConnected = false;
                     if (this.onConnectionChangeCallback) {
                         this.onConnectionChangeCallback(false);
                     }
-
                     reject(err);
                 }
             );
@@ -254,54 +246,43 @@ export class WebRTCService {
     }
 
     private handleSocketMessage(data: any) {
-        // console.log("[WebRTCService] Received STOMP message:", data);
-
-        if (data.type === 'ENTER') {
-            // ✅ ENTER가 오면 LiveKit 연결 1회만
+        if (data?.type === "ENTER") {
+            // ✅ ENTER가 오면 LiveKit 연결은 1회만
             this.connectLiveKitOnce();
-
-            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+            this.onChatMessageCallback?.(data);
             return;
         }
 
-        if (data.type === 'LEAVE') {
-            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        if (data?.type === "LEAVE") {
+            this.onChatMessageCallback?.(data);
             return;
         }
 
-        if (data.type === 'END') {
-            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
-            // 세션 종료면 LiveKit 해제
+        if (data?.type === "END") {
+            this.onChatMessageCallback?.(data);
             this.disconnectLiveKitSafely();
             return;
         }
 
-        if (data.type === 'ERROR') {
-            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        if (data?.type === "ERROR") {
+            this.onChatMessageCallback?.(data);
             return;
         }
 
-        // 일반 채팅 메시지
-        if (data.type === 'TALK' || !data.type) {
-            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        // 일반 채팅(type이 없거나 TALK)
+        if (data?.type === "TALK" || !data?.type) {
+            this.onChatMessageCallback?.(data);
             return;
         }
 
-        console.warn('[WebRTCService] Unknown message type:', data.type);
-        if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+        console.warn("[WebRTCService] Unknown message type:", data?.type);
+        this.onChatMessageCallback?.(data);
     }
 
     private async connectLiveKitOnce() {
-        // sessionId가 없으면 불가
         if (!this.sessionId) return;
-
-        // 이미 room 있으면 중복 방지
         if (this.room) return;
-
-        // 연결 중이면 중복 방지
         if (this.isVideoConnecting) return;
-
-        // 이미 이 세션에서 영상 연결 완료했으면 방지
         if (this.connectedVideoSessionId === this.sessionId) return;
 
         this.isVideoConnecting = true;
@@ -310,7 +291,6 @@ export class WebRTCService {
 
         try {
             await this.connectLiveKit(myNonce);
-            // ✅ 연결 완료 표시
             if (myNonce === this.joinNonce && this.sessionId === mySessionId) {
                 this.connectedVideoSessionId = mySessionId;
             }
@@ -321,9 +301,7 @@ export class WebRTCService {
 
     private async disconnectLiveKitSafely() {
         try {
-            if (this.room) {
-                this.room.disconnect();
-            }
+            if (this.room) this.room.disconnect();
         } catch (_) {}
         this.room = null;
         this.isVideoConnecting = false;
@@ -332,59 +310,50 @@ export class WebRTCService {
 
     private async connectLiveKit(myNonce: number) {
         if (!this.sessionId) return;
-        console.log('[WebRTCService] Connecting LiveKit...');
+        console.log("[WebRTCService] Connecting LiveKit...");
 
         try {
-            // 1) Get Token (✅ 쿠키 기반이면 반드시 include)
-            const response = await fetch('/api/video/token', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include', // ✅ 핵심 수정
+            // ✅ 쿠키 기반 인증이면 include 필수
+            const response = await fetch("/api/video/token", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
                 body: JSON.stringify({ sessionId: Number(this.sessionId) }),
             });
 
             if (!response.ok) {
-                const text = await response.text().catch(() => '');
+                const text = await response.text().catch(() => "");
                 throw new Error(`Failed to fetch video token (${response.status}) ${text}`);
             }
 
             const { url, token } = await response.json();
 
-            // join 생명주기 체크: 이미 leave된 join이면 중단
             if (myNonce !== this.joinNonce) {
-                console.warn('[WebRTCService] LiveKit token fetched but joinNonce outdated. Abort connect.');
+                console.warn("[WebRTCService] LiveKit token fetched but joinNonce outdated. Abort connect.");
                 return;
             }
 
-            // 2) Connect Room
             const room = new Room();
             this.room = room;
 
             room
-                .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) =>
-                    this.handleTrackSubscribed(track, publication, participant)
+                .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteParticipant) =>
+                    this.handleTrackSubscribed(track, pub, p)
                 )
-                .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) =>
-                    this.handleTrackUnsubscribed(track, publication, participant)
+                .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteParticipant) =>
+                    this.handleTrackUnsubscribed(track, pub, p)
                 )
                 .on(RoomEvent.Disconnected, (reason?: any) => {
-                    console.log('[WebRTCService] LiveKit Disconnected:', reason);
+                    console.log("[WebRTCService] LiveKit Disconnected:", reason);
                 })
-                .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
-                    // ✅ HTML과 동일: 로컬은 원격으로 만들지 않음
-                    if (this.room && participant.identity === this.room.localParticipant.identity) return;
-
-                    if (this.onParticipantConnectedCallback) {
-                        this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
-                    }
-                    this.syncParticipantState(participant);
+                .on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => {
+                    if (this.room && p.identity === this.room.localParticipant.identity) return;
+                    this.onParticipantConnectedCallback?.(p.identity, p.name || p.identity);
+                    this.syncParticipantState(p);
                 })
-                .on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
-                    if (this.onParticipantDisconnectedCallback) {
-                        this.onParticipantDisconnectedCallback(participant.identity);
-                    }
-                    // 캐시 정리
-                    this.participantStreamCache.delete(participant.identity);
+                .on(RoomEvent.ParticipantDisconnected, (p: RemoteParticipant) => {
+                    this.onParticipantDisconnectedCallback?.(p.identity);
+                    this.participantStreamCache.delete(p.identity);
                 })
                 .on(RoomEvent.TrackMuted, (_pub: any, participant: Participant | RemoteParticipant) => {
                     this.syncParticipantState(participant);
@@ -401,9 +370,8 @@ export class WebRTCService {
 
             await room.connect(url, token);
 
-            // join 생명주기 체크: connect가 끝났는데 이미 leave된 join이면 바로 disconnect
             if (myNonce !== this.joinNonce) {
-                console.warn('[WebRTCService] LiveKit connected but joinNonce outdated. Disconnect now.');
+                console.warn("[WebRTCService] LiveKit connected but joinNonce outdated. Disconnect now.");
                 try {
                     room.disconnect();
                 } catch (_) {}
@@ -411,118 +379,103 @@ export class WebRTCService {
                 return;
             }
 
-            console.log('[WebRTCService] LiveKit Room Connected');
+            console.log("[WebRTCService] LiveKit Room Connected");
 
-            // 3) Publish Local Media (Camera/Mic) - HTML과 동일
             await room.localParticipant.setMicrophoneEnabled(true);
             await room.localParticipant.setCameraEnabled(true);
 
-            // 4) 이미 방에 있던 참가자 처리
-            room.remoteParticipants.forEach((participant) => {
-                if (participant.identity === room.localParticipant.identity) return;
+            room.remoteParticipants.forEach((p) => {
+                if (p.identity === room.localParticipant.identity) return;
 
-                if (this.onParticipantConnectedCallback) {
-                    this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
-                }
+                this.onParticipantConnectedCallback?.(p.identity, p.name || p.identity);
 
-                participant.trackPublications.forEach((publication) => {
+                p.trackPublications.forEach((publication) => {
                     if (publication.isSubscribed && publication.track) {
-                        this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, participant);
+                        this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, p);
                     }
                 });
 
-                this.syncParticipantState(participant);
+                this.syncParticipantState(p);
             });
 
-            // 로컬 상태도 콜백으로 즉시 반영 (UI 동기화용)
             this.syncParticipantState(room.localParticipant);
         } catch (e) {
-            console.error('[WebRTCService] LiveKit Connect Failed:', e);
-            // 실패 시 room 정리
+            console.error("[WebRTCService] LiveKit Connect Failed:", e);
             await this.disconnectLiveKitSafely();
         }
     }
 
-    // ✅ HTML 로직과 동일: 참가자별 스트림 캐시 (중복 스트림 생성 방지)
+    // ✅ 참가자별 스트림 캐시
     private participantStreamCache = new Map<string, MediaStream>();
 
-    private handleTrackSubscribed(track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
-        // ✅ HTML 로직과 동일: 로컬 트랙을 원격 처리하지 않음
-        if (!this.room || participant.identity === this.room.localParticipant.identity) {
-            return;
-        }
+    private handleTrackSubscribed(track: RemoteTrack, _pub: RemoteTrackPublication, participant: RemoteParticipant) {
+        if (!this.room || participant.identity === this.room.localParticipant.identity) return;
 
         if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {
-            if (this.onTrackCallback) {
-                const tracks: MediaStreamTrack[] = [];
+            if (!this.onTrackCallback) return;
 
-                participant.videoTrackPublications.forEach((pub) => {
-                    if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
-                });
+            const tracks: MediaStreamTrack[] = [];
 
-                participant.audioTrackPublications.forEach((pub) => {
-                    if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
-                });
+            participant.videoTrackPublications.forEach((pub) => {
+                if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
+            });
 
-                if (tracks.length > 0) {
-                    let stream = this.participantStreamCache.get(participant.identity);
+            participant.audioTrackPublications.forEach((pub) => {
+                if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
+            });
 
-                    if (!stream) {
-                        stream = new MediaStream(tracks);
-                        this.participantStreamCache.set(participant.identity, stream);
-                    } else {
-                        stream.getTracks().forEach((t) => stream!.removeTrack(t));
-                        tracks.forEach((t) => stream!.addTrack(t));
-                    }
+            if (tracks.length === 0) return;
 
-                    this.onTrackCallback(stream, participant.identity);
-                }
+            let stream = this.participantStreamCache.get(participant.identity);
+
+            if (!stream) {
+                stream = new MediaStream(tracks);
+                this.participantStreamCache.set(participant.identity, stream);
+            } else {
+                stream.getTracks().forEach((t) => stream!.removeTrack(t));
+                tracks.forEach((t) => stream!.addTrack(t));
             }
+
+            this.onTrackCallback(stream, participant.identity);
         }
     }
 
-    private handleTrackUnsubscribed(_track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) {
-        const hasVideo = Array.from(participant.videoTrackPublications.values()).some((pub) => pub.isSubscribed && pub.track);
-        const hasAudio = Array.from(participant.audioTrackPublications.values()).some((pub) => pub.isSubscribed && pub.track);
+    private handleTrackUnsubscribed(_track: RemoteTrack, _pub: RemoteTrackPublication, participant: RemoteParticipant) {
+        const hasVideo = Array.from(participant.videoTrackPublications.values()).some((p) => p.isSubscribed && p.track);
+        const hasAudio = Array.from(participant.audioTrackPublications.values()).some((p) => p.isSubscribed && p.track);
 
         if (!hasVideo && !hasAudio) {
             this.participantStreamCache.delete(participant.identity);
-            if (this.onTrackRemovedCallback) {
-                this.onTrackRemovedCallback(participant.identity);
-            }
-        } else {
-            // 일부 트랙만 제거되었으면 스트림 업데이트
-            if (this.onTrackCallback) {
-                const tracks: MediaStreamTrack[] = [];
-
-                participant.videoTrackPublications.forEach((pub) => {
-                    if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
-                });
-
-                participant.audioTrackPublications.forEach((pub) => {
-                    if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
-                });
-
-                if (tracks.length > 0) {
-                    const stream = this.participantStreamCache.get(participant.identity);
-                    if (stream) {
-                        stream.getTracks().forEach((t) => stream!.removeTrack(t));
-                        tracks.forEach((t) => stream!.addTrack(t));
-                        this.onTrackCallback(stream, participant.identity);
-                    }
-                }
-            }
+            this.onTrackRemovedCallback?.(participant.identity);
+            return;
         }
+
+        if (!this.onTrackCallback) return;
+
+        const tracks: MediaStreamTrack[] = [];
+
+        participant.videoTrackPublications.forEach((pub) => {
+            if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
+        });
+
+        participant.audioTrackPublications.forEach((pub) => {
+            if (pub.isSubscribed && pub.track) tracks.push(pub.track.mediaStreamTrack);
+        });
+
+        if (tracks.length === 0) return;
+
+        const stream = this.participantStreamCache.get(participant.identity);
+        if (!stream) return;
+
+        stream.getTracks().forEach((t) => stream!.removeTrack(t));
+        tracks.forEach((t) => stream!.addTrack(t));
+
+        this.onTrackCallback(stream, participant.identity);
     }
 
-    /**
-     * HTML의 syncRemoteUIFromParticipant 로직과 동일
-     * participant의 audioTrackPublications, videoTrackPublications를 확인하여 상태 동기화
-     */
     private syncParticipantState(participant: Participant | RemoteParticipant) {
         if (!this.room || !this.onParticipantStateChangedCallback) return;
 
-        // 로컬은 room.localParticipant.identity가 있어야 함
         const identity = (participant as any).identity;
 
         const audioPubs = Array.from(participant.audioTrackPublications.values());
