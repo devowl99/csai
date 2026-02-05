@@ -93,41 +93,22 @@ export function InterviewRoomPage() {
   const sttAudioStreamRef = useRef<MediaStream | null>(null);
 
   const stopSttStreaming = useCallback(() => {
-    // ✅ 1. 서버에 stop 시그널 전송 (목업 HTML 로직 적용)
-    if (sttWsRef.current && sttWsRef.current.readyState === WebSocket.OPEN) {
-      try {
-        sttWsRef.current.send(JSON.stringify({ type: "stop" }));
-        console.log("[InterviewRoom] Sent {type:stop} to server");
-      } catch (e) {
-        console.error("[InterviewRoom] stop signal send fail:", e);
-      }
-    }
-
-    // 2. MediaRecorder 정지
     try {
       if (sttRecorderRef.current && sttRecorderRef.current.state !== "inactive") {
         sttRecorderRef.current.stop();
       }
-    } catch (e) {
-      console.error("[STT] Recorder stop error:", e);
-    }
+    } catch {}
     sttRecorderRef.current = null;
-
-    // 3. 오디오 트랙 정지
     if (sttAudioStreamRef.current) {
       sttAudioStreamRef.current.getTracks().forEach((t) => t.stop());
       sttAudioStreamRef.current = null;
     }
-
-    // 4. 웹소켓 닫기
     if (sttWsRef.current) {
       try {
         if (sttWsRef.current.readyState !== WebSocket.CLOSED && sttWsRef.current.readyState !== WebSocket.CLOSING) {
           sttWsRef.current.close();
         }
-      } catch (e) {
-        console.error("[STT] WebSocket close error:", e);
-      }
+      } catch {}
       sttWsRef.current = null;
     }
   }, []);
