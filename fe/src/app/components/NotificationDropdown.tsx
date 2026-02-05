@@ -73,9 +73,19 @@ export function NotificationDropdown() {
   };
 
   const handleDelete = async (id: string) => {
-    // Backend doesn't support delete, so just remove directly from UI
-    // await notificationService.deleteNotification(id);
+    // 1. Optimistic Update (UI에서 즉시 제거)
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+
+    // 2. 서버에 읽음 처리 요청 (X를 눌러 지우는 것도 읽은 것으로 간주)
+    if (user) {
+      try {
+        await notificationService.markAsRead(id, user.id);
+      } catch (error) {
+        console.error("Failed to mark as read during delete:", error);
+        // 삭제(X) 시에는 롤백하지 않고 로그만 남깁니다. 
+        // 사용자가 이미 '지우기'를 선택했으므로 다시 보여주는 것이 오히려 UX 방해가 될 수 있기 때문입니다.
+      }
+    }
   };
 
   const handleAction = async (notification: Notification, action?: "approve" | "reject") => {
