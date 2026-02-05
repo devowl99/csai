@@ -1,11 +1,19 @@
 package com.ssafy.a405.backend.controller.ai;
 
 import com.ssafy.a405.backend.domain.entity.AITopic;
+import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.dto.response.ai.AITopicResponse;
+import com.ssafy.a405.backend.dto.response.chat.SystemMessage;
+import com.ssafy.a405.backend.dto.response.session.ActiveSessionResponse;
+import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.service.ai.AITopicService;
+import com.ssafy.a405.backend.service.session.SessionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,6 +29,9 @@ import java.util.Optional;
 public class AITopicController {
 
     private final AITopicService aiTopicService;
+    private final SessionService sessionService;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final UserRepository userRepository;
 
     @PostMapping
     @Operation(
@@ -60,8 +71,41 @@ public class AITopicController {
                     .body("사용 가능한 주제가 없습니다");
         }
 
-        return ResponseEntity.ok(
-                AITopicResponse.from(result.get())
-        );
+        AITopic topic = result.get();
+        AITopicResponse response = AITopicResponse.from(topic);
+
+        // ✅ 활성 세션이 있으면 STOMP로 브로드캐스트
+        try {
+            User currentUser = getCurrentUser();
+            ActiveSessionResponse activeSession = sessionService.getActiveSession(groupId, currentUser.getId());
+            
+            if (activeSession != null) {
+                SystemMessage topicUpdateMessage = SystemMessage.topicUpdate(
+                    activeSession.getSessionId(),
+                    currentUser.getId(),
+                    topic.getTopic()
+                );
+                messagingTemplate.convertAndSend("/topic/room/" + activeSession.getSessionId(), topicUpdateMessage);
+            }
+        } catch (Exception e) {
+            // STOMP 브로드캐스트 실패해도 API 응답은 정상 반환
+            // 로그만 남기고 계속 진행
+        }
+
+        return ResponseEntity.ok(response);
+    }
+
+    // 현재 유저 가져오기
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new IllegalStateException("인증되지 않은 사용자입니다.");
+        }
+
+        String email = authentication.getName();
+
+        return userRepository.findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
     }
 }

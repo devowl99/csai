@@ -14,18 +14,21 @@ public class SystemMessage {
 
     // 시스템 메시지
 
-    private MessageType type;        // 메시지 타입 (ENTER, LEAVE)
+    private MessageType type;        // 메시지 타입 (ENTER, LEAVE, TOPIC_UPDATE, QUESTION_UPDATE)
     private Long sessionId;          // 세션 방 ID
     private Long userId;             // 사용자 ID
     private String nickname;         // 닉네임
     private List<Long> participants; // 참가자 목록 (userId 리스트)
     private LocalDateTime timestamp; // 시간
+    private String content;          // TOPIC_UPDATE, QUESTION_UPDATE 타입일 경우 주제/질문 내용
 
     public enum MessageType {
-        ENTER,  // 입장
-        LEAVE,  // 퇴장
-        END,    // 세션 종료
-        ERROR   // 에러
+        ENTER,          // 입장
+        LEAVE,          // 퇴장
+        END,            // 세션 종료
+        ERROR,          // 에러
+        TOPIC_UPDATE,   // 주제 업데이트
+        QUESTION_UPDATE // 질문 업데이트
     }
 
     // 입장 메시지 생성
@@ -36,7 +39,8 @@ public class SystemMessage {
             userId,
             nickname,
             participants,
-            LocalDateTime.now()
+            LocalDateTime.now(),
+            null
         );
     }
 
@@ -48,7 +52,8 @@ public class SystemMessage {
             userId,
             nickname,
             participants,
-            LocalDateTime.now()
+            LocalDateTime.now(),
+            null
         );
     }
 
@@ -60,7 +65,8 @@ public class SystemMessage {
             null,
             message, // 종료 메시지 (예: "세션이 종료되었습니다.")
             null,
-            LocalDateTime.now()
+            LocalDateTime.now(),
+            null
         );
     }
 
@@ -72,7 +78,34 @@ public class SystemMessage {
             null,
             errorMessage, // 에러 메시지를 nickname 필드에 저장
             null,
-            LocalDateTime.now()
+            LocalDateTime.now(),
+            null
+        );
+    }
+
+    // 주제 업데이트 메시지 생성
+    public static SystemMessage topicUpdate(Long sessionId, Long userId, String content) {
+        return new SystemMessage(
+            MessageType.TOPIC_UPDATE,
+            sessionId,
+            userId,
+            null,
+            null,
+            LocalDateTime.now(),
+            content
+        );
+    }
+
+    // 질문 업데이트 메시지 생성
+    public static SystemMessage questionUpdate(Long sessionId, Long userId, String content) {
+        return new SystemMessage(
+            MessageType.QUESTION_UPDATE,
+            sessionId,
+            userId,
+            null,
+            null,
+            LocalDateTime.now(),
+            content
         );
     }
 }

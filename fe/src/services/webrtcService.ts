@@ -281,6 +281,12 @@ export class WebRTCService {
             return;
         }
 
+        // ✅ 주제/질문 업데이트 메시지
+        if (data.type === 'TOPIC_UPDATE' || data.type === 'QUESTION_UPDATE') {
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+            return;
+        }
+
         // 일반 채팅 메시지
         if (data.type === 'TALK' || !data.type) {
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
