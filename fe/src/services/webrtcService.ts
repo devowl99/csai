@@ -32,6 +32,7 @@ export class WebRTCService {
     private onParticipantStateChangedCallback:
         | ((participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void)
         | null = null;
+    private onLocalStreamCallback: ((stream: MediaStream | null) => void) | null = null;
 
     private userId: string = '';
     private userName: string = 'User';
@@ -79,6 +80,10 @@ export class WebRTCService {
 
     public onParticipantStateChanged(callback: (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void): void {
         this.onParticipantStateChangedCallback = callback;
+    }
+
+    public onLocalStream(callback: (stream: MediaStream | null) => void): void {
+        this.onLocalStreamCallback = callback;
     }
 
     /**
@@ -377,6 +382,21 @@ export class WebRTCService {
                     if (this.onParticipantConnectedCallback) {
                         this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
                     }
+
+                    // ✅ 새 참가자의 track을 명시적으로 subscribe
+                    participant.trackPublications.forEach((publication) => {
+                        if (!publication.isSubscribed && publication.track) {
+                            publication.setSubscribed(true);
+                        }
+                    });
+
+                    // 이미 subscribe된 track 처리
+                    participant.trackPublications.forEach((publication) => {
+                        if (publication.isSubscribed && publication.track) {
+                            this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, participant);
+                        }
+                    });
+
                     this.syncParticipantState(participant);
                 })
                 .on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
@@ -393,10 +413,64 @@ export class WebRTCService {
                     this.syncParticipantState(participant);
                 })
                 .on(RoomEvent.LocalTrackPublished, () => {
-                    if (this.room?.localParticipant) this.syncParticipantState(this.room.localParticipant);
+                    if (this.room?.localParticipant) {
+                        this.syncParticipantState(this.room.localParticipant);
+                        
+                        // ✅ 로컬 track이 publish되면 localStream 업데이트 (모든 track 수집)
+                        const videoTracks: MediaStreamTrack[] = [];
+                        const audioTracks: MediaStreamTrack[] = [];
+                        
+                        this.room.localParticipant.videoTrackPublications.forEach((pub) => {
+                            if (pub.track) {
+                                videoTracks.push(pub.track.mediaStreamTrack);
+                            }
+                        });
+                        
+                        this.room.localParticipant.audioTrackPublications.forEach((pub) => {
+                            if (pub.track) {
+                                audioTracks.push(pub.track.mediaStreamTrack);
+                            }
+                        });
+                        
+                        if (videoTracks.length > 0 || audioTracks.length > 0) {
+                            const stream = new MediaStream([...videoTracks, ...audioTracks]);
+                            if (this.onLocalStreamCallback) {
+                                this.onLocalStreamCallback(stream);
+                            }
+                        }
+                    }
                 })
                 .on(RoomEvent.LocalTrackUnpublished, () => {
-                    if (this.room?.localParticipant) this.syncParticipantState(this.room.localParticipant);
+                    if (this.room?.localParticipant) {
+                        this.syncParticipantState(this.room.localParticipant);
+                        
+                        // ✅ 로컬 track이 unpublish되면 localStream 업데이트
+                        const videoTracks: MediaStreamTrack[] = [];
+                        const audioTracks: MediaStreamTrack[] = [];
+                        
+                        this.room.localParticipant.videoTrackPublications.forEach((pub) => {
+                            if (pub.track) {
+                                videoTracks.push(pub.track.mediaStreamTrack);
+                            }
+                        });
+                        
+                        this.room.localParticipant.audioTrackPublications.forEach((pub) => {
+                            if (pub.track) {
+                                audioTracks.push(pub.track.mediaStreamTrack);
+                            }
+                        });
+                        
+                        if (videoTracks.length > 0 || audioTracks.length > 0) {
+                            const stream = new MediaStream([...videoTracks, ...audioTracks]);
+                            if (this.onLocalStreamCallback) {
+                                this.onLocalStreamCallback(stream);
+                            }
+                        } else {
+                            if (this.onLocalStreamCallback) {
+                                this.onLocalStreamCallback(null);
+                            }
+                        }
+                    }
                 });
 
             await room.connect(url, token);
@@ -425,6 +499,14 @@ export class WebRTCService {
                     this.onParticipantConnectedCallback(participant.identity, participant.name || participant.identity);
                 }
 
+                // ✅ 기존 참가자의 track도 명시적으로 subscribe
+                participant.trackPublications.forEach((publication) => {
+                    if (!publication.isSubscribed && publication.track) {
+                        publication.setSubscribed(true);
+                    }
+                });
+
+                // 이미 subscribe된 track 처리
                 participant.trackPublications.forEach((publication) => {
                     if (publication.isSubscribed && publication.track) {
                         this.handleTrackSubscribed(publication.track as RemoteTrack, publication as RemoteTrackPublication, participant);
@@ -436,6 +518,29 @@ export class WebRTCService {
 
             // 로컬 상태도 콜백으로 즉시 반영 (UI 동기화용)
             this.syncParticipantState(room.localParticipant);
+
+            // ✅ 초기 로컬 stream 설정 (이미 publish된 track이 있을 수 있음)
+            const initialVideoTracks: MediaStreamTrack[] = [];
+            const initialAudioTracks: MediaStreamTrack[] = [];
+            
+            room.localParticipant.videoTrackPublications.forEach((pub) => {
+                if (pub.track) {
+                    initialVideoTracks.push(pub.track.mediaStreamTrack);
+                }
+            });
+            
+            room.localParticipant.audioTrackPublications.forEach((pub) => {
+                if (pub.track) {
+                    initialAudioTracks.push(pub.track.mediaStreamTrack);
+                }
+            });
+            
+            if (initialVideoTracks.length > 0 || initialAudioTracks.length > 0) {
+                const initialStream = new MediaStream([...initialVideoTracks, ...initialAudioTracks]);
+                if (this.onLocalStreamCallback) {
+                    this.onLocalStreamCallback(initialStream);
+                }
+            }
         } catch (e) {
             console.error('[WebRTCService] LiveKit Connect Failed:', e);
             // 실패 시 room 정리
