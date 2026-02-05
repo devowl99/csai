@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, memo } from "react";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Badge } from "@/app/components/ui/badge";
 import { Mic, MicOff, Volume2, VolumeX } from "lucide-react";
@@ -21,13 +21,30 @@ interface VideoParticipantProps {
   isLocal?: boolean;
 }
 
-export function VideoParticipant({
+export const VideoParticipant = memo(function VideoParticipant({
   participant,
   isPinned = false,
   onPin,
   isLocal = false,
 }: VideoParticipantProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // stream이 실제로 변경될 때만 srcObject 업데이트 (깜빡임 방지)
+  useEffect(() => {
+    if (videoRef.current && participant.stream) {
+      // stream이 실제로 변경된 경우에만 설정
+      if (streamRef.current !== participant.stream) {
+        videoRef.current.srcObject = participant.stream;
+        streamRef.current = participant.stream;
+      }
+    } else if (videoRef.current && !participant.stream) {
+      // stream이 없어진 경우
+      videoRef.current.srcObject = null;
+      streamRef.current = null;
+    }
+  }, [participant.stream]);
 
   return (
     <div
@@ -44,11 +61,7 @@ export function VideoParticipant({
         <div className="w-full h-full bg-gray-800 flex items-center justify-center relative">
           {participant.stream ? (
             <video
-              ref={(ref) => {
-                if (ref) {
-                  ref.srcObject = participant.stream!;
-                }
-              }}
+              ref={videoRef}
               autoPlay
               playsInline
               muted={isLocal} // Local video should be muted to prevent feedback
@@ -98,4 +111,16 @@ export function VideoParticipant({
       </div>
     </div>
   );
-}
+}, (prevProps, nextProps) => {
+  // 메모이제이션 비교: stream 참조가 같으면 리렌더링 방지
+  return (
+    prevProps.participant.id === nextProps.participant.id &&
+    prevProps.participant.name === nextProps.participant.name &&
+    prevProps.participant.isMuted === nextProps.participant.isMuted &&
+    prevProps.participant.isVideoOn === nextProps.participant.isVideoOn &&
+    prevProps.participant.isSpeaking === nextProps.participant.isSpeaking &&
+    prevProps.participant.stream === nextProps.participant.stream && // stream 참조 비교
+    prevProps.isLocal === nextProps.isLocal &&
+    prevProps.isPinned === nextProps.isPinned
+  );
+});

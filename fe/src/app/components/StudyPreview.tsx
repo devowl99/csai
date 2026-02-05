@@ -1,50 +1,94 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Button } from "@/app/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupCard } from "@/app/components/GroupCard";
-import { useGroups } from "@/app/contexts/GroupContext";
 import { LoginDialog } from "@/app/components/LoginDialog";
+import { groupService } from "@/services/groupService";
+import { Group } from "@/types/api";
 
 export function StudyPreview() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
-  const { groups, refreshGroups } = useGroups();
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  
+  // 6개 미리보기 전용 데이터를 담는 상태
+  const [previewGroups, setPreviewGroups] = useState<Group[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // 컴포넌트 마운트 시 그룹 목록 새로고침
+  // 참여 중인 그룹 ID들을 저장할 Set (LobbyPage와 동일)
+  const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
+
+  // 1. 초기 데이터 로드 (6개 미리보기 + 내 참여 정보)
   useEffect(() => {
-    refreshGroups();
-  }, [refreshGroups]);
+    const initPreview = async () => {
+      setIsLoading(true);
+      try {
+        // [핵심] 6개만 가져오는 전용 API 호출
+        const data = await groupService.getGroupPreview();
+        setPreviewGroups(data || []);
+
+        // 로그인 상태라면 내가 가입한 그룹 정보도 가져옴 (필터링용)
+        if (isLoggedIn) {
+          const myGroups = await groupService.getUserGroups();
+          setJoinedGroupIds(new Set(myGroups.map(g => String(g.id))));
+        }
+      } catch (error) {
+        console.error("StudyPreview initialization failed:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    initPreview();
+  }, [isLoggedIn]);
 
   const ITEMS_PER_PAGE = 6;
 
-  const recruitingGroups = groups.filter(g => g.status === "recruiting");
-  const otherGroups = groups.filter(g => g.status !== "recruiting");
-  const allGroups = [...recruitingGroups, ...otherGroups];
+  // 2. 필터링 로직: LobbyPage와 동일하게 가입 여부 및 방장 여부 체크
+  const filteredDisplayList = useMemo(() => {
+    return previewGroups.filter(g => {
+      // 내가 방장인 그룹 제외
+      if (isLoggedIn && user && g.createdBy === user.nickname) return false;
+      // 이미 가입했거나 방금 신청한 그룹 제외
+      if (joinedGroupIds.has(String(g.id))) return false;
+      return true;
+    });
+  }, [previewGroups, joinedGroupIds, isLoggedIn, user]);
 
-  const totalPages = Math.ceil(allGroups.length / ITEMS_PER_PAGE);
-  const startIndex = currentPage * ITEMS_PER_PAGE;
-  const displayGroups = allGroups.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(filteredDisplayList.length / ITEMS_PER_PAGE);
+  const displayGroups = filteredDisplayList.slice(
+    currentPage * ITEMS_PER_PAGE, 
+    (currentPage + 1) * ITEMS_PER_PAGE
+  );
 
-  const handlePrevPage = () => {
-    setCurrentPage(prev => Math.max(0, prev - 1));
-  };
+  const handlePrevPage = () => setCurrentPage(prev => Math.max(0, prev - 1));
+  const handleNextPage = () => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
 
-  const handleNextPage = () => {
-    setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
-  };
-
-  const handleJoinRequest = (groupId: string, groupTitle: string) => {
+  // 3. 가입 신청 핸들러 (LobbyPage 로직과 완전히 동일하게 수정)
+  // async 키워드가 반드시 있어야 하며, await groupService.joinGroup(groupId)를 호출해야 합니다.
+  const handleJoinRequest = async (groupId: string, groupTitle: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
       return;
     }
-    alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
+
+    try {
+      // [핵심] 실제 API 호출 - 여기서 groupId가 정확히 넘어가야 400 에러가 안 납니다.
+      await groupService.joinGroup(groupId);
+      
+      // 성공 시 상태 업데이트 -> 필터링에 의해 리스트에서 즉시 사라짐
+      setJoinedGroupIds(prev => new Set(prev).add(String(groupId)));
+      
+      alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
+    } catch (error: any) {
+      console.error("Failed to join group from preview:", error);
+      alert(error.message || "그룹 참여 중 오류가 발생했습니다.");
+    }
   };
 
+  // 4. 회원가입 버튼 클릭 처리 (빨간 줄 해결용)
   const handleSignupClick = () => {
     setIsLoginDialogOpen(false);
     navigateTo("signup");
@@ -53,7 +97,6 @@ export function StudyPreview() {
   return (
     <>
       <section className="py-20 bg-gray-50/50">
-        {/* [변경 포인트] max-w-6xl 적용 */}
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
             <div>
@@ -72,23 +115,23 @@ export function StudyPreview() {
             </Button>
           </div>
 
-          {displayGroups.length === 0 ? (
+          {isLoading ? (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-64 bg-gray-200 animate-pulse rounded-[32px]" />
+              ))}
+            </div>
+          ) : displayGroups.length === 0 ? (
             <div className="text-center py-24 bg-white rounded-[32px] border border-gray-100 shadow-sm">
               <p className="text-gray-400 text-lg mb-6 font-medium">
-                아직 생성된 스터디 그룹이 없습니다.
+                참여 가능한 새로운 스터디 그룹이 없습니다.
               </p>
               <Button
                 variant="outline"
                 className="font-bold border-gray-200"
-                onClick={() => {
-                  if (!isLoggedIn) {
-                    setIsLoginDialogOpen(true);
-                    return;
-                  }
-                  navigateTo("lobby");
-                }}
+                onClick={() => navigateTo("lobby")}
               >
-                첫 번째 스터디 만들기
+                더 많은 스터디 탐색하기
               </Button>
             </div>
           ) : (
@@ -98,7 +141,7 @@ export function StudyPreview() {
                   <GroupCard
                     key={group.id}
                     group={group}
-                    onJoinRequest={handleJoinRequest}
+                    onJoinRequest={handleJoinRequest} // 위에서 만든 async 함수 전달
                     isLoggedIn={isLoggedIn}
                     onLoginRequired={() => setIsLoginDialogOpen(true)}
                   />
@@ -145,6 +188,7 @@ export function StudyPreview() {
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
+        onSignupClick={handleSignupClick} // 핸들러 전달
       />
     </>
   );
