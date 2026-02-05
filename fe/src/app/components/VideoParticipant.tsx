@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Badge } from "@/app/components/ui/badge";
-import { Mic, MicOff, Volume2, VolumeX, Pin } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface Participant {
@@ -79,15 +79,6 @@ export function VideoParticipant({
           )}
         </div>
 
-        {/* Pin button */}
-        {onPin && (isHovered || isPinned) && (
-          <button
-            className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 rounded-lg transition-colors pointer-events-auto"
-            onClick={() => onPin(participant.id)}
-          >
-            <Pin className={cn("size-4 text-white", isPinned && "fill-current")} />
-          </button>
-        )}
 
         {/* Bottom info bar */}
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3">
