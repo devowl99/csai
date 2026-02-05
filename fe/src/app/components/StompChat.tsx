@@ -39,12 +39,23 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     //     }
     // }, [sessionId]);
 
-    // 새 메시지가 올 때마다 스크롤을 맨 아래로 이동
+    // 컴포넌트가 마운트될 때 (채팅창이 열릴 때) 즉시 맨 아래로 이동 (애니메이션 없음)
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'auto' }); // 즉시 이동
+            }
+        }, 100);
+
+        return () => clearTimeout(timeoutId);
+    }, []); // 마운트 시 한 번만 실행
+
+    // 새 메시지가 올 때마다 부드럽게 스크롤을 맨 아래로 이동
     useEffect(() => {
         // DOM 업데이트 후 스크롤 (약간의 지연을 두어 렌더링 완료 보장)
         const timeoutId = setTimeout(() => {
             if (messagesEndRef.current) {
-                messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); // 부드럽게 이동
             }
         }, 100);
 
