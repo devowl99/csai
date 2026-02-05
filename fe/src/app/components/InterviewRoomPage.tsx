@@ -68,22 +68,18 @@ export function InterviewRoomPage() {
     content: string;
   }>({ type: null, content: "" });
 
-  // session id 확정 상태 (확정되면 이후 흔들리지 않게)
+  // session id 확정 상태
   const [resolvedSessionId, setResolvedSessionId] = useState<number | null>(null);
 
-  // 현재 사용자 ID 문자열 (identity 매칭에 사용)
   const currentUserIdStr = useMemo(() => {
     if (!user?.id && user?.id !== 0) return "";
     return String(user.id);
   }, [user?.id]);
 
-  // 호스트 여부
   const isHost = activeSession?.hostId === user?.id;
-
-  // group data
   const group = groupId ? getGroup(groupId) : undefined;
 
-  // --- refs (join/leave 안정화) ---
+  // --- refs (연결 관리) ---
   const joinRoomRef = useRef(joinRoom);
   const leaveRoomRef = useRef(leaveRoom);
   useEffect(() => {
@@ -91,35 +87,30 @@ export function InterviewRoomPage() {
     leaveRoomRef.current = leaveRoom;
   }, [joinRoom, leaveRoom]);
 
-  // join이 이미 되었는지 방지
   const joinedSessionIdRef = useRef<number | null>(null);
   const didUnmountRef = useRef(false);
 
-  // --- STT refs (녹음 버튼으로 제어) ---
+  // --- STT refs ---
   const sttWsRef = useRef<WebSocket | null>(null);
   const sttRecorderRef = useRef<MediaRecorder | null>(null);
   const sttAudioStreamRef = useRef<MediaStream | null>(null);
 
   const stopSttStreaming = useCallback(() => {
-    // MediaRecorder stop
     try {
       if (sttRecorderRef.current && sttRecorderRef.current.state !== "inactive") {
         sttRecorderRef.current.stop();
       }
     } catch {}
-
     sttRecorderRef.current = null;
-
-    // stop tracks
     if (sttAudioStreamRef.current) {
       sttAudioStreamRef.current.getTracks().forEach((t) => t.stop());
       sttAudioStreamRef.current = null;
     }
-
-    // close ws
     if (sttWsRef.current) {
       try {
-        sttWsRef.current.close();
+        if (sttWsRef.current.readyState !== WebSocket.CLOSED && sttWsRef.current.readyState !== WebSocket.CLOSING) {
+          sttWsRef.current.close();
+        }
       } catch {}
       sttWsRef.current = null;
     }
@@ -133,44 +124,32 @@ export function InterviewRoomPage() {
     }
   }, [isLoggedIn, navigateTo]);
 
-  /**
-   * ✅ 1) sessionId "확정" 로직:
-   * - /api/groups/{groupId}/sessions/active 가 있으면 그걸 우선
-   * - 없으면 URL의 sessionId 사용
-   * - 둘 다 없으면 null 유지
-   */
+  // sessionId 확정 로직
   useEffect(() => {
     let cancelled = false;
-
     const load = async () => {
       if (!groupId) return;
-
       try {
         const [detail, sessionData] = await Promise.all([
           groupService.getGroupDetail(groupId),
           sessionService.getActiveSession(Number(groupId)),
         ]);
-
         if (cancelled) return;
 
-        // participants 초기화: 로컬 사용자만 먼저
         if (user) {
           const userIdStr = String(user.id);
           setParticipants([
             {
               id: userIdStr,
               name: user.nickname || "나",
-              role:
-                  detail.members.find((m: any) => m.id === userIdStr)?.role === "leader"
-                      ? "interviewer"
-                      : "interviewee",
+              role: detail.members.find((m: any) => String(m.id) === userIdStr)?.role === "leader"
+                ? "interviewer"
+                : "interviewee",
               isMuted: false,
               isVideoOn: true,
               isSpeaking: false,
             },
           ]);
-        } else {
-          setParticipants([]);
         }
 
         if (sessionData) {
@@ -178,52 +157,25 @@ export function InterviewRoomPage() {
           setResolvedSessionId(sessionData.sessionId);
         } else if (sessionIdFromUrl) {
           setResolvedSessionId(Number(sessionIdFromUrl));
-        } else {
-          setResolvedSessionId(null);
         }
       } catch (e) {
         console.error("[InterviewRoomPage] Failed to load group/session:", e);
-        // 실패 시에도 URL sessionId는 사용 가능하면 사용
-        if (!cancelled) {
-          if (sessionIdFromUrl) setResolvedSessionId(Number(sessionIdFromUrl));
-        }
+        if (!cancelled && sessionIdFromUrl) setResolvedSessionId(Number(sessionIdFromUrl));
       }
     };
-
     load();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [groupId, sessionIdFromUrl, user]);
 
-  /**
-   * ✅ 2) 세션 join (핵심)
-   * - resolvedSessionId 가 확정되면 딱 1번 joinRoom 호출
-   * - 언마운트 때만 leaveRoom 호출
-   */
+  // 세션 join
   useEffect(() => {
-    if (!resolvedSessionId) return;
-    if (!groupId) return;
-    if (!currentUserIdStr) return;
-
-    // 이미 같은 세션으로 join 했으면 스킵
+    if (!resolvedSessionId || !groupId || !currentUserIdStr) return;
     if (joinedSessionIdRef.current === resolvedSessionId) return;
-
     joinedSessionIdRef.current = resolvedSessionId;
-    console.log("[InterviewRoomPage] joinRoom once with sessionId:", resolvedSessionId);
-
     joinRoomRef.current(String(resolvedSessionId));
-
-    return () => {
-      // ⚠️ 이 effect의 cleanup에서 leaveRoom 호출하면 “세션ID 확정 과정”에서 끊길 수 있음
-      // 언마운트 cleanup에서만 leaveRoom 한다.
-    };
   }, [resolvedSessionId, groupId, currentUserIdStr]);
 
-  /**
-   * ✅ 3) 언마운트 시 정리: LiveKit/Chat leave + STT stop
-   */
+  // 언마운트 정리
   useEffect(() => {
     return () => {
       didUnmountRef.current = true;
@@ -232,55 +184,33 @@ export function InterviewRoomPage() {
     };
   }, [stopSttStreaming]);
 
-  /**
-   * ✅ LiveKit 참가자 이벤트 처리 (webrtcService 콜백)
-   */
+  // LiveKit 참가자 이벤트 처리
   useEffect(() => {
-    // ChatContext의 participants를 Map으로 변환 (빠른 조회)
     const participantNicknameMap = new Map<number, string>();
-    chatParticipants.forEach((p) => {
-      participantNicknameMap.set(p.userId, p.nickname);
-    });
+    chatParticipants.forEach((p) => participantNicknameMap.set(p.userId, p.nickname));
 
     const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
-      console.log("[InterviewRoomPage] Participant connected:", participantIdentity, participantName);
-
-      // 로컬 참가자는 제외
       if (participantIdentity === currentUserIdStr) return;
-
       const userId = Number(participantIdentity);
-      const nickname =
-          participantNicknameMap.get(userId) ||
-          messages.find(
-              (msg: Message) =>
-                  isSystemMessage(msg) &&
-                  msg.type === "ENTER" &&
-                  (msg.userId === userId ||
-                      msg.userId === Number(participantIdentity) ||
-                      String(msg.userId) === participantIdentity)
-          )?.nickname ||
-          participantName ||
-          participantIdentity;
+      const nickname = participantNicknameMap.get(userId) || 
+        messages.find((msg: Message) => isSystemMessage(msg) && msg.type === "ENTER" && String(msg.userId) === participantIdentity)?.nickname ||
+        participantName || participantIdentity;
 
       setParticipants((prev) => {
         if (prev.find((p) => p.id === participantIdentity)) return prev;
-        return [
-          ...prev,
-          {
-            id: participantIdentity,
-            name: nickname,
-            role: "interviewee",
-            isMuted: false,
-            isVideoOn: true,
-            isSpeaking: false,
-          },
-        ];
+        return [...prev, {
+          id: participantIdentity,
+          name: nickname,
+          role: "interviewee",
+          isMuted: false,
+          isVideoOn: true,
+          isSpeaking: false,
+        }];
       });
     };
 
-    const handleParticipantDisconnected = (participantIdentity: string) => {
-      console.log("[InterviewRoomPage] Participant disconnected:", participantIdentity);
-      setParticipants((prev) => prev.filter((p) => p.id !== participantIdentity));
+    const handleParticipantDisconnected = (identity: string) => {
+      setParticipants((prev) => prev.filter((p) => p.id !== identity));
     };
 
     const handleParticipantStateChanged = (
@@ -309,7 +239,6 @@ export function InterviewRoomPage() {
    */
   useEffect(() => {
     if (participants.length === 0) return;
-
     setParticipants((prev) => {
       const next = [...prev];
 
@@ -339,18 +268,13 @@ export function InterviewRoomPage() {
     });
   }, [localStream, remoteStreams, currentUserIdStr, participants.length]);
 
-  /**
-   * ✅ END 메시지 처리: 세션 종료되면 자동 나가기 + STT 정리
-   */
+  // END 메시지 수신 시 세션 종료 처리
   useEffect(() => {
     const endMessage = messages.find((msg: Message) => isSystemMessage(msg) && msg.type === "END");
     if (!endMessage) return;
-
-    console.log("[InterviewRoomPage] END message received, leaving session...");
     stopSttStreaming();
     leaveRoom();
     disconnect();
-
     setTimeout(() => {
       if (groupId) window.location.href = `/groups/${groupId}`;
       else navigateTo("lobby");
@@ -404,12 +328,17 @@ export function InterviewRoomPage() {
   useEffect(() => {
     if (!groupId || !user) return;
 
+    // 1. 녹음 중지 시그널 및 정리
     if (!isRecording) {
+      if (sttWsRef.current && sttWsRef.current.readyState === WebSocket.OPEN) {
+        sttWsRef.current.send(JSON.stringify({ type: "stop" }));
+        console.log("[STT] Sent {type:stop} signal");
+      }
       stopSttStreaming();
       return;
     }
 
-    // 이미 켜져있으면 중복 방지
+    // 2. 중복 연결 방지
     if (sttWsRef.current || sttRecorderRef.current || sttAudioStreamRef.current) {
       return;
     }
@@ -417,72 +346,76 @@ export function InterviewRoomPage() {
     const participantId = String(user.id);
     const roomId = String(groupId);
 
-    const ws = aiService.connectSTT(roomId, participantId);
-    sttWsRef.current = ws;
-
-    ws.onopen = async () => {
-      console.log("[InterviewRoom] STT WebSocket Connected");
+    // 내부 함수로 비동기 실행 (마이크 권한 -> 웹소켓 연결 순서로 안정성 확보)
+    const startStreaming = async () => {
       try {
+        // ✅ [수정] 마이크 권한을 먼저 요청하여 브라우저 보안 차단 방지
         const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         sttAudioStreamRef.current = audioStream;
 
-        // mimeType은 브라우저마다 다를 수 있으니, 실패 시 기본 생성자로 fallback
-        let recorder: MediaRecorder;
-        try {
-          recorder = new MediaRecorder(audioStream, { mimeType: "audio/webm" });
-        } catch {
-          recorder = new MediaRecorder(audioStream);
-        }
+        // 웹소켓 연결
+        const ws = aiService.connectSTT(roomId, participantId);
+        sttWsRef.current = ws;
+        ws.binaryType = "arraybuffer";
 
-        sttRecorderRef.current = recorder;
+        ws.onopen = () => {
+          console.log("[InterviewRoom] STT WebSocket Connected");
 
-        recorder.ondataavailable = (e) => {
-          if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
-            ws.send(e.data);
-          }
+          // ✅ 1. START 시그널 전송 (FastAPI 기록 시작 조건)
+          ws.send(JSON.stringify({
+            type: "start",
+            order: 1,
+            question: "" 
+          }));
+
+          // ✅ 2. 레코더 설정 및 시작 (목업 방식)
+          let mimeType = "audio/webm;codecs=opus";
+          if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
+
+          const recorder = new MediaRecorder(audioStream, { mimeType });
+          sttRecorderRef.current = recorder;
+
+          recorder.ondataavailable = async (e) => {
+            if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+              const buffer = await e.data.arrayBuffer();
+              ws.send(buffer);
+            }
+          };
+
+          recorder.onerror = (err) => console.error("[STT] Recorder error:", err);
+          
+          // 500ms 단위 청크 전송
+          recorder.start(500); 
+          console.log(`[STT] Recording start (${mimeType})`);
         };
 
-        recorder.onerror = (e) => {
-          console.error("[InterviewRoom] MediaRecorder error:", e);
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "stopped") console.log("[STT] Server signal: stopped");
+          } catch {}
         };
 
-        recorder.start(250);
-        console.log("[InterviewRoom] STT streaming started (250ms chunks)");
+        ws.onerror = (err) => console.error("[STT] WebSocket Error:", err);
+
+        ws.onclose = (ev: CloseEvent) => {
+          console.log(`[STT] WS Closed (code=${ev.code})`);
+          if (!didUnmountRef.current && isRecording) setIsRecording(false);
+          stopSttStreaming();
+        };
+
       } catch (e) {
-        console.error("[InterviewRoom] Failed to start STT streaming:", e);
-        toast.error("오디오 권한이 필요합니다.");
+        console.error("[STT] Failed to start STT:", e);
+        toast.error("마이크 권한이 필요합니다.");
+        setIsRecording(false);
         stopSttStreaming();
-        setIsRecording(false);
       }
     };
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log("[InterviewRoom] STT Message:", data);
-        // 필요하면 자막/상태 업데이트 로직 추가
-      } catch {
-        console.log("[InterviewRoom] STT Message (raw):", event.data);
-      }
-    };
-
-    ws.onerror = (err) => {
-      console.error("[InterviewRoom] STT WebSocket Error:", err);
-    };
-
-    ws.onclose = () => {
-      console.log("[InterviewRoom] STT WebSocket Closed");
-      // close는 stopSttStreaming에서 정리되지만, 예외 종료 대비
-      if (!didUnmountRef.current && isRecording) {
-        // 서버/네트워크로 갑자기 끊기면 버튼 상태도 내려주기
-        setIsRecording(false);
-      }
-      stopSttStreaming();
-    };
+    startStreaming();
 
     return () => {
-      // isRecording 의존성이 바뀌거나 unmount 시
-      stopSttStreaming();
+      // 의존성 변경 시 클린업
     };
   }, [isRecording, groupId, user, stopSttStreaming]);
 
@@ -526,19 +459,15 @@ export function InterviewRoomPage() {
     return messages.length > lastSeenMessageIndex + 1;
   }, [isChatOpen, messages.length, lastSeenMessageIndex]);
 
-  // 참여자: 세션 나가기
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
-
     stopSttStreaming();
     setIsRecording(false);
     leaveRoom();
-
     if (groupId) window.location.href = `/groups/${groupId}`;
     else navigateTo("lobby");
   };
 
-  // 호스트: 세션 종료
   const handleEndSession = () => setIsEndDialogOpen(true);
 
   const handleConfirmEnd = async () => {
@@ -550,15 +479,13 @@ export function InterviewRoomPage() {
       toast.error("세션 호스트만 종료할 수 있습니다.");
       return;
     }
-
     try {
       await sessionService.endSession(Number(groupId), resolvedSessionId);
       toast.success("세션이 종료되었습니다.");
       setIsEndDialogOpen(false);
-      // END 메시지 수신 시 자동 나감
     } catch (error: any) {
       console.error("Failed to end session:", error);
-      toast.error("세션 종료에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+      toast.error("세션 종료 실패");
       setIsEndDialogOpen(false);
     }
   };
@@ -570,8 +497,7 @@ export function InterviewRoomPage() {
       setCurrentDisplay({ type: "topic", content });
       toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
-      console.error("Failed to generate topic:", error);
-      toast.error("사용 가능한 주제가 없습니다. 주제를 먼저 생성해주세요.");
+      toast.error("사용 가능한 주제가 없습니다.");
     }
   };
 
@@ -582,8 +508,7 @@ export function InterviewRoomPage() {
       setCurrentDisplay({ type: "question", content });
       toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
-      console.error("Failed to generate question:", error);
-      toast.error("사용 가능한 질문이 없습니다. 질문을 먼저 생성해주세요.");
+      toast.error("사용 가능한 질문이 없습니다.");
     }
   };
 

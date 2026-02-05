@@ -1,5 +1,9 @@
 # 1단계: 빌드 (Node.js)
 FROM node:18-alpine AS build-stage
+
+ARG VITE_AI_API_URL
+ENV VITE_AI_API_URL=$VITE_AI_API_URL
+
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
