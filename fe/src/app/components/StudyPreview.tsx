@@ -4,7 +4,6 @@ import { Button } from "@/app/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { GroupCard } from "@/app/components/GroupCard";
-import { useGroups } from "@/app/contexts/GroupContext";
 import { LoginDialog } from "@/app/components/LoginDialog";
 import { groupService } from "@/services/groupService";
 import { Group } from "@/types/api";
@@ -15,41 +14,39 @@ export function StudyPreview() {
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   
-  // 6개 전용 API로 받아온 데이터를 저장할 상태
+  // 6개 미리보기 전용 데이터를 담는 상태
   const [previewGroups, setPreviewGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 신청 완료된 그룹 ID들을 관리 (홈 리스트에서 즉시 제외하기 위함)
+  // 참여 중인 그룹 ID들을 저장할 Set (LobbyPage와 동일)
   const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
 
-  // 1. 컴포넌트 마운트 시 6개 미리보기 전용 API 호출
+  // 1. 초기 데이터 로드 (6개 미리보기 + 내 참여 정보)
   useEffect(() => {
-    const loadPreview = async () => {
+    const initPreview = async () => {
       setIsLoading(true);
       try {
+        // [핵심] 6개만 가져오는 전용 API 호출
         const data = await groupService.getGroupPreview();
         setPreviewGroups(data || []);
+
+        // 로그인 상태라면 내가 가입한 그룹 정보도 가져옴 (필터링용)
+        if (isLoggedIn) {
+          const myGroups = await groupService.getUserGroups();
+          setJoinedGroupIds(new Set(myGroups.map(g => String(g.id))));
+        }
       } catch (error) {
-        console.error("Failed to load study preview:", error);
+        console.error("StudyPreview initialization failed:", error);
       } finally {
         setIsLoading(false);
       }
     };
-    loadPreview();
-  }, []);
-
-  // 2. 로그인 상태라면 현재 사용자가 이미 가입한 그룹 정보 로드 (필터링용)
-  useEffect(() => {
-    if (isLoggedIn) {
-      groupService.getUserGroups().then(myGroups => {
-        setJoinedGroupIds(new Set(myGroups.map(g => String(g.id))));
-      });
-    }
+    initPreview();
   }, [isLoggedIn]);
 
   const ITEMS_PER_PAGE = 6;
 
-  // 3. 필터링 로직: 내가 방장이거나 이미 가입/신청한 그룹 제외
+  // 2. 필터링 로직: LobbyPage와 동일하게 가입 여부 및 방장 여부 체크
   const filteredDisplayList = useMemo(() => {
     return previewGroups.filter(g => {
       // 내가 방장인 그룹 제외
@@ -61,18 +58,16 @@ export function StudyPreview() {
   }, [previewGroups, joinedGroupIds, isLoggedIn, user]);
 
   const totalPages = Math.ceil(filteredDisplayList.length / ITEMS_PER_PAGE);
-  const startIndex = currentPage * ITEMS_PER_PAGE;
-  const displayGroups = filteredDisplayList.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const displayGroups = filteredDisplayList.slice(
+    currentPage * ITEMS_PER_PAGE, 
+    (currentPage + 1) * ITEMS_PER_PAGE
+  );
 
-  const handlePrevPage = () => {
-    setCurrentPage(prev => Math.max(0, prev - 1));
-  };
+  const handlePrevPage = () => setCurrentPage(prev => Math.max(0, prev - 1));
+  const handleNextPage = () => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
 
-  const handleNextPage = () => {
-    setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
-  };
-
-  // 4. 가입 신청 핸들러 (실제 API 호출 추가)
+  // 3. 가입 신청 핸들러 (LobbyPage 로직과 완전히 동일하게 수정)
+  // async 키워드가 반드시 있어야 하며, await groupService.joinGroup(groupId)를 호출해야 합니다.
   const handleJoinRequest = async (groupId: string, groupTitle: string) => {
     if (!isLoggedIn) {
       setIsLoginDialogOpen(true);
@@ -80,10 +75,10 @@ export function StudyPreview() {
     }
 
     try {
-      // 실제 API 호출
+      // [핵심] 실제 API 호출 - 여기서 groupId가 정확히 넘어가야 400 에러가 안 납니다.
       await groupService.joinGroup(groupId);
       
-      // 성공 시 상태 업데이트 -> filteredDisplayList에서 제외됨
+      // 성공 시 상태 업데이트 -> 필터링에 의해 리스트에서 즉시 사라짐
       setJoinedGroupIds(prev => new Set(prev).add(String(groupId)));
       
       alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
@@ -93,6 +88,7 @@ export function StudyPreview() {
     }
   };
 
+  // 4. 회원가입 버튼 클릭 처리 (빨간 줄 해결용)
   const handleSignupClick = () => {
     setIsLoginDialogOpen(false);
     navigateTo("signup");
@@ -121,7 +117,6 @@ export function StudyPreview() {
 
           {isLoading ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {/* 스켈레톤 로더나 로딩 스피너 위치 */}
               {[...Array(3)].map((_, i) => (
                 <div key={i} className="h-64 bg-gray-200 animate-pulse rounded-[32px]" />
               ))}
@@ -146,7 +141,7 @@ export function StudyPreview() {
                   <GroupCard
                     key={group.id}
                     group={group}
-                    onJoinRequest={handleJoinRequest}
+                    onJoinRequest={handleJoinRequest} // 위에서 만든 async 함수 전달
                     isLoggedIn={isLoggedIn}
                     onLoginRequired={() => setIsLoginDialogOpen(true)}
                   />
@@ -193,7 +188,7 @@ export function StudyPreview() {
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
-        onSignupClick={handleSignupClick}
+        onSignupClick={handleSignupClick} // 핸들러 전달
       />
     </>
   );
