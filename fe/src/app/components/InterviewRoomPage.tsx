@@ -65,22 +65,18 @@ export function InterviewRoomPage() {
   const [currentTopic, setCurrentTopic] = useState<string>("");
   const [currentQuestion, setCurrentQuestion] = useState<string>("");
 
-  // session id 확정 상태 (확정되면 이후 흔들리지 않게)
+  // session id 확정 상태
   const [resolvedSessionId, setResolvedSessionId] = useState<number | null>(null);
 
-  // 현재 사용자 ID 문자열 (identity 매칭에 사용)
   const currentUserIdStr = useMemo(() => {
     if (!user?.id && user?.id !== 0) return "";
     return String(user.id);
   }, [user?.id]);
 
-  // 호스트 여부
   const isHost = activeSession?.hostId === user?.id;
-
-  // group data
   const group = groupId ? getGroup(groupId) : undefined;
 
-  // --- refs (join/leave 안정화) ---
+  // --- refs (연결 관리) ---
   const joinRoomRef = useRef(joinRoom);
   const leaveRoomRef = useRef(leaveRoom);
   useEffect(() => {
@@ -88,35 +84,30 @@ export function InterviewRoomPage() {
     leaveRoomRef.current = leaveRoom;
   }, [joinRoom, leaveRoom]);
 
-  // join이 이미 되었는지 방지
   const joinedSessionIdRef = useRef<number | null>(null);
   const didUnmountRef = useRef(false);
 
-  // --- STT refs (녹음 버튼으로 제어) ---
+  // --- STT refs ---
   const sttWsRef = useRef<WebSocket | null>(null);
   const sttRecorderRef = useRef<MediaRecorder | null>(null);
   const sttAudioStreamRef = useRef<MediaStream | null>(null);
 
   const stopSttStreaming = useCallback(() => {
-    // MediaRecorder stop
     try {
       if (sttRecorderRef.current && sttRecorderRef.current.state !== "inactive") {
         sttRecorderRef.current.stop();
       }
     } catch {}
-
     sttRecorderRef.current = null;
-
-    // stop tracks
     if (sttAudioStreamRef.current) {
       sttAudioStreamRef.current.getTracks().forEach((t) => t.stop());
       sttAudioStreamRef.current = null;
     }
-
-    // close ws
     if (sttWsRef.current) {
       try {
-        sttWsRef.current.close();
+        if (sttWsRef.current.readyState !== WebSocket.CLOSED && sttWsRef.current.readyState !== WebSocket.CLOSING) {
+          sttWsRef.current.close();
+        }
       } catch {}
       sttWsRef.current = null;
     }
@@ -130,44 +121,32 @@ export function InterviewRoomPage() {
     }
   }, [isLoggedIn, navigateTo]);
 
-  /**
-   * ✅ 1) sessionId "확정" 로직:
-   * - /api/groups/{groupId}/sessions/active 가 있으면 그걸 우선
-   * - 없으면 URL의 sessionId 사용
-   * - 둘 다 없으면 null 유지
-   */
+  // sessionId 확정 로직
   useEffect(() => {
     let cancelled = false;
-
     const load = async () => {
       if (!groupId) return;
-
       try {
         const [detail, sessionData] = await Promise.all([
           groupService.getGroupDetail(groupId),
           sessionService.getActiveSession(Number(groupId)),
         ]);
-
         if (cancelled) return;
 
-        // participants 초기화: 로컬 사용자만 먼저
         if (user) {
           const userIdStr = String(user.id);
           setParticipants([
             {
               id: userIdStr,
               name: user.nickname || "나",
-              role:
-                  detail.members.find((m: any) => m.id === userIdStr)?.role === "leader"
-                      ? "interviewer"
-                      : "interviewee",
+              role: detail.members.find((m: any) => String(m.id) === userIdStr)?.role === "leader"
+                ? "interviewer"
+                : "interviewee",
               isMuted: false,
               isVideoOn: true,
               isSpeaking: false,
             },
           ]);
-        } else {
-          setParticipants([]);
         }
 
         if (sessionData) {
@@ -175,52 +154,26 @@ export function InterviewRoomPage() {
           setResolvedSessionId(sessionData.sessionId);
         } else if (sessionIdFromUrl) {
           setResolvedSessionId(Number(sessionIdFromUrl));
-        } else {
-          setResolvedSessionId(null);
         }
       } catch (e) {
         console.error("[InterviewRoomPage] Failed to load group/session:", e);
-        // 실패 시에도 URL sessionId는 사용 가능하면 사용
-        if (!cancelled) {
-          if (sessionIdFromUrl) setResolvedSessionId(Number(sessionIdFromUrl));
-        }
+        if (!cancelled && sessionIdFromUrl) setResolvedSessionId(Number(sessionIdFromUrl));
       }
     };
-
     load();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [groupId, sessionIdFromUrl, user]);
 
-  /**
-   * ✅ 2) 세션 join (핵심)
-   * - resolvedSessionId 가 확정되면 딱 1번 joinRoom 호출
-   * - 언마운트 때만 leaveRoom 호출
-   */
+  // 세션 join (딱 1번 호출)
   useEffect(() => {
-    if (!resolvedSessionId) return;
-    if (!groupId) return;
-    if (!currentUserIdStr) return;
-
-    // 이미 같은 세션으로 join 했으면 스킵
+    if (!resolvedSessionId || !groupId || !currentUserIdStr) return;
     if (joinedSessionIdRef.current === resolvedSessionId) return;
-
     joinedSessionIdRef.current = resolvedSessionId;
     console.log("[InterviewRoomPage] joinRoom once with sessionId:", resolvedSessionId);
-
     joinRoomRef.current(String(resolvedSessionId));
-
-    return () => {
-      // ⚠️ 이 effect의 cleanup에서 leaveRoom 호출하면 “세션ID 확정 과정”에서 끊길 수 있음
-      // 언마운트 cleanup에서만 leaveRoom 한다.
-    };
   }, [resolvedSessionId, groupId, currentUserIdStr]);
 
-  /**
-   * ✅ 3) 언마운트 시 정리: LiveKit/Chat leave + STT stop
-   */
+  // 언마운트 정리
   useEffect(() => {
     return () => {
       didUnmountRef.current = true;
@@ -229,68 +182,38 @@ export function InterviewRoomPage() {
     };
   }, [stopSttStreaming]);
 
-  /**
-   * ✅ LiveKit 참가자 이벤트 처리 (webrtcService 콜백)
-   */
+  // LiveKit 참가자 이벤트 처리
   useEffect(() => {
-    // ChatContext의 participants를 Map으로 변환 (빠른 조회)
     const participantNicknameMap = new Map<number, string>();
-    chatParticipants.forEach((p) => {
-      participantNicknameMap.set(p.userId, p.nickname);
-    });
+    chatParticipants.forEach((p) => participantNicknameMap.set(p.userId, p.nickname));
 
     const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
-      console.log("[InterviewRoomPage] Participant connected:", participantIdentity, participantName);
-
-      // 로컬 참가자는 제외
       if (participantIdentity === currentUserIdStr) return;
-
       const userId = Number(participantIdentity);
-      const nickname =
-          participantNicknameMap.get(userId) ||
-          messages.find(
-              (msg: Message) =>
-                  isSystemMessage(msg) &&
-                  msg.type === "ENTER" &&
-                  (msg.userId === userId ||
-                      msg.userId === Number(participantIdentity) ||
-                      String(msg.userId) === participantIdentity)
-          )?.nickname ||
-          participantName ||
-          participantIdentity;
+      const nickname = participantNicknameMap.get(userId) || 
+        messages.find((msg: Message) => isSystemMessage(msg) && msg.type === "ENTER" && String(msg.userId) === participantIdentity)?.nickname ||
+        participantName || participantIdentity;
 
       setParticipants((prev) => {
         if (prev.find((p) => p.id === participantIdentity)) return prev;
-        return [
-          ...prev,
-          {
-            id: participantIdentity,
-            name: nickname,
-            role: "interviewee",
-            isMuted: false,
-            isVideoOn: true,
-            isSpeaking: false,
-          },
-        ];
+        return [...prev, {
+          id: participantIdentity,
+          name: nickname,
+          role: "interviewee",
+          isMuted: false,
+          isVideoOn: true,
+          isSpeaking: false,
+        }];
       });
     };
 
-    const handleParticipantDisconnected = (participantIdentity: string) => {
-      console.log("[InterviewRoomPage] Participant disconnected:", participantIdentity);
-      setParticipants((prev) => prev.filter((p) => p.id !== participantIdentity));
+    const handleParticipantDisconnected = (identity: string) => {
+      setParticipants((prev) => prev.filter((p) => p.id !== identity));
     };
 
-    const handleParticipantStateChanged = (
-        participantIdentity: string,
-        muted: boolean,
-        videoOn: boolean
-    ) => {
-      // ✅ 로컬은 무시 (로컬 UI는 버튼/로컬 상태가 관리)
-      if (participantIdentity === currentUserIdStr) return;
-
-      setParticipants((prev) =>
-          prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
-      );
+    const handleParticipantStateChanged = (identity: string, muted: boolean, videoOn: boolean) => {
+      if (identity === currentUserIdStr) return;
+      setParticipants((prev) => prev.map((p) => (p.id === identity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p)));
     };
 
     webrtcService.onParticipantConnected(handleParticipantConnected);
@@ -304,65 +227,55 @@ export function InterviewRoomPage() {
     };
   }, [currentUserIdStr, messages, chatParticipants]);
 
-  /**
-   * ✅ stream 매칭: identity 기반 (stream만 업데이트, isVideoOn은 건드리지 않음)
-   * - 로컬의 비디오 on/off는 로컬 버튼 상태가 단일 진실
-   * - 원격의 비디오 on/off는 LiveKit 상태 이벤트가 단일 진실
-   * - stream은 stream대로 "연결/해제"만 반영
-   */
+  // stream 매칭 (identity 기반)
   useEffect(() => {
     if (participants.length === 0) return;
-
     setParticipants((prev) => {
       let hasChanges = false;
       const next = prev.map((p) => {
         const nextStream = p.id === currentUserIdStr ? localStream : (remoteStreams.get(p.id) ?? null);
-        
-        // stream이 실제로 변경된 경우에만 업데이트 (isVideoOn은 건드리지 않음)
         if (p.stream !== nextStream) {
           hasChanges = true;
           return { ...p, stream: nextStream };
         }
         return p;
       });
-
-      // 실제로 변경사항이 있을 때만 새 배열 반환 (참조 동일성 유지)
       return hasChanges ? next : prev;
     });
   }, [localStream, remoteStreams, currentUserIdStr]);
 
-  /**
-   * ✅ END 메시지 처리: 세션 종료되면 자동 나가기 + STT 정리
-   */
+  // END 메시지 수신 시 세션 종료 처리
   useEffect(() => {
     const endMessage = messages.find((msg: Message) => isSystemMessage(msg) && msg.type === "END");
     if (!endMessage) return;
-
-    console.log("[InterviewRoomPage] END message received, leaving session...");
     stopSttStreaming();
     leaveRoom();
     disconnect();
-
     setTimeout(() => {
       if (groupId) window.location.href = `/groups/${groupId}`;
       else navigateTo("lobby");
     }, 800);
   }, [messages, stopSttStreaming, leaveRoom, disconnect, groupId, navigateTo]);
-
   /**
-   * ✅ STT: 녹음 버튼(isRecording)으로 연결/전송 제어
-   * - on: WS connect + getUserMedia(audio) + MediaRecorder chunk 전송
-   * - off: recorder stop + stream track stop + ws close
+   * ✅ STT: 녹음 및 실시간 음성 전송 로직
+   * - on: WS connect + start signal 전송 + getUserMedia(audio) + MediaRecorder chunk(ArrayBuffer) 전송
+   * - off: {type: stop} signal 전송 + recorder stop + stream track stop + ws close
    */
   useEffect(() => {
     if (!groupId || !user) return;
 
+    // 1. 녹음 중지 시그널 및 정리
     if (!isRecording) {
+      if (sttWsRef.current && sttWsRef.current.readyState === WebSocket.OPEN) {
+        // 서버가 파일 마감을 할 수 있도록 stop 시그널 전송
+        sttWsRef.current.send(JSON.stringify({ type: "stop" }));
+        console.log("[InterviewRoom] Sent {type:stop} signal");
+      }
       stopSttStreaming();
       return;
     }
 
-    // 이미 켜져있으면 중복 방지
+    // 2. 중복 연결 방지
     if (sttWsRef.current || sttRecorderRef.current || sttAudioStreamRef.current) {
       return;
     }
@@ -370,28 +283,37 @@ export function InterviewRoomPage() {
     const participantId = String(user.id);
     const roomId = String(groupId);
 
+    // AI 서버(ngrok 등)로 웹소켓 연결
     const ws = aiService.connectSTT(roomId, participantId);
     sttWsRef.current = ws;
+    ws.binaryType = "arraybuffer"; // 서버의 bytes 수신 규격 준수
 
     ws.onopen = async () => {
       console.log("[InterviewRoom] STT WebSocket Connected");
+
+      // ✅ 1. START 시그널 전송 (질문 로직 패스하므로 임시값 전송)
+      ws.send(JSON.stringify({
+        type: "start",
+        order: 1,      // 임시 순서
+        question: ""   // 빈 값
+      }));
+
       try {
         const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         sttAudioStreamRef.current = audioStream;
 
-        // mimeType은 브라우저마다 다를 수 있으니, 실패 시 기본 생성자로 fallback
-        let recorder: MediaRecorder;
-        try {
-          recorder = new MediaRecorder(audioStream, { mimeType: "audio/webm" });
-        } catch {
-          recorder = new MediaRecorder(audioStream);
-        }
+        // 브라우저 호환성을 고려한 MIME 타입 설정
+        let mimeType = "audio/webm;codecs=opus";
+        if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
 
+        const recorder = new MediaRecorder(audioStream, { mimeType });
         sttRecorderRef.current = recorder;
 
-        recorder.ondataavailable = (e) => {
+        recorder.ondataavailable = async (e) => {
           if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
-            ws.send(e.data);
+            // ✅ 2. 바이너리 데이터 전송: Blob을 ArrayBuffer로 변환 (서버 msg["bytes"] 대응)
+            const buffer = await e.data.arrayBuffer();
+            ws.send(buffer);
           }
         };
 
@@ -399,23 +321,23 @@ export function InterviewRoomPage() {
           console.error("[InterviewRoom] MediaRecorder error:", e);
         };
 
-        recorder.start(250);
-        console.log("[InterviewRoom] STT streaming started (250ms chunks)");
+        // 500ms 단위로 끊어서 전송
+        recorder.start(500); 
+        console.log(`[InterviewRoom] Recording start (${mimeType})`);
       } catch (e) {
         console.error("[InterviewRoom] Failed to start STT streaming:", e);
-        toast.error("오디오 권한이 필요합니다.");
-        stopSttStreaming();
+        toast.error("마이크 권한이 필요합니다.");
         setIsRecording(false);
+        stopSttStreaming();
       }
     };
 
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log("[InterviewRoom] STT Message:", data);
-        // 필요하면 자막/상태 업데이트 로직 추가
+        if (data.type === "stopped") console.log("[InterviewRoom] Server signal: stopped");
       } catch {
-        console.log("[InterviewRoom] STT Message (raw):", event.data);
+        // 필요 시 텍스트 응답 처리
       }
     };
 
@@ -423,18 +345,17 @@ export function InterviewRoomPage() {
       console.error("[InterviewRoom] STT WebSocket Error:", err);
     };
 
-    ws.onclose = () => {
-      console.log("[InterviewRoom] STT WebSocket Closed");
-      // close는 stopSttStreaming에서 정리되지만, 예외 종료 대비
+    ws.onclose = (ev: CloseEvent) => {
+      console.log(`[InterviewRoom] STT WS Closed (code=${ev.code})`);
+      // 비정상 종료 시 버튼 상태 복구
       if (!didUnmountRef.current && isRecording) {
-        // 서버/네트워크로 갑자기 끊기면 버튼 상태도 내려주기
         setIsRecording(false);
       }
       stopSttStreaming();
     };
 
     return () => {
-      // isRecording 의존성이 바뀌거나 unmount 시
+      // isRecording 의존성이 바뀌거나 unmount 시 정리
       stopSttStreaming();
     };
   }, [isRecording, groupId, user, stopSttStreaming]);
@@ -467,11 +388,9 @@ export function InterviewRoomPage() {
   // 참여자: 세션 나가기
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
-
     stopSttStreaming();
     setIsRecording(false);
     leaveRoom();
-
     if (groupId) window.location.href = `/groups/${groupId}`;
     else navigateTo("lobby");
   };
@@ -488,15 +407,13 @@ export function InterviewRoomPage() {
       toast.error("세션 호스트만 종료할 수 있습니다.");
       return;
     }
-
     try {
       await sessionService.endSession(Number(groupId), resolvedSessionId);
       toast.success("세션이 종료되었습니다.");
       setIsEndDialogOpen(false);
-      // END 메시지 수신 시 자동 나감
     } catch (error: any) {
       console.error("Failed to end session:", error);
-      toast.error("세션 종료에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+      toast.error("세션 종료 실패");
       setIsEndDialogOpen(false);
     }
   };
@@ -506,10 +423,9 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeTopic(Number(groupId));
       setCurrentTopic(content);
-      toast.success("새로운 주제가 생성되었습니다.");
+      toast.success("새로운 주제 생성");
     } catch (error) {
-      console.error("Failed to generate topic:", error);
-      toast.error("사용 가능한 주제가 없습니다. 주제를 먼저 생성해주세요.");
+      toast.error("사용 가능한 주제가 없습니다.");
     }
   };
 
@@ -518,203 +434,107 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeQuestion(Number(groupId));
       setCurrentQuestion(content);
-      toast.success("새로운 질문이 생성되었습니다.");
+      toast.success("새로운 질문 생성");
     } catch (error) {
-      console.error("Failed to generate question:", error);
-      toast.error("사용 가능한 질문이 없습니다. 질문을 먼저 생성해주세요.");
+      toast.error("사용 가능한 질문이 없습니다.");
     }
   };
 
   return (
-      <div className="h-screen flex flex-col bg-gray-900 relative">
-        {/* 주제 반투명 창 */}
-        {currentTopic && (
-            <div
-                className={cn(
-                    "absolute top-4 left-4 z-20 transition-all duration-300",
-                    isChatOpen ? "w-[calc((100%-20rem-2rem)/2)]" : "w-[calc(50%-2rem)]"
-                )}
-            >
-              <div className="bg-red-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
-                <div className="flex items-center gap-3 flex-1">
-                  <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
-                  <div>
-                    <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 주제</p>
-                    <p className="text-lg font-bold drop-shadow-md">{currentTopic}</p>
-                  </div>
-                </div>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-white hover:bg-white/20"
-                    onClick={() => setCurrentTopic("")}
-                >
-                  <X className="size-4" />
-                </Button>
+    <div className="h-screen flex flex-col bg-gray-900 relative">
+      {/* 주제/질문 반투명 창 */}
+      {currentTopic && (
+        <div className={cn("absolute top-4 left-4 z-20 transition-all duration-300", isChatOpen ? "w-[calc((100%-20rem-2rem)/2)]" : "w-[calc(50%-2rem)]")}>
+          <div className="bg-red-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <Sparkles className="size-5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-semibold mb-1">면접 주제</p>
+                <p className="text-lg font-bold">{currentTopic}</p>
               </div>
             </div>
-        )}
+            <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => setCurrentTopic("")}><X className="size-4" /></Button>
+          </div>
+        </div>
+      )}
 
-        {/* 질문 반투명 창 */}
-        {currentQuestion && (
-            <div
-                className={cn(
-                    "absolute top-4 z-20 transition-all duration-300",
-                    isChatOpen ? "right-[21rem] w-[calc((100%-20rem-2rem)/2)]" : "right-4 w-[calc(50%-2rem)]"
-                )}
-            >
-              <div className="bg-blue-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
-                <div className="flex items-center gap-3 flex-1">
-                  <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
-                  <div>
-                    <p className="text-xs font-semibold mb-1 drop-shadow-md">면접 질문</p>
-                    <p className="text-lg font-bold drop-shadow-md">{currentQuestion}</p>
-                  </div>
-                </div>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-white hover:bg-white/20"
-                    onClick={() => setCurrentQuestion("")}
-                >
-                  <X className="size-4" />
-                </Button>
+      {currentQuestion && (
+        <div className={cn("absolute top-4 z-20 transition-all duration-300", isChatOpen ? "right-[21rem] w-[calc((100%-20rem-2rem)/2)]" : "right-4 w-[calc(50%-2rem)]")}>
+          <div className="bg-blue-500/30 backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <HelpCircle className="size-5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-semibold mb-1">면접 질문</p>
+                <p className="text-lg font-bold">{currentQuestion}</p>
               </div>
             </div>
-        )}
-
-        {/* Right Sidebar - Chat */}
-        {isChatOpen && (
-            <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
-              <StompChat sessionId={resolvedSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : 1)} onClose={handleToggleChat} />
-            </div>
-        )}
-
-        {/* Top Bar */}
-        <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
-            <Badge className="bg-red-600">
-              <span className="size-2 bg-white rounded-full animate-pulse mr-2" />
-              LIVE
-            </Badge>
+            <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => setCurrentQuestion("")}><X className="size-4" /></Button>
           </div>
         </div>
+      )}
 
-        {/* Main Content */}
-        <div className="flex-1 flex overflow-hidden relative">
-          {/* Center - Video Grid */}
-          <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
-            <div
-                className={`grid h-full gap-4 ${
-                    participants.length === 1
-                        ? "grid-cols-1"
-                        : participants.length === 2
-                            ? "grid-cols-2"
-                            : participants.length <= 4
-                                ? "grid-cols-2 grid-rows-2"
-                                : "grid-cols-3 grid-rows-2"
-                }`}
-            >
-              {participants.map((participant) => (
-                  <VideoParticipant
-                      key={participant.id}
-                      participant={participant}
-                      isLocal={participant.id === currentUserIdStr}
-                  />
-              ))}
-            </div>
-          </div>
+      {/* 우측 채팅 사이드바 */}
+      {isChatOpen && (
+        <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
+          <StompChat sessionId={resolvedSessionId || 1} onClose={handleToggleChat} />
         </div>
+      )}
 
-        {/* 주제/질문 생성 버튼 (방장만 표시) */}
-        {isHost && (
-            <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
-              <Button onClick={handleGenerateTopic} className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg">
-                <Sparkles className="size-4" />
-                주제 생성
-              </Button>
-              <Button onClick={handleGenerateQuestion} className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg">
-                <HelpCircle className="size-4" />
-                질문 생성
-              </Button>
-            </div>
-        )}
-
-        {/* Bottom Controls */}
-        <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
-          <div className="flex items-center gap-3">
-            {/* 음소거 */}
-            <Button
-                size="icon"
-                variant={isMuted ? "destructive" : "secondary"}
-                className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 hover:bg-gray-600 text-white")}
-                onClick={handleToggleMic}
-            >
-              {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-            </Button>
-
-            {/* 비디오 끄기 */}
-            <Button
-                size="icon"
-                variant={!isVideoOn ? "destructive" : "secondary"}
-                className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white")}
-                onClick={handleToggleVideo}
-            >
-              {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
-            </Button>
-
-            {/* 녹음/정지 (STT 송신 on/off) */}
-            <Button
-                size="icon"
-                variant="secondary"
-                className={cn(
-                    "size-12 rounded-full",
-                    isRecording
-                        ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
-                        : "bg-gray-700 hover:bg-gray-600 text-white"
-                )}
-                onClick={handleToggleRecording}
-            >
-              {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
-            </Button>
-
-            {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
-            {isHost ? (
-                <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleEndSession}>
-                  <PhoneOff className="size-5" />
-                </Button>
-            ) : (
-                <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleLeave}>
-                  <PhoneOff className="size-5" />
-                </Button>
-            )}
-          </div>
-
-          {/* 오른쪽 하단 - 채팅, 설정 */}
-          <div className="absolute right-4 bottom-4 flex gap-2">
-            <Button
-                size="icon"
-                variant="secondary"
-                className={cn(
-                    "size-11 rounded-full",
-                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white"
-                )}
-                onClick={handleToggleChat}
-            >
-              <MessageSquare className="size-5" />
-            </Button>
-          </div>
+      {/* 상단 툴바 */}
+      <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
+        <div className="flex items-center gap-4">
+          <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
+          <Badge className="bg-red-600"><span className="size-2 bg-white rounded-full animate-pulse mr-2" />LIVE</Badge>
         </div>
-
-        <SessionEndDialog
-            open={isEndDialogOpen}
-            onOpenChange={setIsEndDialogOpen}
-            onConfirm={handleConfirmEnd}
-            sessionDuration="23분 45초"
-            participantCount={participants.length}
-            questionCount={6}
-        />
       </div>
+
+      {/* 중앙 비디오 그리드 */}
+      <div className="flex-1 flex overflow-hidden relative">
+        <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
+          <div className={`grid h-full gap-4 ${participants.length === 1 ? "grid-cols-1" : participants.length === 2 ? "grid-cols-2" : participants.length <= 4 ? "grid-cols-2 grid-rows-2" : "grid-cols-3 grid-rows-2"}`}>
+            {participants.map((p) => (
+              <VideoParticipant key={p.id} participant={p} isLocal={p.id === currentUserIdStr} />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 주제/질문 생성 버튼 (방장 전용) */}
+      {isHost && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
+          <Button onClick={handleGenerateTopic} className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg"><Sparkles className="size-4" />주제 생성</Button>
+          <Button onClick={handleGenerateQuestion} className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg"><HelpCircle className="size-4" />질문 생성</Button>
+        </div>
+      )}
+
+      {/* 하단 컨트롤러 */}
+      <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
+        <div className="flex items-center gap-3">
+          <Button size="icon" variant={isMuted ? "destructive" : "secondary"} className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 text-white")} onClick={handleToggleMic}>
+            {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+          </Button>
+
+          <Button size="icon" variant={!isVideoOn ? "destructive" : "secondary"} className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 text-white")} onClick={handleToggleVideo}>
+            {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+          </Button>
+
+          <Button size="icon" variant="secondary" className={cn("size-12 rounded-full", isRecording ? "bg-red-600 text-white animate-pulse" : "bg-gray-700 text-white")} onClick={handleToggleRecording}>
+            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
+          </Button>
+
+          <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={isHost ? handleEndSession : handleLeave}>
+            <PhoneOff className="size-5" />
+          </Button>
+        </div>
+
+        <div className="absolute right-4 bottom-4">
+          <Button size="icon" variant="secondary" className={cn("size-11 rounded-full", isChatOpen ? "bg-blue-600 text-white" : "bg-gray-700 text-white")} onClick={handleToggleChat}>
+            <MessageSquare className="size-5" />
+          </Button>
+        </div>
+      </div>
+
+      <SessionEndDialog open={isEndDialogOpen} onOpenChange={setIsEndDialogOpen} onConfirm={handleConfirmEnd} sessionDuration="23분 45초" participantCount={participants.length} questionCount={6} />
+    </div>
   );
 }

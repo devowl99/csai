@@ -64,10 +64,12 @@ export const aiService = {
      * @returns WebSocket 객체
      */
     connectSTT(roomId: string, participantId: string): WebSocket {
-        // config.api.aiUrl (http/https) -> ws/wss 변환
-        let wsBaseUrl = config.api.aiUrl.replace(/^http/, 'ws');
-        const url = `${wsBaseUrl}/ws/stt?room_id=${roomId}&participant_id=${participantId}`;
-        console.log(`[aiService] Connecting to STT: ${url}`);
+        const baseUrl = config.api.aiUrl; // 예: https://xxxx.ngrok-free.app
+    
+        // http(s)를 ws(s)로 변환
+        const wsBase = baseUrl.replace(/^http/, 'ws'); 
+        const url = `${wsBase}/ws/stt?groupId=${roomId}&sessionId=${participantId}`;
+        
         return new WebSocket(url);
     },
 

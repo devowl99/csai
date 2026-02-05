@@ -35,7 +35,7 @@ export const config = {
     api: {
         baseUrl: "https://i14a405.p.ssafy.io",
         wsUrl: import.meta.env.VITE_WS_URL || 'ws://localhost:8080',
-        aiUrl: import.meta.env.VITE_AI_API_URL || 'http://localhost:8000',
+        aiUrl: import.meta.env.VITE_AI_API_URL,
         timeout: 10000, // 10초
     },
 
