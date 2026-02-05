@@ -200,7 +200,7 @@ export function MyPage() {
                               {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
                               {/* [QA-상태 로직] 항상 진행 중(활성) 상태로 표시 (종료 여부 필드 부재로 인한 임시 조치, 혹은 종료되지 않은 조건 적용) */}
                               {group.status === "active" ? (
-                                <Badge className="bg-green-100 text-green-700 border-green-200 font-bold rounded-md">진행 중</Badge>
+                                <Badge className="bg-green-100 text-green-700 border-green-200 font-bold rounded-md">운영 중</Badge>
                               ) : (
                                 <Badge variant="secondary" className="font-bold rounded-md">종료</Badge>
                               )}
