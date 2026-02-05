@@ -104,7 +104,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                     {isEnter && `${msg.nickname}님이 입장했습니다.`}
                     {isLeave && `${msg.nickname}님이 퇴장했습니다.`}
                     {isError && msg.nickname}
-                    {isTopicUpdate && `새로운 면접 주제가 생성되었습니다.`}
+                    {isTopicUpdate && `새로운 스터디 주제가 생성되었습니다.`}
                     {isQuestionUpdate && `새로운 면접 질문이 생성되었습니다.`}
                 </span>
             </div>

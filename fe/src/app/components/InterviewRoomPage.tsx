@@ -611,7 +611,7 @@ export function InterviewRoomPage() {
                   )}
                   <div>
                     <p className="text-xs font-semibold mb-1 drop-shadow-md">
-                      {currentDisplay.type === "topic" ? "면접 주제" : "면접 질문"}
+                      {currentDisplay.type === "topic" ? "스터디 주제" : "면접 질문"}
                     </p>
                     <p className="text-lg font-bold drop-shadow-md">{currentDisplay.content}</p>
                   </div>

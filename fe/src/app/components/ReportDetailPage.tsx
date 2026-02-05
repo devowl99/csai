@@ -305,7 +305,7 @@ export function ReportDetailPage() {
                     {getStatusBadge(report.status)}
                   </div>
                   <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-4 tracking-tight">
-                    면접 분석 보고서
+                    화상 스터디 분석 보고서
                   </h1>
 
                   {/* 메타 정보 */}
@@ -358,7 +358,7 @@ export function ReportDetailPage() {
                 <Card className="p-10 text-center border-blue-200 bg-blue-50/50 mb-8">
                   <Loader2 className="size-10 animate-spin text-blue-600 mx-auto mb-4" />
                   <h3 className="font-bold text-xl text-blue-900 mb-2">보고서를 생성하고 있습니다</h3>
-                  <p className="text-blue-700">AI가 면접 내용을 정밀하게 분석 중입니다.<br />잠시만 기다려주시면 분석이 완료됩니다.</p>
+                  <p className="text-blue-700">AI가 화상 스터디 내용을 정밀하게 분석 중입니다.<br />잠시만 기다려주시면 분석이 완료됩니다.</p>
                 </Card>
               )}
 
