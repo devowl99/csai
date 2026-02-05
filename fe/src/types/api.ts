@@ -100,6 +100,7 @@ export interface GroupMember {
 
 export interface GroupDetail extends Group {
     members: GroupMember[];
+    createdById: number; // 리더 userId
 }
 
 // ============================================
