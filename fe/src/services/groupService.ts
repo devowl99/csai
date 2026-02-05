@@ -398,19 +398,20 @@ export const groupService = {
         }
 
         // 실제 API: /api/groups/my
-        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[]>('/api/groups/my');
+        // QA 수정: MyGroupResponse 타입 사용 (groupName, groupId)
+        const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/groups/my');
 
-        // 백엔드 GroupSummaryResponse 응답을 프론트엔드 Group 모델로 변환
-        return response.map(summary => ({
-            id: String(summary.groupId),
-            title: summary.title,
-            description: summary.description,
-            categories: summary.jobTags || [],
-            currentMembers: summary.currentMemberCount,
-            maxMembers: summary.maxMemberCount,
-            createdBy: summary.leaderName,
-            createdAt: '', // GroupSummaryResponse에 없음
-            status: summary.recruiting ? 'recruiting' : 'full',
+        // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
+        return response.map(group => ({
+            id: String(group.groupId),
+            title: group.groupName, // groupName -> title 매핑
+            description: group.description,
+            categories: group.tags || [], // tags -> categories
+            currentMembers: group.currentMemberCount,
+            maxMembers: group.maxMembers,
+            createdBy: group.leaderName,
+            createdAt: group.createdAt,
+            status: group.recruiting ? 'recruiting' : 'full', // 기본 매핑, MyPage에서 로직 재처리 가능
             hasActiveSession: false
         }));
     }
