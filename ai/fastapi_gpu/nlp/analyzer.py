@@ -69,7 +69,7 @@ def normalize_whitespace(s: str) -> str:
 def chunk_text_by_tokens(
     text: str,
     tokenizer,
-    max_tokens: int = 32,
+    max_tokens: int = 24,
     overlap: int = 8,
 ) -> List[str]:
     """
@@ -109,7 +109,7 @@ class HFSummarizer:
     model: Any
     device: torch.device
     max_input_length: int = 512
-    max_new_tokens: int = 128
+    max_new_tokens: int = 192
     num_beams: int = 1
 
     @classmethod
@@ -251,7 +251,7 @@ class Analyzer:
         sentiment_label_order: Optional[List[str]] = None, # ["negative","neutral","positive"] 권장
         device: Optional[str] = None,
         # sentiment chunking
-        sent_max_tokens: int = 32,
+        sent_max_tokens: int = 24,
         sent_overlap: int = 8,
         # intent input filtering
         intent_min_chars: int = 4,
@@ -259,7 +259,7 @@ class Analyzer:
 
         summarization_repo: Optional[str] = None,
         sum_max_input_length: int = 512,
-        sum_max_new_tokens: int = 128,
+        sum_max_new_tokens: int = 192,
         sum_num_beams: int = 1,
     ):
         self.device = _pick_device(device)

@@ -17,7 +17,7 @@ export interface ChatMessage {
 /**
  * 시스템 메시지 타입
  */
-export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR' | 'END';
+export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR' | 'END' | 'TOPIC_UPDATE' | 'QUESTION_UPDATE';
 
 /**
  * 시스템 메시지
@@ -29,6 +29,7 @@ export interface SystemMessage {
     nickname: string; // ERROR 타입일 경우 에러 메시지가 들어감
     participants: number[] | null; // userId 리스트
     timestamp: string; // ISO 8601 형식
+    content?: string; // TOPIC_UPDATE, QUESTION_UPDATE 타입일 경우 주제/질문 내용
 }
 
 /**

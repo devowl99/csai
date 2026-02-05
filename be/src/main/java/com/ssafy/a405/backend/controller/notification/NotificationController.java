@@ -34,7 +34,8 @@ public class NotificationController {
 
     @Operation(summary = "내 알림 목록 조회", description = "로그인한 사용자의 모든 알림을 최신순으로 조회합니다.")
     @GetMapping
-    public ResponseEntity<List<NotificationResponse>> getNotifications(@AuthenticationPrincipal UserDetails userDetails) {
+    public ResponseEntity<List<NotificationResponse>> getNotifications(
+            @AuthenticationPrincipal UserDetails userDetails) {
         Long userId = resolveUserId(userDetails);
         return ResponseEntity.ok(notificationService.getMyNotifications(userId));
     }
@@ -44,7 +45,9 @@ public class NotificationController {
     public ResponseEntity<Void> markAsRead(@PathVariable Long id, @AuthenticationPrincipal UserDetails userDetails) {
         Long userId = resolveUserId(userDetails);
         notificationService.markAsRead(id, userId);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok()
+                .header("X-Fix-Applied", "true") // 배포 확인용 헤더
+                .build();
     }
 
     private Long resolveUserId(UserDetails userDetails) {
@@ -56,4 +59,3 @@ public class NotificationController {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 }
-
