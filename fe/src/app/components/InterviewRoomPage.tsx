@@ -302,46 +302,42 @@ export function InterviewRoomPage() {
   // [STT] ✅ 그대로 유지
   useEffect(() => {
     if (!groupId || !user) return;
+    if (!localStream) return; // ✅ localStream 준비된 뒤 시작
+
+    const audioTrack = localStream.getAudioTracks()[0];
+    if (!audioTrack) return;
 
     const participantId = user.id.toString();
     const roomId = groupId;
+
     const ws = aiService.connectSTT(roomId, participantId);
 
     ws.onopen = () => console.log("[InterviewRoom] STT WebSocket Connected");
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      console.log("[InterviewRoom] STT Message:", data);
-    };
+    ws.onmessage = (event) => console.log("[InterviewRoom] STT Message:", JSON.parse(event.data));
     ws.onerror = (err) => console.error("[InterviewRoom] STT WebSocket Error:", err);
 
     let mediaRecorder: MediaRecorder | null = null;
-    let audioStream: MediaStream | null = null;
 
-    const startStreaming = async () => {
-      try {
-        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorder = new MediaRecorder(audioStream, { mimeType: "audio/webm" });
+    try {
+      // ✅ localStream 오디오 트랙만 따로 stream 만들어서 MediaRecorder에 사용
+      const audioOnlyStream = new MediaStream([audioTrack]);
 
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) {
-            ws.send(e.data);
-          }
-        };
+      mediaRecorder = new MediaRecorder(audioOnlyStream, { mimeType: "audio/webm" });
 
-        mediaRecorder.start(250);
-      } catch (e) {
-        console.error("Failed to start audio streaming", e);
-      }
-    };
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0 && ws.readyState === WebSocket.OPEN) ws.send(e.data);
+      };
 
-    startStreaming();
+      mediaRecorder.start(250);
+    } catch (e) {
+      console.error("Failed to start audio streaming", e);
+    }
 
     return () => {
       ws.close();
-      if (mediaRecorder) mediaRecorder.stop();
-      if (audioStream) audioStream.getTracks().forEach((t) => t.stop());
+      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
     };
-  }, [groupId, user]);
+  }, [groupId, user, localStream]);
 
   const handleToggleMic = () => {
     setIsMuted((prev) => {
