@@ -112,7 +112,7 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
     useEffect(() => {
         const map = new Map<number, string>();
-        participants.forEach((p) => map.set(p.userId, p.nickname));
+        participants.forEach((p: ChatParticipant) => map.set(p.userId, p.nickname));
         nicknameMapRef.current = map;
     }, [participants]);
 
@@ -168,7 +168,7 @@ export function ChatProvider({ children }: ChatProviderProps) {
             }
 
             /* ✅ 메시지 append (재입장 ENTER 허용) */
-            setMessages((prev) => {
+            setMessages((prev: Message[]) => {
                 if (isDuplicateMessage(prev, nextMsg)) return prev;
                 const merged = [...prev, nextMsg];
                 messagesRef.current = merged;
@@ -201,10 +201,10 @@ export function ChatProvider({ children }: ChatProviderProps) {
                         nextMsg.nickname ??
                         `사용자 ${uid}`;
 
-                    setParticipants((prev) => {
-                        const exists = prev.some((p) => p.userId === uid);
+                    setParticipants((prev: ChatParticipant[]) => {
+                        const exists = prev.some((p: ChatParticipant) => p.userId === uid);
                         if (exists) {
-                            return prev.map((p) =>
+                            return prev.map((p: ChatParticipant) =>
                                 p.userId === uid ? { userId: uid, nickname: nick } : p
                             );
                         }
@@ -215,8 +215,8 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
                 // 3) LEAVE
                 if (nextMsg.type === "LEAVE" && nextMsg.userId != null) {
-                    setParticipants((prev) =>
-                        prev.filter((p) => p.userId !== nextMsg.userId)
+                    setParticipants((prev: ChatParticipant[]) =>
+                        prev.filter((p: ChatParticipant) => p.userId !== nextMsg.userId)
                     );
                     return;
                 }
