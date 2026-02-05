@@ -16,7 +16,6 @@ import {
   Square,
   PhoneOff,
   MessageSquare,
-  Settings,
   X,
   Sparkles,
   HelpCircle,
@@ -626,7 +625,6 @@ export function InterviewRoomPage() {
                   <VideoParticipant
                       key={participant.id}
                       participant={participant}
-                      onPin={() => {}}
                       isLocal={participant.id === currentUserIdStr}
                   />
               ))}
@@ -710,10 +708,6 @@ export function InterviewRoomPage() {
                 onClick={handleToggleChat}
             >
               <MessageSquare className="size-5" />
-            </Button>
-
-            <Button size="icon" variant="secondary" className="size-11 rounded-full bg-gray-700 hover:bg-gray-600 text-white">
-              <Settings className="size-5" />
             </Button>
           </div>
         </div>
