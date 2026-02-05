@@ -133,7 +133,7 @@ export function ReportGeneratingPage() {
             AI 분석 보고서 생성 중
           </h1>
           <p className="text-gray-600">
-            면접 세션 데이터를 분석하여 맞춤형 피드백을 생성하고 있습니다
+            화상 스터디 데이터를 분석하여 맞춤형 피드백을 생성하고 있습니다
           </p>
         </div>
 
