@@ -43,7 +43,7 @@ export const config = {
      * 기능 플래그
      */
     features: {
-        // useMockData 우선순위: URL -> localStorage -> Env -> Default(false)
+        // useMockData 우선순위: URL -> localStorage -> Env -> Default(false - 배포용)
         get useMockData() {
             return getRuntimeConfig('useMockData', getEnvBoolean(import.meta.env.VITE_USE_MOCK_DATA, false));
         },

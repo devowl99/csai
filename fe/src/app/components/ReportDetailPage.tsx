@@ -1,6 +1,8 @@
 import { useNavigation } from "@/app/contexts/NavigationContext";
+import { useAuth } from "@/app/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Header } from "@/app/components/Header";
 import { Footer } from "@/app/components/Footer";
 import { Button } from "@/app/components/ui/button";
@@ -28,6 +30,7 @@ import type { ReportDetail, ReportStatus, ReportChunk } from "@/types/api";
 
 export function ReportDetailPage() {
   const { navigateTo } = useNavigation();
+  const { isLoggedIn } = useAuth();
   const { reportId } = useParams<{ reportId: string }>();
 
   const [report, setReport] = useState<ReportDetail | null>(null);
@@ -35,13 +38,13 @@ export function ReportDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
 
-  // 로그인 체크 (임시로 비활성화 - 개발용)
-  // useEffect(() => {
-  //   if (!isLoggedIn) {
-  //     toast.error("로그인이 필요합니다.");
-  //     navigateTo("home");
-  //   }
-  // }, [isLoggedIn, navigateTo]);
+  // 로그인 체크
+  useEffect(() => {
+    if (!isLoggedIn) {
+      toast.error("로그인이 필요합니다.");
+      navigateTo("home");
+    }
+  }, [isLoggedIn, navigateTo]);
 
   useEffect(() => {
     if (!reportId) return;
