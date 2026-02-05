@@ -27,7 +27,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     const { user } = useAuth();
     const { messages, participants, isConnected, sendMessage, connect } = useChat();
     const [newMessage, setNewMessage] = useState("");
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // 세션 연결은 webrtcService에서 처리하므로 여기서는 연결하지 않음
     // webrtcService.joinRoom()이 호출되면 자동으로 채팅 연결됨
@@ -39,11 +39,16 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
     //     }
     // }, [sessionId]);
 
-    // 자동 스크롤
+    // 새 메시지가 올 때마다 스크롤을 맨 아래로 이동
     useEffect(() => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }
+        // DOM 업데이트 후 스크롤 (약간의 지연을 두어 렌더링 완료 보장)
+        const timeoutId = setTimeout(() => {
+            if (messagesEndRef.current) {
+                messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+            }
+        }, 100);
+
+        return () => clearTimeout(timeoutId);
     }, [messages]);
 
     const handleSendMessage = () => {
@@ -114,13 +119,13 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                     </h4>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {participants.map((userId) => (
+                    {participants.map((participant) => (
                         <Badge
-                            key={userId}
+                            key={participant.userId}
                             variant="outline"
                             className="text-xs border-gray-600 text-gray-300"
                         >
-                            사용자 {userId}
+                            {participant.nickname}
                         </Badge>
                     ))}
                 </div>
@@ -128,7 +133,7 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
 
             {/* Messages */}
             <div className="flex-1 min-h-0 overflow-hidden">
-                <ScrollArea className="h-full" ref={scrollRef}>
+                <ScrollArea className="h-full">
                     <div className="p-4 space-y-4">
                         {messages.map((msg, index) => (
                             <div key={index}>
@@ -175,6 +180,8 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
                                 ) : null}
                             </div>
                         ))}
+                        {/* 스크롤 앵커: 이 요소로 스크롤이 이동됨 */}
+                        <div ref={messagesEndRef} />
                     </div>
                 </ScrollArea>
             </div>

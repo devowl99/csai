@@ -31,13 +31,14 @@ import { Message, isSystemMessage } from "@/types/chat";
 import { groupService } from "@/services/groupService";
 import { aiService } from "@/services/aiService";
 import { sessionService } from "@/services/sessionService";
+import { webrtcService } from "@/services/webrtcService";
 import { ActiveSessionResponse } from "@/types/backend";
 
 export function InterviewRoomPage() {
   const { isLoggedIn, user } = useAuth();
   const { navigateTo } = useNavigation();
   const { getGroup } = useGroups();
-  const { messages, disconnect } = useChat();
+  const { messages, participants: chatParticipants, disconnect } = useChat();
   
   // URL 파라미터에서 groupId, sessionId 추출
   const { groupId } = useParams<{ groupId: string }>();
@@ -53,6 +54,9 @@ export function InterviewRoomPage() {
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
+  
+  // 현재 사용자 ID를 문자열로 변환 (일관성 유지) - useEffect보다 먼저 선언
+  const currentUserIdStr = user?.id?.toString() || (user?.id ? String(user?.id) : '');
   
   const {
     joinRoom,
@@ -97,7 +101,7 @@ export function InterviewRoomPage() {
   // Get group data
   const group = groupId ? getGroup(groupId) : undefined;
 
-  // Load members, active session and initialize participants
+  // Load active session (participants는 LiveKit 이벤트로 관리)
   useEffect(() => {
     const loadData = async () => {
       if (groupId) {
@@ -107,15 +111,22 @@ export function InterviewRoomPage() {
             sessionService.getActiveSession(Number(groupId))
           ]);
           
-          const initialParticipants: Participant[] = detail.members.map((member, index) => ({
-            id: member.id,
-            name: member.name,
-            role: member.role === "leader" ? "interviewer" : "interviewee",
-            isMuted: false,
-            isVideoOn: true,
-            isSpeaking: false,
-          }));
-          setParticipants(initialParticipants);
+          // 그룹 멤버 전체를 participants로 초기화하지 않음
+          // 실제 세션 참가자는 LiveKit ParticipantConnected 이벤트로 추가됨
+          // 초기에는 로컬 참가자만 추가
+          if (user) {
+            const userIdStr = user?.id?.toString() || String(user?.id);
+            setParticipants([{
+              id: userIdStr,
+              name: user.nickname || '나',
+              role: detail.members.find(m => m.id === userIdStr)?.role === "leader" ? "interviewer" : "interviewee",
+              isMuted: false,
+              isVideoOn: true,
+              isSpeaking: false,
+            }]);
+          } else {
+            setParticipants([]);
+          }
           
           if (sessionData) {
             setActiveSession(sessionData);
@@ -130,19 +141,92 @@ export function InterviewRoomPage() {
       }
     };
     loadData();
-  }, [groupId, sessionIdFromUrl]);
+  }, [groupId, sessionIdFromUrl, user]);
 
-  // Sync streams to participants
+  // ✅ HTML 로직과 동일: LiveKit 참가자 이벤트 처리
+  useEffect(() => {
+    // ChatContext의 participants를 Map으로 변환 (빠른 조회)
+    const participantNicknameMap = new Map<number, string>();
+    chatParticipants.forEach((p) => {
+      participantNicknameMap.set(p.userId, p.nickname);
+    });
+
+    const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
+      console.log('[InterviewRoomPage] Participant connected:', participantIdentity, participantName);
+      
+      // ✅ HTML의 isLocal 체크와 동일: 로컬 참가자는 원격 타일 만들지 않음
+      if (participantIdentity === currentUserIdStr) {
+        return;
+      }
+      
+      // ✅ HTML 로직과 동일: participantIdentity는 userId 문자열
+      // ChatContext의 participants에서 닉네임 찾기 (가장 우선)
+      const userId = Number(participantIdentity);
+      const nickname = participantNicknameMap.get(userId) || 
+        messages.find(
+          (msg: Message) => isSystemMessage(msg) && msg.type === 'ENTER' && 
+          (msg.userId === userId || msg.userId === Number(participantIdentity) || String(msg.userId) === participantIdentity)
+        )?.nickname || 
+        participantName || 
+        participantIdentity;
+      
+      setParticipants((prev: Participant[]) => {
+        // ✅ HTML 로직과 동일: 이미 존재하는지 확인
+        if (prev.find((p: Participant) => p.id === participantIdentity)) {
+          return prev;
+        }
+        
+        // ✅ HTML의 ensureRemoteContainer와 동일: 새 참가자 추가
+        return [...prev, {
+          id: participantIdentity, // userId 문자열
+          name: nickname,
+          role: "interviewee",
+          isMuted: false,
+          isVideoOn: true,
+          isSpeaking: false,
+        }];
+      });
+    };
+
+    const handleParticipantDisconnected = (participantIdentity: string) => {
+      console.log('[InterviewRoomPage] Participant disconnected:', participantIdentity);
+      // ✅ HTML의 removeParticipantContainer와 동일
+      setParticipants((prev: Participant[]) => prev.filter((p: Participant) => p.id !== participantIdentity));
+    };
+
+    // ✅ HTML의 syncRemoteUIFromParticipant 로직과 동일: 참가자 상태 실시간 업데이트
+    const handleParticipantStateChanged = (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => {
+      setParticipants((prev: Participant[]) => 
+        prev.map((p: Participant) => 
+          p.id === participantIdentity 
+            ? { ...p, isMuted, isVideoOn }
+            : p
+        )
+      );
+    };
+
+    // webrtcService 콜백 등록
+    webrtcService.onParticipantConnected(handleParticipantConnected);
+    webrtcService.onParticipantDisconnected(handleParticipantDisconnected);
+    webrtcService.onParticipantStateChanged(handleParticipantStateChanged);
+
+    // Cleanup
+    return () => {
+      webrtcService.onParticipantConnected(() => {});
+      webrtcService.onParticipantDisconnected(() => {});
+      webrtcService.onParticipantStateChanged(() => {});
+    };
+  }, [user, currentUserIdStr, messages, chatParticipants]); // chatParticipants 추가
+
+  // Sync streams to participants - HTML의 identity 기반 매칭 로직과 동일
   useEffect(() => {
     if (participants.length === 0) return;
 
     setParticipants((prev) => {
       const newParticipants = [...prev];
 
-      // Update local participant keying off authenticated user ID
-      const userIdStr = user?.id.toString();
-      const localIdx = newParticipants.findIndex(p => p.id === userIdStr);
-
+      // Update local participant
+      const localIdx = newParticipants.findIndex(p => p.id === currentUserIdStr);
       if (localIdx !== -1) {
         newParticipants[localIdx] = {
           ...newParticipants[localIdx],
@@ -151,17 +235,13 @@ export function InterviewRoomPage() {
         };
       }
 
-      // Update remote participants
-      const remoteParticipantsIndices = newParticipants
-        .map((p, idx) => ({ ...p, originalIdx: idx }))
-        .filter(p => p.id !== userIdStr)
-        .map(p => p.originalIdx);
-
-      remoteParticipantsIndices.forEach((pIdx, streamIdx) => {
-        const stream = remoteStreams[streamIdx];
-        if (newParticipants[pIdx]) {
-          newParticipants[pIdx] = {
-            ...newParticipants[pIdx],
+      // Update remote participants - identity 기반 직접 매칭 (HTML 로직과 동일)
+      newParticipants.forEach((participant, idx) => {
+        if (participant.id !== currentUserIdStr) {
+          // identity로 직접 스트림 찾기
+          const stream = remoteStreams.get(participant.id);
+          newParticipants[idx] = {
+            ...participant,
             stream: stream || null,
             isVideoOn: !!stream,
           };
@@ -170,7 +250,7 @@ export function InterviewRoomPage() {
 
       return newParticipants;
     });
-  }, [localStream, remoteStreams, user?.id]);
+  }, [localStream, remoteStreams, currentUserIdStr]);
 
   // 주제/질문 상태
   const [currentTopic, setCurrentTopic] = useState<string>("");
@@ -260,21 +340,37 @@ export function InterviewRoomPage() {
   }, [groupId, user]);
 
   const handleToggleMic = () => {
-    setIsMuted(!isMuted);
-    rtcToggleAudio(); // Call WebRTC context method
-    // Update local participant's muted state
-    setParticipants((prev) =>
-      prev.map((p) => (p.id === "2" ? { ...p, isMuted: !isMuted } : p))
-    );
+    setIsMuted((prev) => {
+      const newState = !prev;
+      rtcToggleAudio(); // Call WebRTC context method
+      // Update local participant's muted state
+      setParticipants((participants) =>
+        participants.map((p) => {
+          if (p.id === currentUserIdStr) {
+            return { ...p, isMuted: newState };
+          }
+          return p;
+        })
+      );
+      return newState;
+    });
   };
 
   const handleToggleVideo = () => {
-    setIsVideoOn(!isVideoOn);
-    rtcToggleVideo(); // Call WebRTC context method
-    // Update local participant's video state
-    setParticipants((prev) =>
-      prev.map((p) => (p.id === "2" ? { ...p, isVideoOn: !isVideoOn } : p))
-    );
+    setIsVideoOn((prev) => {
+      const newState = !prev;
+      rtcToggleVideo(); // Call WebRTC context method
+      // Update local participant's video state
+      setParticipants((participants) =>
+        participants.map((p) => {
+          if (p.id === currentUserIdStr) {
+            return { ...p, isVideoOn: newState };
+          }
+          return p;
+        })
+      );
+      return newState;
+    });
   };
 
   const handleToggleRecording = () => setIsRecording(!isRecording);
@@ -312,21 +408,19 @@ export function InterviewRoomPage() {
     }
 
     try {
-      // 세션 종료 API 호출
+      // 세션 종료 API 호출 (END 메시지 브로드캐스트)
       await sessionService.endSession(Number(groupId), currentSessionId);
       toast.success("세션이 종료되었습니다.");
       
-      leaveRoom();
       setIsEndDialogOpen(false);
-      // 그룹 상세로 돌아가기
-      if (groupId) {
-        window.location.href = `/groups/${groupId}`;
-      } else {
-        navigateTo("lobby");
-      }
+      
+      // END 메시지를 받아서 자동으로 나가도록 함 (다른 참가자들과 동일하게 처리)
+      // handleConfirmEnd에서는 바로 나가지 않고, END 메시지 수신 시 자동 처리되도록 함
+      // 호스트도 END 메시지를 받아서 처리하므로 다른 참가자들과 동일하게 나가짐
     } catch (error: any) {
       console.error("Failed to end session:", error);
       toast.error("세션 종료에 실패했습니다: " + (error.message || "알 수 없는 오류"));
+      setIsEndDialogOpen(false);
     }
   };
 
@@ -451,7 +545,7 @@ export function InterviewRoomPage() {
                 key={participant.id}
                 participant={participant}
                 onPin={() => { }}
-                isLocal={participant.id === "2"}
+                isLocal={participant.id === currentUserIdStr}
               />
             ))}
           </div>
