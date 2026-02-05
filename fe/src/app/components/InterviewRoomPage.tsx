@@ -213,11 +213,6 @@ export function InterviewRoomPage() {
       setParticipants((prev) => prev.filter((p) => p.id !== identity));
     };
 
-<<<<<<< HEAD
-    const handleParticipantStateChanged = (identity: string, muted: boolean, videoOn: boolean) => {
-      if (identity === currentUserIdStr) return;
-      setParticipants((prev) => prev.map((p) => (p.id === identity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p)));
-=======
     const handleParticipantStateChanged = (
         participantIdentity: string,
         muted: boolean,
@@ -226,7 +221,6 @@ export function InterviewRoomPage() {
       setParticipants((prev) =>
           prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
       );
->>>>>>> develop
     };
 
     webrtcService.onParticipantConnected(handleParticipantConnected);
