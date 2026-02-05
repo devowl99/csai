@@ -173,7 +173,7 @@ export function NotificationDropdown() {
 
               <div className="max-h-[400px] overflow-y-auto">
                 <TabsContent value="all" className="m-0">
-                  {notifications.slice(0, 5).map((notification) => (
+                  {notifications.map((notification) => (
                     <NotificationItem
                       key={notification.id}
                       notification={notification}
