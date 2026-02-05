@@ -267,15 +267,36 @@ export const groupService = {
      * @throws {ApiError} 조회 실패 시
      */
     async getGroupPreview(): Promise<Group[]> {
-        if (config.features.useMockData) {
-            return new Promise((resolve) => {
-                setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
-            });
-        }
+    if (config.features.useMockData) {
+        return new Promise((resolve) => {
+            setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
+        });
+    }
 
-        const response = await apiGet<Group[]>('/api/groups/preview');
-        return Array.isArray(response) ? response : [];
-    },
+    // [수정] 백엔드 응답 타입을 명시적으로 지정하여 매핑 진행
+    const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups/preview');
+
+    let summaries: import('@/types/backend').GroupSummaryResponse[] = [];
+    if ('content' in response && Array.isArray(response.content)) {
+        summaries = response.content;
+    } else if (Array.isArray(response)) {
+        summaries = response;
+    }
+
+    // [핵심] 백엔드 응답(groupId)을 프론트엔드 Group 타입(id)으로 반드시 변환해야 합니다.
+    return summaries.map(summary => ({
+        id: String(summary.groupId), // 이 매핑이 없어서 undefined가 떴던 것입니다.
+        title: summary.title,
+        description: summary.description,
+        categories: summary.jobTags || [],
+        currentMembers: summary.currentMemberCount,
+        maxMembers: summary.maxMemberCount,
+        createdBy: summary.leaderName,
+        createdAt: '', 
+        status: summary.recruiting ? 'recruiting' : 'full',
+        hasActiveSession: false
+    }));
+},
 
     /**
      * 그룹 삭제 (리더 전용)
