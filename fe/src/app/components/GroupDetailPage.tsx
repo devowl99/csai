@@ -304,7 +304,7 @@ export function GroupDetailPage() {
                       화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
-                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
+                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
                         AI 주제/질문 생성 요청
                       </Button>
