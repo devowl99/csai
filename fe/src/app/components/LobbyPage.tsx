@@ -148,6 +148,48 @@ export function LobbyPage() {
   const handlePrevPage = () => setCurrentPage(prev => Math.max(0, prev - 1));
   const handleNextPage = () => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1));
 
+  // 표시할 페이지 번호 계산 (최대 9개, ... 표시 포함)
+  const getPageNumbers = (): (number | string)[] => {
+    const pages: (number | string)[] = [];
+    const maxButtons = 9; // 최대 표시할 버튼 수
+
+    if (totalPages <= maxButtons) {
+      // 페이지가 9개 이하면 모두 표시
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      // 페이지가 많을 때: 1 ... 4 5 6 ... 20 형식
+      const current = currentPage + 1; // 0-indexed → 1-indexed
+
+      // 항상 첫 페이지 표시
+      pages.push(1);
+
+      if (current > 4) {
+        pages.push('...');
+      }
+
+      // 현재 페이지 주변 표시 (현재 ±2)
+      const start = Math.max(2, current - 2);
+      const end = Math.min(totalPages - 1, current + 2);
+
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+
+      if (current < totalPages - 3) {
+        pages.push('...');
+      }
+
+      // 항상 마지막 페이지 표시
+      if (totalPages > 1) {
+        pages.push(totalPages);
+      }
+    }
+
+    return pages;
+  };
+
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col">
       <Header />
@@ -256,27 +298,34 @@ export function LobbyPage() {
 
               {/* 페이지네이션 컨트롤 */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-6 py-8 border-t border-gray-100">
+                <div className="flex items-center justify-center gap-2 py-8 border-t border-gray-100">
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handlePrevPage}
                     disabled={currentPage === 0}
-                    className="gap-2 font-bold text-gray-500 hover:text-blue-600"
+                    className="gap-1.5 font-bold text-gray-500 hover:text-blue-600 disabled:opacity-40"
                   >
-                    <ChevronLeft className="size-5" />
+                    <ChevronLeft className="size-4" />
                     이전
                   </Button>
 
-                  <div className="flex gap-2">
-                    {Array.from({ length: totalPages }).map((_, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setCurrentPage(i)}
-                        className={`h-2 rounded-full transition-all duration-300 ${
-                          i === currentPage ? "w-8 bg-blue-600" : "w-2 bg-gray-200"
-                        }`}
-                      />
+                  <div className="flex items-center gap-1">
+                    {getPageNumbers().map((pageNum, idx) => (
+                      pageNum === '...' ? (
+                        <span key={`ellipsis-${idx}`} className="px-2 text-gray-400 font-bold">...</span>
+                      ) : (
+                        <button
+                          key={pageNum}
+                          onClick={() => setCurrentPage(Number(pageNum) - 1)}
+                          className={`min-w-[40px] h-10 px-3 rounded-lg font-bold transition-all ${currentPage === Number(pageNum) - 1
+                              ? "bg-blue-600 text-white shadow-md"
+                              : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+                            }`}
+                        >
+                          {pageNum}
+                        </button>
+                      )
                     ))}
                   </div>
 
@@ -285,10 +334,10 @@ export function LobbyPage() {
                     size="sm"
                     onClick={handleNextPage}
                     disabled={currentPage === totalPages - 1}
-                    className="gap-2 font-bold text-gray-500 hover:text-blue-600"
+                    className="gap-1.5 font-bold text-gray-500 hover:text-blue-600 disabled:opacity-40"
                   >
                     다음
-                    <ChevronRight className="size-5" />
+                    <ChevronRight className="size-4" />
                   </Button>
                 </div>
               )}
