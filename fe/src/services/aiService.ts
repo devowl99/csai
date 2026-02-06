@@ -234,7 +234,7 @@ export class TeamLeadMixedRecorder {
                 this.ws.send(combined.buffer); 
             }
         };
-        this.mediaRecorder.start(500);
+        this.mediaRecorder.start(5000);
     }
 
     addTrack(id: string, stream: MediaStream) {
