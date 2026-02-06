@@ -155,12 +155,12 @@ export class TeamLeadMixedRecorder {
     private sources: Map<string, { sourceNode: MediaStreamAudioSourceNode; gainNode: GainNode }> = new Map();
     private _started = false;
 
-    constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
-        // http -> ws 변환 로직 포함
+    // ✅ 헤더 정보를 저장할 변수 추가
+    private headerChunk: Uint8Array | null = null;
 
+    constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
         if (!wsBaseUrl) {
             console.error("❌ AI 서버 URL이 설정되지 않았습니다. config/index.ts를 확인하세요.");
-            // 임시 테스트용 ngrok 주소를 여기에 직접 넣을 수도 있습니다.
             wsBaseUrl = "https://1ef6-211-192-252-16.ngrok-free.app"; 
         }
 
@@ -173,11 +173,13 @@ export class TeamLeadMixedRecorder {
     async start({ order, question }: { order: number; question: string }) {
         if (this._started) return;
         this._started = true;
+        
+        // ✅ 시작 시 헤더 초기화
+        this.headerChunk = null;
 
         this.ws = new WebSocket(this.wsUrl);
         this.ws.binaryType = "arraybuffer";
 
-        // 1. 서버의 응답(start_ack)을 기다리는 Promise 생성
         const waitForAck = new Promise((resolve) => {
             const handleMessage = (msg: MessageEvent) => {
                 try {
@@ -186,7 +188,7 @@ export class TeamLeadMixedRecorder {
                         this.ws?.removeEventListener("message", handleMessage);
                         resolve(true);
                     }
-                } catch (e) { /* JSON이 아닌 바이너리는 무시 */ }
+                } catch (e) { }
             };
             this.ws?.addEventListener("message", handleMessage);
         });
@@ -197,34 +199,53 @@ export class TeamLeadMixedRecorder {
             this.ws.onerror = rej;
         });
 
-        // 2. 서버에 'start' 메시지 전송
         this.ws.send(JSON.stringify({ type: "start", order, question }));
 
-        // 3. 서버가 준비될 때까지 대기
         await waitForAck;
         console.log("[STT] 서버 준비 완료, 녹음 전송을 시작합니다.");
 
-        // 4. 그 이후에 MediaRecorder 시작
         this.audioCtx = new AudioContext();
+        
+        // ✅ AudioContext 활성화 보장
+        if (this.audioCtx.state === "suspended") {
+            await this.audioCtx.resume();
+        }
+
         this.dest = this.audioCtx.createMediaStreamDestination();
         this.mediaRecorder = new MediaRecorder(this.dest.stream, { mimeType: "audio/webm;codecs=opus" });
         
         this.mediaRecorder.ondataavailable = async (evt) => {
             if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
-                const buf = await evt.data.arrayBuffer();
-                this.ws.send(buf); // 이제 서버의 accept_audio가 True이므로 안전하게 수신됩니다.
+                const currentArrayBuffer = await evt.data.arrayBuffer();
+                const currentUint8Array = new Uint8Array(currentArrayBuffer);
+
+                // ✅ 1. 첫 번째 청크를 헤더로 저장
+                if (!this.headerChunk) {
+                    this.headerChunk = currentUint8Array;
+                    console.log("[STT] WebM 헤더 정보 추출 완료");
+                }
+
+                // ✅ 2. 헤더와 현재 데이터를 합쳐서 전송
+                // 서버 ffmpeg가 매 청크를 읽을 때마다 올바른 스트림 정보를 파악하게 합니다.
+                const combined = new Uint8Array(this.headerChunk.length + currentUint8Array.length);
+                combined.set(this.headerChunk);
+                combined.set(currentUint8Array, this.headerChunk.length);
+
+                this.ws.send(combined.buffer); 
             }
         };
-        this.mediaRecorder.start(500);
+        this.mediaRecorder.start(5000);
     }
 
-    /**
-     * LiveKit에서 수신한 원격 참여자의 트랙을 믹서에 추가
-     */
     addTrack(id: string, stream: MediaStream) {
         if (!this.audioCtx || !this.dest || this.sources.has(id)) return;
         
-        const sourceNode = this.audioCtx.createMediaStreamSource(stream);
+        // ✅ 오디오 트랙만 추출하여 안정적으로 믹싱
+        const audioTracks = stream.getAudioTracks();
+        if (audioTracks.length === 0) return;
+        
+        const audioOnlyStream = new MediaStream([audioTracks[0]]);
+        const sourceNode = this.audioCtx.createMediaStreamSource(audioOnlyStream);
         const gainNode = this.audioCtx.createGain();
         gainNode.gain.value = 1.0;
 
@@ -242,11 +263,11 @@ export class TeamLeadMixedRecorder {
         }
     }
 
-    async stop() {
+    async stop(order : number) {
         this._started = false;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             try {
-                this.ws.send(JSON.stringify({ type: "stop" }));
+                this.ws.send(JSON.stringify({ type: "stop", "order": order}));
             } catch (e) {
                 console.warn("Stop 시그널 전송 실패:", e);
             }
@@ -257,6 +278,8 @@ export class TeamLeadMixedRecorder {
         this.ws?.close();
         this.ws = null;
         this.audioCtx = null;
+        // ✅ 종료 시 헤더 데이터 비우기
+        this.headerChunk = null;
     }
 }
 

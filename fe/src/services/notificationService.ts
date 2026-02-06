@@ -82,31 +82,61 @@ export const notificationService = {
      * @returns cleanup function (연결 종료)
      */
     subscribeSSE(userId: number, onMessage: (noti: Notification) => void): () => void {
-        const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
-        console.log(`[Notification] Subscribing SSE: ${url}`);
+        let eventSource: EventSource | null = null;
+        let isClosing = false;
+        let reconnectTimeout: NodeJS.Timeout | null = null;
 
-        const eventSource = new EventSource(url, { withCredentials: true });
+        const connect = () => {
+            if (isClosing) return;
 
-        eventSource.addEventListener("notification", (event) => {
-            try {
-                const data = JSON.parse(event.data);
-                console.log("[Notification] SSE Received:", data);
-                const noti = mapToFrontendNotification(data);
-                onMessage(noti);
-            } catch (e) {
-                console.error("[Notification] SSE Parse Error:", e);
-            }
-        });
+            const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
+            console.log(`[Notification] SSE Connecting...: ${url}`);
 
-        eventSource.onerror = (err) => {
-            console.error("[Notification] SSE Error:", err);
-            eventSource.close();
+            eventSource = new EventSource(url, { withCredentials: true });
+
+            eventSource.onopen = () => {
+                console.log("[Notification] SSE Connection opened");
+            };
+
+            eventSource.addEventListener("notification", (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log("[Notification] SSE Message received:", data);
+                    const noti = mapToFrontendNotification(data);
+                    onMessage(noti);
+                } catch (e) {
+                    console.error("[Notification] SSE JSON parsing failed:", e);
+                }
+            });
+
+            eventSource.onerror = (err) => {
+                console.error("[Notification] SSE Connection error:", err);
+                if (eventSource) {
+                    eventSource.close();
+                    eventSource = null;
+                }
+
+                // 에러 발생 시 5초 후 재연결 시도 (비정상 종료 시 자동 복구)
+                if (!isClosing) {
+                    console.log("[Notification] Scheduling SSE reconnection in 5s...");
+                    reconnectTimeout = setTimeout(connect, 5000);
+                }
+            };
         };
 
-        // Return cleanup function
+        connect();
+
+        // Return cleanup function to be called on component unmount
         return () => {
-            console.log("[Notification] Closing SSE");
-            eventSource.close();
+            console.log("[Notification] Terminating SSE connection");
+            isClosing = true;
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+            }
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
         };
     },
 
