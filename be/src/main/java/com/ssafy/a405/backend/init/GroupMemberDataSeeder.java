@@ -40,7 +40,7 @@ public class GroupMemberDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
 
         ClassPathResource resource =
-                new ClassPathResource("data/group_members.json");
+                new ClassPathResource("data/group_member.json");
 
         if (!resource.exists()) {
             log.warn("GroupMemberDataSeeder skipped (classpath:data/group_members.json not found)");
