@@ -57,7 +57,7 @@ export function Header() {
     <>
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
         {/* [변경 포인트] max-w-6xl로 너비를 확장하여 여유를 적절히 줄였습니다. */}
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between relative">
           <button
             onClick={handleLogoClick}
             className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer"
@@ -66,7 +66,7 @@ export function Header() {
           </button>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-12">
+          <nav className="hidden md:flex items-center gap-12 md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2">
             <button
               onClick={() => navigateTo("home")}
               className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px] cursor-pointer"
