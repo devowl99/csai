@@ -242,11 +242,11 @@ export class TeamLeadMixedRecorder {
         }
     }
 
-    async stop() {
+    async stop({ order, question }: { order: number; question: string }) {
         this._started = false;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             try {
-                this.ws.send(JSON.stringify({ type: "stop" }));
+                this.ws.send(JSON.stringify({ type: "stop", order}));
             } catch (e) {
                 console.warn("Stop 시그널 전송 실패:", e);
             }

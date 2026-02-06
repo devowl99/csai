@@ -99,9 +99,18 @@ export function InterviewRoomPage() {
    */
   const stopSttStreaming = useCallback(async () => {
     if (mixedRecorderRef.current) {
-      console.log("[InterviewRoom] Stopping mixed recorder...");
-      await mixedRecorderRef.current.stop(); // 내부에서 {type: "stop"} 전송
-      mixedRecorderRef.current = null;
+      // 1. 현재의 order 값을 가져옵니다.
+      const currentOrder = recordingOrderRef.current;
+      console.log(`[InterviewRoom] Stopping mixed recorder with order: ${currentOrder}`);
+      
+      try {
+        // 2. 클래스 내부의 stop(order) 메서드를 호출합니다.
+        await mixedRecorderRef.current.stop(currentOrder); 
+      } catch (error) {
+        console.error("[STT] Stop signaling failed:", error);
+      } finally {
+        mixedRecorderRef.current = null;
+      }
     }
     setIsRecording(false);
   }, []);
@@ -409,17 +418,18 @@ export function InterviewRoomPage() {
       toast.error("스터디 호스트만 녹음을 제어할 수 있습니다.");
       return;
     }
-    setIsRecording((prev) => {
-      const nextState = !prev;
 
-      // 녹음이 '정지'되는 시점에 다음 녹음을 위해 order 증가
-      if (prev === true && nextState === false) {
-        recordingOrderRef.current += 1;
-        console.log(`[STT] 세션 종료. 다음 Order는 ${recordingOrderRef.current}입니다.`);
-      }
-
-      return nextState;
-    });
+    if (isRecording) {
+      // 녹음 중지 시: stopSttStreaming 내부에서 stop(order)를 호출함
+      stopSttStreaming();
+      
+      // 다음 녹음 세션을 위해 번호 증가
+      recordingOrderRef.current += 1;
+      console.log(`[STT] 세션 종료. 다음 세션 Order: ${recordingOrderRef.current}`);
+    } else {
+      // 녹음 시작 시: useEffect가 isRecording 변화를 감지하여 start()를 실행함
+      setIsRecording(true);
+    }
   };
 
   const handleToggleChat = () => {
