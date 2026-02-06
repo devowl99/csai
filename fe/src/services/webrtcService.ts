@@ -15,6 +15,7 @@ export class WebRTCService {
     private stompClient: any = null;
 
     // Callbacks
+    private onAudioStreamCallback: ((id: string, stream: MediaStream) => void) | null = null;
     private onTrackCallback:
         | ((stream: MediaStream, participantIdentity: string) => void)
         | null = null;
@@ -48,6 +49,10 @@ export class WebRTCService {
     private joinNonce = 0;
 
     constructor() {}
+
+    public onAudioStream(callback: (id: string, stream: MediaStream) => void) {
+        this.onAudioStreamCallback = callback;
+    }
 
     public async initialize(localStream: MediaStream, userName: string = 'User'): Promise<void> {
         this.userName = userName;
@@ -456,6 +461,14 @@ export class WebRTCService {
         // ✅ HTML 로직과 동일: 로컬 트랙을 원격 처리하지 않음
         if (!this.room || participant.identity === this.room.localParticipant.identity) {
             return;
+        }
+
+        if (track.kind === Track.Kind.Audio) {
+            // 오디오 트랙 수신 시 콜백 실행 (믹싱용)
+            const stream = new MediaStream([track.mediaStreamTrack]);
+            if (this.onAudioStreamCallback) {
+                this.onAudioStreamCallback(participant.identity, stream);
+            }
         }
 
         if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {

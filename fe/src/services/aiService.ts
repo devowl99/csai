@@ -63,6 +63,12 @@ export const aiService = {
      * @param participantId - 참가자 ID
      * @returns WebSocket 객체
      */
+
+    // 믹싱 레코더 인스턴스 생성 헬퍼
+    createMixedRecorder(groupId: string, sessionId: string) {
+        return new TeamLeadMixedRecorder(config.api.aiUrl, groupId, sessionId);
+    },
+    
     connectSTT(roomId: string, participantId: string): WebSocket {
         const baseUrl = config.api.aiUrl; // Jenkins에서 주입된 ngrok 주소
         if (!baseUrl) {
@@ -132,3 +138,99 @@ export const aiService = {
         return apiGet(`/api/ai/feedback/${interviewId}`);
     },
 };
+
+
+// services/aiService.ts 에 추가 또는 통합
+
+/**
+ * TeamLeadMixedRecorder
+ * 모든 참여자의 음성을 믹싱하여 STT 서버로 전송하는 클래스
+ */
+export class TeamLeadMixedRecorder {
+    private wsUrl: string;
+    private ws: WebSocket | null = null;
+    private audioCtx: AudioContext | null = null;
+    private dest: MediaStreamAudioDestinationNode | null = null;
+    private mediaRecorder: MediaRecorder | null = null;
+    private sources: Map<string, { sourceNode: MediaStreamAudioSourceNode; gainNode: GainNode }> = new Map();
+    private _started = false;
+
+    constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
+        // http -> ws 변환 로직 포함
+        const protocol = wsBaseUrl.startsWith('https') ? 'wss' : 'ws';
+        const cleanBase = wsBaseUrl.replace(/^https?:\/\//, '');
+        this.wsUrl = `${protocol}://${cleanBase}/ws/stt?groupId=${groupId}&sessionId=${sessionId}`;
+    }
+
+    async start({ order, question }: { order: number; question: string }) {
+        if (this._started) return;
+        this._started = true;
+
+        // 1. 웹소켓 연결
+        this.ws = new WebSocket(this.wsUrl);
+        this.ws.binaryType = "arraybuffer";
+        await new Promise((res, rej) => {
+            if (!this.ws) return rej();
+            this.ws.onopen = res;
+            this.ws.onerror = rej;
+        });
+
+        // 2. AudioContext 초기화
+        this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        if (this.audioCtx.state === "suspended") await this.audioCtx.resume();
+        
+        this.dest = this.audioCtx.createMediaStreamDestination();
+
+        // 3. MediaRecorder 설정
+        this.mediaRecorder = new MediaRecorder(this.dest.stream, { mimeType: "audio/webm;codecs=opus" });
+        this.mediaRecorder.ondataavailable = async (evt) => {
+            if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
+                const buf = await evt.data.arrayBuffer();
+                this.ws.send(buf);
+            }
+        };
+
+        // 서버에 시작 알림
+        this.ws.send(JSON.stringify({ type: "start", order, question }));
+        this.mediaRecorder.start(500); // 500ms 단위 전송
+    }
+
+    /**
+     * LiveKit에서 수신한 원격 참여자의 트랙을 믹서에 추가
+     */
+    addTrack(id: string, stream: MediaStream) {
+        if (!this.audioCtx || !this.dest || this.sources.has(id)) return;
+        
+        const sourceNode = this.audioCtx.createMediaStreamSource(stream);
+        const gainNode = this.audioCtx.createGain();
+        gainNode.gain.value = 1.0;
+
+        sourceNode.connect(gainNode).connect(this.dest);
+        this.sources.set(id, { sourceNode, gainNode });
+        console.log(`[Mixer] Track added: ${id}`);
+    }
+
+    removeTrack(id: string) {
+        const source = this.sources.get(id);
+        if (source) {
+            source.gainNode.disconnect();
+            source.sourceNode.disconnect();
+            this.sources.delete(id);
+        }
+    }
+
+    async stop() {
+        this._started = false;
+        if (this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: "stop" }));
+        }
+        this.mediaRecorder?.stop();
+        this.sources.forEach((_, id) => this.removeTrack(id));
+        await this.audioCtx?.close();
+        this.ws?.close();
+        this.ws = null;
+        this.audioCtx = null;
+    }
+}
+
+
