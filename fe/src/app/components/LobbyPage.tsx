@@ -125,7 +125,7 @@ export function LobbyPage() {
   const filteredGroups = useMemo(() => {
     return groups.filter((group) => {
       // 기본 제외: 모집 완료, 내가 방장
-      if (group.status === "full") return false;
+      // if (group.status === "full") return false;
       if (isLoggedIn && user && group.createdBy === user.nickname) return false;
       // 가입 완료된 그룹 제외
       if (approvedGroupIds.has(String(group.id))) return false;

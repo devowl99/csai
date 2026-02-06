@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -32,8 +33,8 @@ public class ChatRoomService {
     // - 최대 4명 제한 체크
     // - 중복 입장 방지
     // - DB에 참가자 정보 저장
-    // - 참가자 목록 반환
-    public List<Long> joinRoom(Long sessionId, Long userId) {
+    // - 참가자 목록 반환 (userId -> nickname 매핑)
+    public Map<Long, String> joinRoom(Long sessionId, Long userId) {
         // 세션 존재 확인
         Session session = videoSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("세션을 찾을 수 없습니다."));
@@ -69,18 +70,18 @@ public class ChatRoomService {
         }
 
         // 참가자 목록 조회 및 반환
-        return getParticipants(sessionId);
+        return getParticipantsWithNicknames(sessionId);
     }
 
     // 세션 퇴장 처리
     // - DB에서 참가자 정보 삭제
     // - 참가자 목록 반환
-    public List<Long> leaveRoom(Long sessionId, Long userId) {
+    public Map<Long, String> leaveRoom(Long sessionId, Long userId) {
         // 참가자 정보 삭제
         participantStatusRepository.deleteBySession_IdAndUser_Id(sessionId, userId);
 
         // 참가자 목록 조회 및 반환
-        return getParticipants(sessionId);
+        return getParticipantsWithNicknames(sessionId);
     }
 
     // 세션 참가자 목록 조회 (userId 리스트)
@@ -92,6 +93,19 @@ public class ChatRoomService {
         return participants.stream()
                 .map(p -> p.getUser().getId())
                 .collect(Collectors.toList());
+    }
+
+    // 세션 참가자 목록 조회 (userId -> nickname 매핑)
+    @Transactional(readOnly = true)
+    public Map<Long, String> getParticipantsWithNicknames(Long sessionId) {
+        List<SessionParticipantStatus> participants = 
+                participantStatusRepository.findBySession_Id(sessionId);
+        
+        return participants.stream()
+                .collect(Collectors.toMap(
+                    p -> p.getUser().getId(),
+                    p -> p.getUser().getNickname()
+                ));
     }
 
     // 현재 사용자가 참여 중인 세션 ID 반환

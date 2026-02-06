@@ -224,6 +224,26 @@ export function InterviewRoomPage() {
     };
   }, [currentUserIdStr, messages, chatParticipants]);
 
+  // ✅ chatParticipants 업데이트 시 기존 참여자들의 닉네임 동기화
+  useEffect(() => {
+    if (chatParticipants.length === 0) return;
+    
+    const nicknameMap = new Map<number, string>();
+    chatParticipants.forEach((p) => nicknameMap.set(p.userId, p.nickname));
+
+    setParticipants((prev) =>
+      prev.map((p) => {
+        const userId = Number(p.id);
+        const updatedNickname = nicknameMap.get(userId);
+        // 닉네임이 업데이트되었고, 현재 이름이 "사용자 X" 형식이거나 다른 닉네임과 다르면 업데이트
+        if (updatedNickname && updatedNickname !== p.name) {
+          return { ...p, name: updatedNickname };
+        }
+        return p;
+      })
+    );
+  }, [chatParticipants]);
+
   // stream 매칭
   useEffect(() => {
     if (participants.length === 0) return;

@@ -289,12 +289,12 @@ export function GroupDetailPage() {
                       <Video className="size-5" />
                       화상 스터디 참여
                     </Button>
-                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 px-6 rounded-xl border border-green-100">
+                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 h-10 px-6 rounded-xl border border-green-100 flex items-center justify-center">
                       <p>{activeSession.startTime ? (() => {
                         const dateStr = activeSession.startTime;
                         const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
                         return new Date(normalizedDate).toLocaleTimeString();
-                      })() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
+                      })() : ''} · {activeSession.hostNickname}님</p>
                     </div>
                   </>
                 ) : (
@@ -304,7 +304,7 @@ export function GroupDetailPage() {
                       화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
-                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
+                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
                         AI 주제/질문 생성 요청
                       </Button>

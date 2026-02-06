@@ -37,7 +37,7 @@ public class AITopicCallbackService {
         }
 
         // 멱등성 방어: 이미 주제가 생성된 그룹이면 return
-        if (aiTopicRepository.existsByGroupId(request.groupId())) return;
+//        if (aiTopicRepository.existsByGroupId(request.groupId())) return;
 
         // StudyGroup 프록시 생성
         StudyGroup groupRef =

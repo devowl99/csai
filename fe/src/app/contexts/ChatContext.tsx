@@ -178,20 +178,36 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
             /* ✅ 참가자 동기화 */
             if (isSystemMessage(nextMsg)) {
-                const list = Array.isArray(nextMsg.participants)
-                    ? nextMsg.participants
-                    : null;
+                const participantsData = nextMsg.participants;
 
                 // 1) 서버가 participants 전체를 내려주는 경우 (최우선 신뢰)
-                if (list && list.length > 0) {
-                    setParticipants(
-                        list.map((userId) => ({
-                            userId,
-                            nickname:
-                                nicknameMapRef.current.get(userId) ?? `사용자 ${userId}`,
-                        }))
-                    );
-                    return;
+                if (participantsData) {
+                    // Map 형태인 경우 (새로운 형식: {userId: nickname})
+                    // JSON 직렬화된 Map은 일반 객체로 변환되므로, Array가 아니고 객체인지 확인
+                    if (!Array.isArray(participantsData) && typeof participantsData === 'object') {
+                        // 객체의 값이 문자열인지 확인 (nickname이 문자열이면 Map 형식)
+                        const firstEntry = Object.entries(participantsData)[0];
+                        if (firstEntry && typeof firstEntry[1] === 'string') {
+                            setParticipants(
+                                Object.entries(participantsData).map(([userId, nickname]) => ({
+                                    userId: Number(userId),
+                                    nickname: nickname as string,
+                                }))
+                            );
+                            return;
+                        }
+                    }
+                    // Array 형태인 경우 (하위 호환성: [userId, userId, ...])
+                    if (Array.isArray(participantsData) && participantsData.length > 0) {
+                        setParticipants(
+                            participantsData.map((userId) => ({
+                                userId,
+                                nickname:
+                                    nicknameMapRef.current.get(userId) ?? `사용자 ${userId}`,
+                            }))
+                        );
+                        return;
+                    }
                 }
 
                 // 2) ENTER
