@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { groupService } from "@/services/groupService";
 import { jobService, Job } from "@/services/jobService";
+import { useNavigation } from "@/app/contexts/NavigationContext";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ interface CreateGroupDialogProps {
 }
 
 export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps) {
+  const { navigateTo } = useNavigation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -170,7 +172,7 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
     setIsLoading(true);
 
     try {
-      await groupService.createGroup({
+      const response = await groupService.createGroup({
         title,
         description,
         maxMembers,
@@ -185,6 +187,11 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
       setSelectedCategories([]);
       setMaxMembers(4);
       onOpenChange(false);
+
+      // 생성된 그룹 상세 페이지로 리다이렉트
+      if (response.groupId) {
+        window.location.href = `/groups/${response.groupId}`;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "그룹 생성에 실패했습니다.");
     } finally {
