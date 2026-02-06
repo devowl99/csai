@@ -289,7 +289,7 @@ export function GroupDetailPage() {
                       <Video className="size-5" />
                       화상 스터디 참여
                     </Button>
-                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 px-6 rounded-xl border border-green-100">
+                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 h-10 px-6 rounded-xl border border-green-100 flex items-center justify-center">
                       <p>{activeSession.startTime ? (() => {
                         const dateStr = activeSession.startTime;
                         const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
