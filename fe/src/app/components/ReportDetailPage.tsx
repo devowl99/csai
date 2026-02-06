@@ -499,6 +499,50 @@ export function ReportDetailPage() {
                                 </div>
                               </div>
                             )}
+
+                            {/* Speech Analysis (발화 분석) */}
+                            {(chunk.pause || chunk.silence) && (
+                              <div className="p-6 md:p-8 bg-gradient-to-br from-yellow-50/30 to-orange-50/30">
+                                <div className="flex gap-4">
+                                  <div className="flex-shrink-0 mt-1">
+                                    <div className="size-10 rounded-full bg-gradient-to-br from-yellow-100 to-orange-100 flex items-center justify-center border border-yellow-200">
+                                      <Clock className="size-5 text-yellow-600" />
+                                    </div>
+                                  </div>
+                                  <div className="flex-1">
+                                    <p className="text-xs font-bold text-yellow-700 uppercase tracking-wide mb-4 flex items-center gap-1">
+                                      <Clock className="size-3" />
+                                      발화 분석
+                                    </p>
+                                    <div className="space-y-4">
+                                      {chunk.pause && (
+                                        <div className="flex items-start gap-3">
+                                          <div className="size-8 rounded-full bg-yellow-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <Clock className="size-4 text-yellow-600" />
+                                          </div>
+                                          <div className="flex-1">
+                                            <p className="text-xs font-semibold text-yellow-700 mb-1">정적 구간</p>
+                                            <p className="text-sm text-gray-800 leading-relaxed">{chunk.pause}</p>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {chunk.silence && (
+                                        <div className="flex items-start gap-3">
+                                          <div className="size-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <MessageSquare className="size-4 text-orange-600" />
+                                          </div>
+                                          <div className="flex-1">
+                                            <p className="text-xs font-semibold text-orange-700 mb-1">침묵 비율</p>
+                                            <p className="text-sm text-gray-800 leading-relaxed">{chunk.silence}</p>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </Card>

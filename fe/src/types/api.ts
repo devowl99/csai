@@ -212,6 +212,8 @@ export interface ReportChunk {
     summary?: string;         // 답변 요약
     intent?: string;          // 질문과 답변의 의도 (BE: intention)
     emotionScores?: number[]; // 감정 분석 점수 배열 (BE: sentiment, -1~1 범위)
+    pause?: string;           // 정적 구간 발생 횟수 및 피드백
+    silence?: string;         // 전체 발화 중 침묵 비율 및 피드백
 }
 
 export interface ReportDetail {
