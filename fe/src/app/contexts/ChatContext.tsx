@@ -178,20 +178,31 @@ export function ChatProvider({ children }: ChatProviderProps) {
 
             /* ✅ 참가자 동기화 */
             if (isSystemMessage(nextMsg)) {
-                const list = Array.isArray(nextMsg.participants)
-                    ? nextMsg.participants
-                    : null;
+                const participantsData = nextMsg.participants;
 
                 // 1) 서버가 participants 전체를 내려주는 경우 (최우선 신뢰)
-                if (list && list.length > 0) {
-                    setParticipants(
-                        list.map((userId) => ({
-                            userId,
-                            nickname:
-                                nicknameMapRef.current.get(userId) ?? `사용자 ${userId}`,
-                        }))
-                    );
-                    return;
+                if (participantsData) {
+                    // Map 형태인 경우 (새로운 형식: {userId: nickname})
+                    if (participantsData instanceof Object && !Array.isArray(participantsData)) {
+                        setParticipants(
+                            Object.entries(participantsData).map(([userId, nickname]) => ({
+                                userId: Number(userId),
+                                nickname: nickname as string,
+                            }))
+                        );
+                        return;
+                    }
+                    // Array 형태인 경우 (하위 호환성: [userId, userId, ...])
+                    else if (Array.isArray(participantsData) && participantsData.length > 0) {
+                        setParticipants(
+                            participantsData.map((userId) => ({
+                                userId,
+                                nickname:
+                                    nicknameMapRef.current.get(userId) ?? `사용자 ${userId}`,
+                            }))
+                        );
+                        return;
+                    }
                 }
 
                 // 2) ENTER

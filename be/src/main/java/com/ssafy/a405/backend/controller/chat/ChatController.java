@@ -88,7 +88,7 @@ public class ChatController {
             Long currentSessionId = chatRoomService.getCurrentSessionId(user.getId());
             if (currentSessionId != null && !currentSessionId.equals(sessionIdLong)) {
                 // 이전 방에서 퇴장
-                List<Long> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
+                Map<Long, String> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
                 SystemMessage leaveMessage = SystemMessage.leave(
                     currentSessionId, user.getId(), user.getNickname(), participants
                 );
@@ -96,7 +96,7 @@ public class ChatController {
             }
             
             // 3. 새 방 입장 처리 (DB 저장 + 참가자 목록 반환)
-            List<Long> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
+            Map<Long, String> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
             
             // 입장 메시지 브로드캐스트
             SystemMessage enterMessage = SystemMessage.enter(
@@ -173,7 +173,7 @@ public class ChatController {
             User user = userOptional.get();
             
             // 퇴장 처리 (DB 삭제 + 참가자 목록 반환)
-            List<Long> participants = chatRoomService.leaveRoom(sessionIdLong, user.getId());
+            Map<Long, String> participants = chatRoomService.leaveRoom(sessionIdLong, user.getId());
             
             // 퇴장 메시지 브로드캐스트
             SystemMessage leaveMessage = SystemMessage.leave(
@@ -248,7 +248,7 @@ public class ChatController {
             Long currentSessionId = chatRoomService.getCurrentSessionId(user.getId());
             if (currentSessionId != null && !currentSessionId.equals(sessionIdLong)) {
                 // 이전 방에서 퇴장
-                List<Long> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
+                Map<Long, String> participants = chatRoomService.leaveRoom(currentSessionId, user.getId());
                 SystemMessage leaveMessage = SystemMessage.leave(
                     currentSessionId, user.getId(), user.getNickname(), participants
                 );
@@ -256,7 +256,7 @@ public class ChatController {
             }
             
             // 3. 새 방 입장 처리 (DB 저장 + 참가자 목록 반환)
-            List<Long> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
+            Map<Long, String> participants = chatRoomService.joinRoom(sessionIdLong, user.getId());
             
             // 입장 메시지 브로드캐스트
             SystemMessage enterMessage = SystemMessage.enter(
