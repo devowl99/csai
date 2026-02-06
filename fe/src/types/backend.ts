@@ -1,15 +1,15 @@
 
 export interface MyGroupResponse {
-    groupId: number;
-    groupName: string;
+    groupId: number; // 그룹 ID
+    title: string; // 그룹 제목
     description: string;
-    tags: string[]; // jobTags or tags
-    maxMembers: number;
-    currentMemberCount: number;
-    recruiting: boolean;
-    leaderName: string; // or leaderNickname
-    leaderId: number;
-    createdAt: string;
+    createdAt: string | number[]; // LocalDateTime (배열 또는 ISO string)
+    deletedAt: string | number[] | null; // 그룹 삭제 시간 (null이면 삭제되지 않음)
+    memberCount: number; // 멤버 수
+    maxMembers: number; // 최대 인원
+    isLeader: boolean; // 그룹장 여부
+    hasActiveSession: boolean; // 활성 세션 여부 (READY, LIVE 상태)
+    jobTags: string[]; // 직무 태그 목록
 }
 
 export interface GroupSummaryResponse {
@@ -58,6 +58,7 @@ export interface ActiveSessionResponse {
     startTime: string;
     hostId: number;
     hostNickname: string;
+    participantCount: number;
 }
 
 export interface EndSessionResponse {

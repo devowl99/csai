@@ -33,7 +33,8 @@ export const config = {
      * API 설정
      */
     api: {
-        baseUrl: "https://i14a405.p.ssafy.io",
+        baseUrl: "http://i14a405.p.ssafy.io", // 배포용
+        // baseUrl: "http://localhost:8080", // 로컬용
         wsUrl: import.meta.env.VITE_WS_URL || 'ws://localhost:8080',
         aiUrl: import.meta.env.VITE_AI_API_URL,
         timeout: 10000, // 10초

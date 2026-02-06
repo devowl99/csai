@@ -84,8 +84,10 @@ export interface Group {
     createdAt: string;
     status: "recruiting" | "full" | "in-progress";
     hasActiveSession?: boolean;
+    deletedAt?: string | null; // 그룹 삭제 시간 (null이면 삭제되지 않음)
     sessionStartedAt?: string;
     activeParticipants?: number;
+    isLeader?: boolean; // 그룹장 여부 (MyPage에서 사용)
 }
 
 export interface GetGroupsResponse {
