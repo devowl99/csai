@@ -215,7 +215,7 @@ export class TeamLeadMixedRecorder {
                 this.ws.send(buf); // 이제 서버의 accept_audio가 True이므로 안전하게 수신됩니다.
             }
         };
-        this.mediaRecorder.start(500);
+        this.mediaRecorder.start(3000);
     }
 
     /**
