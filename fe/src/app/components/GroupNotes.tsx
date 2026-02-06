@@ -169,7 +169,7 @@ export function GroupNotes({ groupId }: GroupNotesProps) {
           <div className="text-center py-8 text-gray-500">
             <StickyNote className="size-12 mx-auto mb-3 text-gray-300" />
             <p className="text-sm">아직 작성된 메모가 없습니다</p>
-            <p className="text-xs">면접 준비 내용을 메모로 남겨보세요</p>
+            <p className="text-xs">공유할 내용을 메모로 남겨보세요</p>
           </div>
         ) : (
           notes.map((note) => (
