@@ -42,7 +42,7 @@ public class AIQuestionService {
     public void generateQuestions(Long groupId) {
         log.info("[AI-QUESTION] 질문 생성 서비스 시작: groupId={}", groupId);
         // 멱등성 체크 - 그룹 생성 시 1회만 질문 생성
-        if (aiQuestionRepository.existsByGroupId(groupId)) return;
+//        if (aiQuestionRepository.existsByGroupId(groupId)) return;
 
         // group-job mapping 가져오기 with fetch join
         List<GroupJobMapping> mappings =
