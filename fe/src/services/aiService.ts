@@ -215,7 +215,7 @@ export class TeamLeadMixedRecorder {
                 this.ws.send(buf); // 이제 서버의 accept_audio가 True이므로 안전하게 수신됩니다.
             }
         };
-        this.mediaRecorder.start(3000);
+        this.mediaRecorder.start(500);
     }
 
     /**
@@ -242,11 +242,11 @@ export class TeamLeadMixedRecorder {
         }
     }
 
-    async stop({ order, question }: { order: number; question: string }) {
+    async stop(order : number) {
         this._started = false;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             try {
-                this.ws.send(JSON.stringify({ type: "stop", order: order}));
+                this.ws.send(JSON.stringify({ type: "stop", "order": order}));
             } catch (e) {
                 console.warn("Stop 시그널 전송 실패:", e);
             }
