@@ -463,14 +463,59 @@ export function InterviewRoomPage() {
    * ✅ 세션 진행 시간 계산
    * activeSession.startTime을 기준으로 현재까지의 경과 시간 계산
    * 함수로 구현하여 호출할 때마다 최신 시간으로 계산
+   * 
+   * 🔧 타임존 이슈 수정:
+   * - 백엔드에서 LocalDateTime을 문자열로 보낼 때 타임존 정보가 없음 (예: "2026-02-06T01:00:00")
+   * - new Date("2026-02-06T01:00:00")로 파싱하면 UTC로 해석되어 9시간 차이 발생
+   * - 해결: 로컬 타임존으로 파싱해야 함
+   * 
+   * 방법 1 (현재): 타임존 suffix 추가
+   * 방법 2 (더 범용적): 문자열을 파싱해서 로컬 Date 객체 생성
    */
   const calculateSessionDuration = (): string => {
     if (!activeSession?.startTime) return "0초";
 
-    const start = new Date(activeSession.startTime);
+    // 디버깅: 실제 startTime 값 확인
+    console.log("[DEBUG] activeSession.startTime:", activeSession.startTime);
+    console.log("[DEBUG] typeof startTime:", typeof activeSession.startTime);
+
+    // 🔧 타임존 수정: 백엔드의 LocalDateTime 문자열을 로컬 시간으로 파싱
+    // ISO 문자열에 타임존이 없으면 브라우저는 UTC로 해석함
+    // 로컬 시간으로 파싱하기 위해 타임존 suffix를 추가하거나, 수동 파싱 필요
+
+    const startTimeStr = activeSession.startTime;
+    let start: Date;
+
+    // 타임존 정보가 없는 경우 (예: "2026-02-06T01:00:00")
+    if (!startTimeStr.includes('Z') && !startTimeStr.includes('+') && !startTimeStr.includes('-', 10)) {
+      // 수동 파싱: "2026-02-06T01:00:00" -> Date 객체 (로컬 시간)
+      // new Date(year, monthIndex, day, hours, minutes, seconds)
+      const parts = startTimeStr.replace('T', '-').replace(':', '-').split(/[-:]/);
+      start = new Date(
+        parseInt(parts[0]), // year
+        parseInt(parts[1]) - 1, // month (0-indexed)
+        parseInt(parts[2]), // day
+        parseInt(parts[3]), // hours
+        parseInt(parts[4]), // minutes
+        parseInt(parts[5]) || 0  // seconds
+      );
+    } else {
+      // 타임존 정보가 있으면 그대로 파싱
+      start = new Date(startTimeStr);
+    }
+
     const now = new Date();
+
+    console.log("[DEBUG] start (parsed):", start.toISOString());
+    console.log("[DEBUG] start (local):", start.toLocaleString("ko-KR"));
+    console.log("[DEBUG] now:", now.toISOString());
+    console.log("[DEBUG] now (local):", now.toLocaleString("ko-KR"));
+
     const diffMs = now.getTime() - start.getTime();
     const diffSecs = Math.floor(diffMs / 1000);
+
+    console.log("[DEBUG] diffMs:", diffMs);
+    console.log("[DEBUG] diffSecs:", diffSecs);
 
     const hours = Math.floor(diffSecs / 3600);
     const minutes = Math.floor((diffSecs % 3600) / 60);
