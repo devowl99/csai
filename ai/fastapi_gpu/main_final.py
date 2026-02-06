@@ -819,6 +819,7 @@ async def websocket_endpoint(ws: WebSocket):
             # 1) audio bytes
             data = msg.get("bytes")
             if data is not None:
+                print(f"[DEBUG] Received bytes: {len(data)}")
                 try:
                     audio_q.put_nowait({"type": "audio", "data": data})
                 except queue.Full:

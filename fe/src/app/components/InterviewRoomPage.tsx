@@ -62,6 +62,8 @@ export function InterviewRoomPage() {
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
   const [lastSeenMessageIndex, setLastSeenMessageIndex] = useState(-1);
 
+  const recordingOrderRef = useRef(1);
+
   const [currentDisplay, setCurrentDisplay] = useState<{
     type: "topic" | "question" | null;
     content: string;
@@ -329,8 +331,10 @@ export function InterviewRoomPage() {
         mixedRecorderRef.current = recorder;
 
         // 2. 현재 상태값 기반으로 시작 (order 1 고정, 질문 내용 포함)
-        const order = 1; 
         const question = currentDisplay.content || "자유 대화";
+
+        const order = recordingOrderRef.current;
+        console.log(`[STT] 전송 시작 - Order: ${order}, Question: ${question}`);
 
         await recorder.start({ order, question });
 
@@ -385,7 +389,17 @@ export function InterviewRoomPage() {
       toast.error("스터디 호스트만 녹음을 제어할 수 있습니다.");
       return;
     }
-    setIsRecording((prev) => !prev);
+    setIsRecording((prev) => {
+      const nextState = !prev;
+      
+      // 녹음이 '정지'되는 시점에 다음 녹음을 위해 order 증가
+      if (prev === true && nextState === false) {
+        recordingOrderRef.current += 1;
+        console.log(`[STT] 세션 종료. 다음 Order는 ${recordingOrderRef.current}입니다.`);
+      }
+      
+      return nextState;
+    });
   };
 
   const handleToggleChat = () => {
