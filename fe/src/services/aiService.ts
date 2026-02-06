@@ -174,10 +174,11 @@ export class TeamLeadMixedRecorder {
         if (this._started) return;
         this._started = true;
 
+        // 1. WebSocket 초기화 및 이진 데이터 타입 설정
         this.ws = new WebSocket(this.wsUrl);
         this.ws.binaryType = "arraybuffer";
 
-        // 1. 서버의 응답(start_ack)을 기다리는 Promise 생성
+        // 2. 서버의 준비 완료 응답(start_ack)을 기다리는 Promise 정의
         const waitForAck = new Promise((resolve) => {
             const handleMessage = (msg: MessageEvent) => {
                 try {
@@ -186,36 +187,55 @@ export class TeamLeadMixedRecorder {
                         this.ws?.removeEventListener("message", handleMessage);
                         resolve(true);
                     }
-                } catch (e) { /* JSON이 아닌 바이너리는 무시 */ }
+                } catch (e) { 
+                    // 음성 바이너리 데이터는 JSON 파싱 에러가 나므로 무시합니다.
+                }
             };
             this.ws?.addEventListener("message", handleMessage);
         });
 
+        // 3. WebSocket 연결 완료 대기
         await new Promise((res, rej) => {
             if (!this.ws) return rej();
             this.ws.onopen = res;
             this.ws.onerror = rej;
         });
 
-        // 2. 서버에 'start' 메시지 전송
+        // 4. 서버에 세션 시작 알림 (Order와 질문 내용 포함)
         this.ws.send(JSON.stringify({ type: "start", order, question }));
 
-        // 3. 서버가 준비될 때까지 대기
+        // 5. 서버가 음성을 받을 준비(accept_audio = True)가 될 때까지 대기
         await waitForAck;
-        console.log("[STT] 서버 준비 완료, 녹음 전송을 시작합니다.");
+        console.log("[STT] 서버 준비 완료(start_ack), 오디오 엔진을 활성화합니다.");
 
-        // 4. 그 이후에 MediaRecorder 시작
-        this.audioCtx = new AudioContext();
-        this.dest = this.audioCtx.createMediaStreamDestination();
-        this.mediaRecorder = new MediaRecorder(this.dest.stream, { mimeType: "audio/webm;codecs=opus" });
+        // 6. AudioContext 생성 및 활성화 (브라우저 정책 대응)
+        this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
         
+        // ✅ 결정적 수정: suspended 상태라면 반드시 resume을 통해 running으로 전환해야 데이터가 흐릅니다.
+        if (this.audioCtx.state === "suspended") {
+            await this.audioCtx.resume();
+        }
+
+        // 7. 믹싱을 위한 목적지(Destination) 노드 생성
+        this.dest = this.audioCtx.createMediaStreamDestination();
+
+        // 8. MediaRecorder 설정 (WebM/Opus 포맷)
+        this.mediaRecorder = new MediaRecorder(this.dest.stream, { 
+            mimeType: "audio/webm;codecs=opus" 
+        });
+        
+        // 9. 실시간 데이터 전송 로직
         this.mediaRecorder.ondataavailable = async (evt) => {
             if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
                 const buf = await evt.data.arrayBuffer();
-                this.ws.send(buf); // 이제 서버의 accept_audio가 True이므로 안전하게 수신됩니다.
+                // 서버의 수신 루프(msg.get("bytes"))에서 처리됩니다.
+                this.ws.send(buf); 
             }
         };
+
+        // 10. 500ms 단위로 오디오 청크 생성 시작
         this.mediaRecorder.start(500);
+        console.log("[STT] MediaRecorder가 시작되었습니다 (500ms chunks).");
     }
 
     /**
