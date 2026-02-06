@@ -44,7 +44,7 @@ export function MyPage() {
   const [groups, setGroups] = useState<MyPageGroup[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [defaultGroupTab, setDefaultGroupTab] = useState<"active" | "ended">("active");
+  const [groupTab, setGroupTab] = useState<"active" | "ended">("active");
 
   // 로그인 체크 & 데이터 로딩 로직 유지
   useEffect(() => {
@@ -104,7 +104,7 @@ export function MyPage() {
         console.log(`[MyPage] 종료 그룹:`, endedGroups.map(g => ({ id: g.id, name: g.name, hasActiveSession: g.hasActiveSession, deletedAt: g.deletedAt })));
         
         // 운영 중인 그룹이 없으면 "종료" 탭을 기본으로 설정
-        setDefaultGroupTab(activeGroups.length > 0 ? "active" : "ended");
+        setGroupTab(activeGroups.length > 0 ? "active" : "ended");
       } catch (error) {
         console.error("Failed to load MyPage data:", error);
       } finally {
@@ -217,24 +217,39 @@ export function MyPage() {
 
                 {/* Groups Tab */}
                 <TabsContent value="groups" className="space-y-4 outline-none mt-0">
-                  <Tabs defaultValue={defaultGroupTab} className="w-full">
-                    <TabsList className="bg-white p-1 rounded-xl border mb-4 h-12 shadow-sm inline-flex w-full sm:w-auto">
-                      <TabsTrigger value="active" className="rounded-lg px-6 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">
-                        운영 중 <span className="ml-2 text-xs opacity-80">{isLoading ? "-" : groups.filter(g => {
-                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
-                          return !isDeleted; // 삭제되지 않은 그룹
-                        }).length}</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="ended" className="rounded-lg px-6 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">
-                        종료 <span className="ml-2 text-xs opacity-80">{isLoading ? "-" : groups.filter(g => {
-                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
-                          return isDeleted; // 삭제된 그룹만
-                        }).length}</span>
-                      </TabsTrigger>
-                    </TabsList>
+                  {/* 작은 토글 버튼 */}
+                  <div className="flex items-center justify-end gap-2 mb-4">
+                    <button
+                      onClick={() => setGroupTab("active")}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+                        groupTab === "active"
+                          ? "bg-blue-600 text-white"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                      }`}
+                    >
+                      운영 중 <span className="ml-1 text-xs opacity-80">({isLoading ? "-" : groups.filter(g => {
+                        const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                        return !isDeleted;
+                      }).length})</span>
+                    </button>
+                    <button
+                      onClick={() => setGroupTab("ended")}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+                        groupTab === "ended"
+                          ? "bg-blue-600 text-white"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                      }`}
+                    >
+                      종료 <span className="ml-1 text-xs opacity-80">({isLoading ? "-" : groups.filter(g => {
+                        const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                        return isDeleted;
+                      }).length})</span>
+                    </button>
+                  </div>
 
-                    {/* 운영 중 탭 */}
-                    <TabsContent value="active" className="space-y-6 outline-none">
+                  {/* 운영 중 탭 */}
+                  {groupTab === "active" && (
+                    <div className="space-y-6">
                       {isLoading ? (
                         Array.from({ length: 3 }).map((_, i) => (
                           <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
@@ -287,10 +302,12 @@ export function MyPage() {
                           </Card>
                         ))
                       )}
-                    </TabsContent>
+                    </div>
+                  )}
 
-                    {/* 종료 탭 */}
-                    <TabsContent value="ended" className="space-y-6 outline-none">
+                  {/* 종료 탭 */}
+                  {groupTab === "ended" && (
+                    <div className="space-y-6">
                       {isLoading ? (
                         Array.from({ length: 3 }).map((_, i) => (
                           <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
@@ -343,8 +360,8 @@ export function MyPage() {
                           </Card>
                         ))
                       )}
-                    </TabsContent>
-                  </Tabs>
+                    </div>
+                  )}
                 </TabsContent>
 
                 {/* Reports Tab */}
