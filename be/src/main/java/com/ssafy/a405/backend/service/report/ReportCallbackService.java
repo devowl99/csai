@@ -74,6 +74,8 @@ public class ReportCallbackService {
                 .feedback(request.feedback())
                 .sentiment(request.sentiment())
                 .intention(request.intention())
+                .pause(request.pause())
+                .silence(request.silence())
                 .build();
 
         reportChunkRepository.save(chunk);

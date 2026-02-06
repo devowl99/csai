@@ -24,5 +24,7 @@ WORKDIR /app
 # 빌드 스테이지에서 생성된 jar 파일만 가져오기
 COPY --from=build /app/build/libs/*.jar app.jar
 
+#ENV SPRING_APPLICATION_JSON='{"server.forward-headers-strategy":"native"}'
+
 EXPOSE 8080
 ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "-jar", "app.jar"]

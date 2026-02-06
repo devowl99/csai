@@ -76,9 +76,9 @@ export function NotificationItem({
         <X className="size-3" />
       </Button>
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 items-start">
         {/* Icon */}
-        <div className={cn("p-2 rounded-full flex-shrink-0", colorClass)}>
+        <div className={cn("w-9 h-9 p-2 rounded-full flex-shrink-0 flex items-center justify-center", colorClass)}>
           <Icon className="size-5" />
         </div>
 

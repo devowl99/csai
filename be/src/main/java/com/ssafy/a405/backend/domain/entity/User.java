@@ -49,7 +49,7 @@ public class User {
     private LocalDateTime deletedAt;
 
 
-    // 카카오 로그인 유저 생ㅅ어
+    // 카카오 로그인 유저 생성
     public static User createKakaoUser(Long kakaoId, String nickname) {
         User u = User.builder()
                 .email(kakaoId+"") // String으로 변환

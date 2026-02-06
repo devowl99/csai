@@ -15,6 +15,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "김철수",
+        createdById: 1,
         createdAt: "2시간 전",
         status: "recruiting",
         hasActiveSession: true,
@@ -29,6 +30,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "이영희",
+        createdById: 2,
         createdAt: "5시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -41,6 +43,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 4,
         maxMembers: 4,
         createdBy: "박민수",
+        createdById: 3,
         createdAt: "1일 전",
         status: "full",
         hasActiveSession: false,
@@ -53,6 +56,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "최지훈",
+        createdById: 4,
         createdAt: "3시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -65,6 +69,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 2,
         maxMembers: 3,
         createdBy: "정수진",
+        createdById: 5,
         createdAt: "6시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -77,6 +82,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 1,
         maxMembers: 4,
         createdBy: "강민지",
+        createdById: 6,
         createdAt: "1시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -114,7 +120,7 @@ export const groupService = {
             });
         }
 
-        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups');
+        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups?page=0&size=1000');
 
         // Handle paginated response (Spring Page<T>)
         let summaries: import('@/types/backend').GroupSummaryResponse[] = [];
@@ -133,6 +139,7 @@ export const groupService = {
             currentMembers: summary.currentMemberCount,
             maxMembers: summary.maxMemberCount,
             createdBy: summary.leaderName,
+            createdById: summary.leaderId,
             createdAt: '', // 백엔드에서 제공하지 않음
             status: summary.recruiting ? 'recruiting' : 'full',
             hasActiveSession: false // 백엔드에서 제공하지 않음
@@ -268,36 +275,37 @@ export const groupService = {
      * @throws {ApiError} 조회 실패 시
      */
     async getGroupPreview(): Promise<Group[]> {
-    if (config.features.useMockData) {
-        return new Promise((resolve) => {
-            setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
-        });
-    }
+        if (config.features.useMockData) {
+            return new Promise((resolve) => {
+                setTimeout(() => resolve(MOCK_GROUPS.slice(0, 6)), 500);
+            });
+        }
 
-    // [수정] 백엔드 응답 타입을 명시적으로 지정하여 매핑 진행
-    const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups/preview');
+        // [수정] 백엔드 응답 타입을 명시적으로 지정하여 매핑 진행
+        const response = await apiGet<import('@/types/backend').GroupSummaryResponse[] | { content: import('@/types/backend').GroupSummaryResponse[] }>('/api/groups/preview');
 
-    let summaries: import('@/types/backend').GroupSummaryResponse[] = [];
-    if ('content' in response && Array.isArray(response.content)) {
-        summaries = response.content;
-    } else if (Array.isArray(response)) {
-        summaries = response;
-    }
+        let summaries: import('@/types/backend').GroupSummaryResponse[] = [];
+        if ('content' in response && Array.isArray(response.content)) {
+            summaries = response.content;
+        } else if (Array.isArray(response)) {
+            summaries = response;
+        }
 
-    // [핵심] 백엔드 응답(groupId)을 프론트엔드 Group 타입(id)으로 반드시 변환해야 합니다.
-    return summaries.map(summary => ({
-        id: String(summary.groupId), // 이 매핑이 없어서 undefined가 떴던 것입니다.
-        title: summary.title,
-        description: summary.description,
-        categories: summary.jobTags || [],
-        currentMembers: summary.currentMemberCount,
-        maxMembers: summary.maxMemberCount,
-        createdBy: summary.leaderName,
-        createdAt: '', 
-        status: summary.recruiting ? 'recruiting' : 'full',
-        hasActiveSession: false
-    }));
-},
+        // [핵심] 백엔드 응답(groupId)을 프론트엔드 Group 타입(id)으로 반드시 변환해야 합니다.
+        return summaries.map(summary => ({
+            id: String(summary.groupId), // 이 매핑이 없어서 undefined가 떴던 것입니다.
+            title: summary.title,
+            description: summary.description,
+            categories: summary.jobTags || [],
+            currentMembers: summary.currentMemberCount,
+            maxMembers: summary.maxMemberCount,
+            createdBy: summary.leaderName,
+            createdById: summary.leaderId,
+            createdAt: '',
+            status: summary.recruiting ? 'recruiting' : 'full',
+            hasActiveSession: false
+        }));
+    },
 
     /**
      * 그룹 삭제 (리더 전용)
@@ -364,13 +372,17 @@ export const groupService = {
             reports: response.content.map(r => ({
                 id: String(r.reportId),
                 title: r.title,
-                sessionDate: new Date(r.date).toLocaleString('ko-KR', {
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                }),
+                sessionDate: (() => {
+                    const dateStr = r.date;
+                    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                    return new Date(normalizedDate).toLocaleString('ko-KR', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                })(),
                 duration: `${r.durationMinutes}분`
             })),
             totalCount: response.totalElements
@@ -400,6 +412,17 @@ export const groupService = {
     },
 
     /**
+     * 내가 가입 신청한 그룹 목록 조회 (PENDING 상태)
+     * @returns 가입 신청 대기 중인 그룹 목록
+     */
+    async getMyJoinRequests(): Promise<import('@/types/backend').MyJoinRequestResponse[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => setTimeout(() => resolve([]), 500));
+        }
+        return apiGet<import('@/types/backend').MyJoinRequestResponse[]>('/api/users/me/join-requests');
+    },
+
+    /**
      * 내가 참여한 그룹 목록 조회
      * Mock 모드: MOCK_GROUPS 중 내가 참여한 것(로직상 구현)
      * @returns 참여 중인 그룹 목록
@@ -419,31 +442,54 @@ export const groupService = {
             });
         }
 
-        // 실제 API: /api/groups/my
-        // QA 수정: MyGroupResponse 타입 사용 (groupName, groupId)
-        const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/groups/my');
+        // 실제 API: /api/users/me/groups
+        // MyGroupResponse 타입 사용 (hasActiveSession, deletedAt, isLeader, jobTags, maxMembers 포함)
+        const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/users/me/groups');
+
+        // 백엔드 원본 응답 확인
+        console.log('[groupService] 백엔드 원본 응답:', response);
 
         // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
-        return response.map(group => ({
-            id: String(group.groupId),
-            title: group.groupName || (group as any).title || '제목 없음', // groupName -> title 매핑 (fallback 추가)
-            description: group.description,
-            categories: group.tags || [], // tags -> categories
-            currentMembers: group.currentMemberCount,
-            maxMembers: group.maxMembers,
-            createdBy: group.leaderName,
-            createdAt: (() => {
+        // 백엔드 실제 필드: groupId, title, description, createdAt, deletedAt, memberCount, maxMembers, isLeader, hasActiveSession, jobTags
+        return response.map(group => {
+            // createdAt 파싱
+            const createdAt = (() => {
                 const date = group.createdAt;
-                if (!date) return new Date().toISOString(); // 날짜 없으면 현재 시간
+                if (!date) return new Date().toISOString();
                 if (Array.isArray(date)) {
-                    // Java LocalDateTime array [year, month, day, hour, minute, second]
                     const [year, month, day, hour = 0, minute = 0, second = 0] = date;
-                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
+                    // 백엔드 배열 데이터를 UTC로 취급하여 ISO 스트림 생성
+                    return new Date(Date.UTC(year, month - 1, day, hour, minute, second)).toISOString();
                 }
-                return date;
-            })(),
-            status: group.recruiting ? 'recruiting' : 'full', // 기본 매핑, MyPage에서 로직 재처리 가능
-            hasActiveSession: false
-        }));
+                return typeof date === 'string' ? (date.endsWith('Z') ? date : `${date}Z`) : new Date().toISOString();
+            })();
+
+            // deletedAt 파싱
+            const deletedAt = (() => {
+                if (!group.deletedAt) return null;
+                if (Array.isArray(group.deletedAt)) {
+                    const [year, month, day, hour = 0, minute = 0, second = 0] = group.deletedAt;
+                    // 백엔드 배열 데이터를 UTC로 취급하여 ISO 스트림 생성
+                    return new Date(Date.UTC(year, month - 1, day, hour, minute, second)).toISOString();
+                }
+                return typeof group.deletedAt === 'string' ? (group.deletedAt.endsWith('Z') ? group.deletedAt : `${group.deletedAt}Z`) : null;
+            })();
+
+            return {
+                id: String(group.groupId),
+                title: group.title || '제목 없음',
+                description: group.description || '',
+                categories: group.jobTags || [], // jobTags -> categories 매핑
+                currentMembers: group.memberCount || 0,
+                maxMembers: group.maxMembers || 0, // 백엔드에서 제공
+                createdBy: group.isLeader ? 'leader' : 'member', // isLeader 기반으로 임시 설정 (MyPage에서 role로 변환됨)
+                createdById: 0, // MyGroupResponse에서 제공되지 않음
+                createdAt: createdAt,
+                status: (group.memberCount >= group.maxMembers) ? 'full' as const : 'recruiting' as const,
+                hasActiveSession: group.hasActiveSession ?? false,
+                deletedAt: deletedAt,
+                isLeader: group.isLeader // 추가: MyPage에서 직접 사용 가능
+            };
+        });
     }
 };

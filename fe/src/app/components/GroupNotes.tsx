@@ -41,19 +41,25 @@ export function GroupNotes({ groupId }: GroupNotesProps) {
       const response = await memoService.getMemos(groupId, 0, 50);
 
       // Backend Memo를 Frontend GroupNote로 변환
-      const mappedNotes: GroupNote[] = response.memos.map((memo: Memo) => ({
-        id: String(memo.memoId),
-        content: memo.content,
-        authorId: String(memo.authorId),
-        authorName: memo.authorNickname,
-        createdAt: new Date(memo.createdAt).toLocaleString("ko-KR", {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      }));
+      const mappedNotes: GroupNote[] = response.memos.map((memo: Memo) => {
+        const dateStr = memo.createdAt;
+        // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+        const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+
+        return {
+          id: String(memo.memoId),
+          content: memo.content,
+          authorId: String(memo.authorId),
+          authorName: memo.authorNickname,
+          createdAt: new Date(normalizedDate).toLocaleString("ko-KR", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        };
+      });
 
       setNotes(mappedNotes);
     } catch (error) {
@@ -169,7 +175,7 @@ export function GroupNotes({ groupId }: GroupNotesProps) {
           <div className="text-center py-8 text-gray-500">
             <StickyNote className="size-12 mx-auto mb-3 text-gray-300" />
             <p className="text-sm">아직 작성된 메모가 없습니다</p>
-            <p className="text-xs">면접 준비 내용을 메모로 남겨보세요</p>
+            <p className="text-xs">공유할 내용을 메모로 남겨보세요</p>
           </div>
         ) : (
           notes.map((note) => (

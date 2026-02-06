@@ -19,6 +19,11 @@ export function Header() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const { navigateTo } = useNavigation();
 
+  const handleLogoClick = () => {
+    // 홈으로 이동하면서 페이지를 아예 새로 고칩니다.
+    window.location.assign("/"); 
+  };
+
   const handleLogout = async () => {
     if (confirm("로그아웃 하시겠습니까?")) {
       await logout();
@@ -52,37 +57,37 @@ export function Header() {
     <>
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
         {/* [변경 포인트] max-w-6xl로 너비를 확장하여 여유를 적절히 줄였습니다. */}
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between relative">
           <button
-            onClick={() => navigateTo("home")}
-            className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+            onClick={handleLogoClick}
+            className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer"
           >
             <Logo className="h-10 w-auto" />
           </button>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-12">
+          <nav className="hidden md:flex items-center gap-12 md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2">
             <button
               onClick={() => navigateTo("home")}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px] cursor-pointer"
             >
               홈
             </button>
             <button
               onClick={() => navigateTo("lobby")}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px] cursor-pointer"
             >
               스터디 찾기
             </button>
             <button
               onClick={handleRecruitCalendarClick}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px] cursor-pointer"
             >
               채용달력
             </button>
             <button
               onClick={handleMyPageClick}
-              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px]"
+              className="text-gray-600 hover:text-gray-900 transition-colors font-bold text-[15px] cursor-pointer"
             >
               마이페이지
             </button>

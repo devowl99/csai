@@ -54,4 +54,12 @@ public class ReportChunk {
     @Lob
     @Column(name = "intention", columnDefinition = "TEXT") // 의도분석
     private String intention;
+
+    @Lob
+    @Column(name = "pause", columnDefinition = "TEXT") // 멈춤횟수
+    private String pause;
+
+    @Lob
+    @Column(name = "silence", columnDefinition = "TEXT") // 정적비율
+    private String silence;
 }

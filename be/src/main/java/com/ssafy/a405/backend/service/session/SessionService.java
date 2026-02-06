@@ -10,6 +10,7 @@ import com.ssafy.a405.backend.dto.response.session.StartSessionResponse;
 import com.ssafy.a405.backend.repository.VideoSessionRepository;
 import com.ssafy.a405.backend.repository.StudyGroupRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
+import com.ssafy.a405.backend.repository.SessionParticipantStatusRepository;
 import com.ssafy.a405.backend.dto.response.chat.SystemMessage;
 import com.ssafy.a405.backend.service.chat.ChatRoomService;
 import com.ssafy.a405.backend.service.group.GroupAuthorizationService;
@@ -34,6 +35,7 @@ public class SessionService {
     private final GroupAuthorizationService groupAuthorizationService;
     private final ChatRoomService chatRoomService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final SessionParticipantStatusRepository participantStatusRepository;
 
     /**
      * 세션 시작
@@ -104,12 +106,16 @@ public class SessionService {
         // 3. 호스트 정보 조회 (LAZY 로딩)
         User host = activeSession.getHost();
 
+        // 4. 참가자 수 조회
+        long participantCount = participantStatusRepository.countBySession_Id(activeSession.getId());
+
         return ActiveSessionResponse.of(
                 activeSession.getId(),
                 activeSession.getSessionStatus(),
                 activeSession.getStartTime(),
                 host.getId(),
-                host.getNickname()
+                host.getNickname(),
+                participantCount
         );
     }
 

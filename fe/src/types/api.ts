@@ -80,11 +80,14 @@ export interface Group {
     currentMembers: number;
     maxMembers: number;
     createdBy: string;
+    createdById: number;
     createdAt: string;
     status: "recruiting" | "full" | "in-progress";
     hasActiveSession?: boolean;
+    deletedAt?: string | null; // 그룹 삭제 시간 (null이면 삭제되지 않음)
     sessionStartedAt?: string;
     activeParticipants?: number;
+    isLeader?: boolean; // 그룹장 여부 (MyPage에서 사용)
 }
 
 export interface GetGroupsResponse {
@@ -211,6 +214,8 @@ export interface ReportChunk {
     summary?: string;         // 답변 요약
     intent?: string;          // 질문과 답변의 의도 (BE: intention)
     emotionScores?: number[]; // 감정 분석 점수 배열 (BE: sentiment, -1~1 범위)
+    pause?: string;           // 정적 구간 발생 횟수 및 피드백
+    silence?: string;         // 전체 발화 중 침묵 비율 및 피드백
 }
 
 export interface ReportDetail {

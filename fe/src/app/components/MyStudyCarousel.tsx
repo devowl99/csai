@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Plus, Users, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Users, User, ArrowRight } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Card } from "@/app/components/ui/card";
+import { Badge } from "@/app/components/ui/badge";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { Group } from "@/types/api";
@@ -14,13 +15,18 @@ export function MyStudyCarousel() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { navigateTo, setSelectedGroupId } = useNavigation();
 
-  // 내가 참여한 그룹 데이터 로드
+  // 내가 참여한 그룹 데이터 로드 (운영중인 스터디만)
   useEffect(() => {
     const loadMyGroups = async () => {
       setIsLoading(true);
       try {
         const groups = await groupService.getUserGroups();
-        setMyGroups(groups);
+        // 종료된 스터디 제외: deletedAt이 null인 것만 표시
+        const activeGroups = groups.filter(group => {
+          const isDeleted = group.deletedAt !== null && group.deletedAt !== undefined && group.deletedAt !== '';
+          return !isDeleted;
+        });
+        setMyGroups(activeGroups);
       } catch (error) {
         console.error("Failed to load my groups:", error);
         setMyGroups([]);
@@ -66,7 +72,7 @@ export function MyStudyCarousel() {
     return (
       <section className="py-12 bg-white">
         <div className="max-w-6xl mx-auto px-6">
-          <h2 className="text-2xl font-black text-gray-900 tracking-tight mb-8">내 스터디</h2>
+          <h2 className="text-3xl font-black text-gray-900 tracking-tight mb-8">내 스터디</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-[300px] bg-gray-100 animate-pulse rounded-2xl"></div>
@@ -82,7 +88,7 @@ export function MyStudyCarousel() {
       {/* [변경 포인트] max-w-6xl 적용 */}
       <div className="max-w-6xl mx-auto px-6">
         <div className="flex items-center justify-between mb-8">
-          <h2 className="text-2xl font-black text-gray-900 tracking-tight">내 스터디</h2>
+          <h2 className="text-3xl font-black text-gray-900 tracking-tight">내 스터디</h2>
 
           <div className="flex items-center gap-2">
             <button
@@ -108,64 +114,54 @@ export function MyStudyCarousel() {
           {visibleSlots.map((group, index) => (
             <div key={group?.id || `empty-${index}`} className="h-full">
               {group ? (
-                <Card className="p-7 hover:shadow-xl transition-all duration-300 h-full flex flex-col border-gray-100">
-                  <div className="flex-1">
-                    <div className="mb-5">
-                      <div className="flex flex-wrap gap-2 mb-4">
-                        {group.categories.slice(0, 2).map((category, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-block px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold"
-                          >
-                            {category}
-                          </span>
-                        ))}
-                      </div>
-                      <h3 className="font-black text-xl text-gray-900 mb-3 leading-snug">
-                        {group.title}
-                      </h3>
+                <Card className="p-6 hover:shadow-xl transition-all duration-300 flex flex-col group h-full">
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
+                      <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
                     </div>
-
-                    <div className="space-y-2 mb-6">
-                      <div className="flex items-center gap-2 text-sm text-gray-600 font-medium">
-                        <Users className="size-4 text-gray-400" />
-                        <span>{group.currentMembers}/{group.maxMembers}명 참여 중</span>
-                      </div>
+                    <div className="flex-shrink-0 flex flex-row gap-2">
+                      {group.isLeader && (
+                        <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>
+                      )}
+                      {group.hasActiveSession && (
+                        <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>
+                      )}
                     </div>
-
-                    {group.hasActiveSession ? (
-                      <div className="bg-green-50 border border-green-100 rounded-xl p-4 mb-6">
-                        <div className="flex items-center gap-2">
-                          <div className="relative flex items-center">
-                            <Video className="size-4 text-green-600" />
-                            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
-                            </span>
-                          </div>
-                          <p className="text-sm text-green-700 font-bold">
-                            화상 스터디 진행 중
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 mb-6">
-                        <div className="flex items-center gap-2 text-gray-500">
-                          <Video className="size-4" />
-                          <p className="text-sm font-semibold">
-                            세션 대기 중
-                          </p>
-                        </div>
-                      </div>
-                    )}
                   </div>
 
-                  <Button
-                    className="w-full mt-auto font-bold h-11"
-                    onClick={() => handleGoToGroup(group.id)}
-                  >
-                    {"그룹 바로가기" /*group.hasActiveSession ? "세션 입장하기" : "세션 준비하기"*/}
-                  </Button>
+                  {/* 카테고리 */}
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {(group.categories || []).map((category) => (
+                      <Badge key={category} variant="outline" className="text-xs whitespace-nowrap">
+                        {category}
+                      </Badge>
+                    ))}
+                  </div>
+
+                  {/* 하단 정보 */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t mt-auto">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
+                      {/* 참여자 인원수 표시부 */}
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <Users className="size-4 text-blue-500 flex-shrink-0" />
+                        <span className="font-semibold text-gray-700">
+                          {group.currentMembers}
+                          <span className="text-gray-400 font-normal mx-0.5">/</span>
+                          {group.maxMembers}명
+                        </span>
+                      </div>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      onClick={() => handleGoToGroup(group.id)}
+                      className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all cursor-pointer hover:scale-105 active:scale-95"
+                    >
+                      <ArrowRight className="size-4" />
+                      바로가기
+                    </Button>
+                  </div>
                 </Card>
               ) : (
                 <Card

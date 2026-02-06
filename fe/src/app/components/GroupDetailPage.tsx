@@ -28,7 +28,9 @@ export function GroupDetailPage() {
   const formatDate = (dateString: string | undefined) => {
     if (!dateString) return '-';
     try {
-      return new Date(dateString).toLocaleDateString('ko-KR', {
+      // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+      const normalizedDate = (dateString && !dateString.endsWith('Z')) ? `${dateString}Z` : dateString;
+      return new Date(normalizedDate).toLocaleDateString('ko-KR', {
         year: 'numeric',
         month: '2-digit',
         day: '2-digit'
@@ -92,7 +94,7 @@ export function GroupDetailPage() {
     try {
       await groupService.deleteGroup(group.id);
       alert("그룹이 삭제되었습니다.");
-      navigateTo("lobby");
+      navigateTo("mypage"); // MyPage로 이동하여 삭제된 그룹이 "종료" 탭에 표시되도록
     } catch (error) {
       console.error("Failed to delete group: ", error);
       alert("그룹 삭제에 실패했습니다.");
@@ -265,9 +267,8 @@ export function GroupDetailPage() {
                 <div className="flex flex-wrap items-center gap-3 mb-4">
                   <h1 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{group.title}</h1>
                   {activeSession && (
-                    <Badge className="bg-green-100 text-green-700 border-green-200 gap-1.5 px-3 py-1.5 font-bold rounded-lg">
-                      <Radio className="size-3.5 animate-pulse" />
-                      실시간 세션 진행 중
+                    <Badge className="bg-red-500 text-white border-none gap-1.5 px-3 py-1.5 font-bold rounded-lg animate-pulse">
+                      Live
                     </Badge>
                   )}
                 </div>
@@ -284,22 +285,26 @@ export function GroupDetailPage() {
               <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
                 {activeSession ? (
                   <>
-                    <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
+                    <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 px-12 rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
                       <Video className="size-5" />
-                      세션 즉시 참여
+                      화상 스터디 참여
                     </Button>
-                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 rounded-xl border border-green-100">
-                      <p>{activeSession.startTime ? new Date(activeSession.startTime).toLocaleTimeString() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
+                    <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 h-10 px-6 rounded-xl border border-green-100 flex items-center justify-center">
+                      <p>{activeSession.startTime ? (() => {
+                        const dateStr = activeSession.startTime;
+                        const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                        return new Date(normalizedDate).toLocaleTimeString();
+                      })() : ''} · {activeSession.hostNickname}님</p>
                     </div>
                   </>
                 ) : (
                   <>
-                    <Button size="lg" className="gap-2 h-14 px-8 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
+                    <Button size="lg" className="gap-2 h-14 px-12 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
                       <Video className="size-5" />
                       화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
-                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
+                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
                         <Crown className="size-5" />
                         AI 주제/질문 생성 요청
                       </Button>

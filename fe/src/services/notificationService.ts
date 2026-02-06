@@ -41,9 +41,13 @@ function mapToFrontendNotification(item: import('@/types/backend').NotificationR
             break;
     }
 
-    // 2. Format Timestamp (Simple relative time or iso string)
-    // Backend sends ISO string probably.
-    const timestamp = item.createdAt ? new Date(item.createdAt).toLocaleString('ko-KR', {
+    // 2. 타임스탬프 포맷팅 (ISO 문자열을 읽기 쉬운 형식으로 변환)
+    // 백엔드에서 'Z' 없이 ISO 문자열을 보낼 경우를 처리합니다.
+    // 'Z'를 추가하면 브라우저가 이를 UTC로 인식하여 한국 시간(KST, +9시간)으로 자동 변환합니다.
+    const dateStr = item.createdAt;
+    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+
+    const timestamp = normalizedDate ? new Date(normalizedDate).toLocaleString('ko-KR', {
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -78,31 +82,61 @@ export const notificationService = {
      * @returns cleanup function (연결 종료)
      */
     subscribeSSE(userId: number, onMessage: (noti: Notification) => void): () => void {
-        const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
-        console.log(`[Notification] Subscribing SSE: ${url}`);
+        let eventSource: EventSource | null = null;
+        let isClosing = false;
+        let reconnectTimeout: NodeJS.Timeout | null = null;
 
-        const eventSource = new EventSource(url);
+        const connect = () => {
+            if (isClosing) return;
 
-        eventSource.addEventListener("notification", (event) => {
-            try {
-                const data = JSON.parse(event.data);
-                console.log("[Notification] SSE Received:", data);
-                const noti = mapToFrontendNotification(data);
-                onMessage(noti);
-            } catch (e) {
-                console.error("[Notification] SSE Parse Error:", e);
-            }
-        });
+            const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
+            console.log(`[Notification] SSE Connecting...: ${url}`);
 
-        eventSource.onerror = (err) => {
-            console.error("[Notification] SSE Error:", err);
-            eventSource.close();
+            eventSource = new EventSource(url, { withCredentials: true });
+
+            eventSource.onopen = () => {
+                console.log("[Notification] SSE Connection opened");
+            };
+
+            eventSource.addEventListener("notification", (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log("[Notification] SSE Message received:", data);
+                    const noti = mapToFrontendNotification(data);
+                    onMessage(noti);
+                } catch (e) {
+                    console.error("[Notification] SSE JSON parsing failed:", e);
+                }
+            });
+
+            eventSource.onerror = (err) => {
+                console.error("[Notification] SSE Connection error:", err);
+                if (eventSource) {
+                    eventSource.close();
+                    eventSource = null;
+                }
+
+                // 에러 발생 시 5초 후 재연결 시도 (비정상 종료 시 자동 복구)
+                if (!isClosing) {
+                    console.log("[Notification] Scheduling SSE reconnection in 5s...");
+                    reconnectTimeout = setTimeout(connect, 5000);
+                }
+            };
         };
 
-        // Return cleanup function
+        connect();
+
+        // Return cleanup function to be called on component unmount
         return () => {
-            console.log("[Notification] Closing SSE");
-            eventSource.close();
+            console.log("[Notification] Terminating SSE connection");
+            isClosing = true;
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+            }
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
         };
     },
 

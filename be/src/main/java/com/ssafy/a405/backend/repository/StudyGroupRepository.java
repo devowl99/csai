@@ -19,4 +19,7 @@ public interface StudyGroupRepository extends JpaRepository<StudyGroup, Long>, S
 
     // 그룹이 존재하고 삭제되지 않았는지 확인
     boolean existsByIdAndDeletedAtIsNull(Long groupId);
+
+    // 그룹명으로 그룹 찾기
+    Optional<StudyGroup> findByTitle(String title);
 }

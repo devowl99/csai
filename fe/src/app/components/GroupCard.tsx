@@ -14,25 +14,23 @@ interface GroupCardProps {
   onJoinRequest: (groupId: string, groupTitle: string) => void;
   isLoggedIn: boolean;
   onLoginRequired?: () => void;
+  isPending?: boolean; // 참여 신청 대기 중인지 여부
 }
 
-export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
+export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired, isPending = false }: GroupCardProps) {
 
-  const getStatusBadge = () => {
-    switch (group.status) {
-      case "recruiting":
-        return <Badge className="bg-green-500">모집 중</Badge>;
-      case "full":
-        return <Badge variant="secondary">모집 완료</Badge>;
-      case "in-progress":
-        return <Badge className="bg-blue-500">진행 중</Badge>;
-      default:
-        // 세션 진행 중이면 추가 배지 표시 (status와 별개로 처리 가능하지만 여기서는 상태 뱃지로 통합)
-        if (group.hasActiveSession) {
-          return <Badge className="bg-green-500 animate-pulse">Live 세션</Badge>;
-        }
-        return null;
-    }
+  // 그룹장 배지와 Live 배지만 표시
+  const getStatusBadges = () => {
+    return (
+      <div className="flex-shrink-0 flex flex-col gap-2">
+        {group.isLeader && (
+          <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>
+        )}
+        {group.hasActiveSession && (
+          <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>
+        )}
+      </div>
+    );
   };
 
   const isFull = group.currentMembers >= group.maxMembers;
@@ -77,9 +75,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
           <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
           <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
         </div>
-        <div className="flex-shrink-0">
-          {getStatusBadge()}
-        </div>
+        {getStatusBadges()}
       </div>
 
       {/* 카테고리 */}
@@ -113,16 +109,18 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
         <Button
           size="sm"
-          disabled={isFull || isInProgress}
+          disabled={isFull || isInProgress || isPending}
           onClick={handleJoinClick}
           className={cn(
             "gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all",
             // 활성화 상태일 때만 손가락 모양 커서와 호버 효과 적용
-            isFull || isInProgress ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95"
+            isFull || isInProgress || isPending ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95",
+            // 보류 중일 때 회색 배경
+            isPending && "bg-gray-300 text-gray-600 hover:bg-gray-300"
           )}
         >
           <UserPlus className="size-4" />
-          {isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
+          {isPending ? "보류 중" : isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
         </Button>
       </div>
     </Card>

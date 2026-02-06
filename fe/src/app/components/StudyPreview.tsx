@@ -18,8 +18,10 @@ export function StudyPreview() {
   const [previewGroups, setPreviewGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 참여 중인 그룹 ID들을 저장할 Set (LobbyPage와 동일)
-  const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
+  // 가입 완료된 그룹 ID들 (필터링에서 제외용)
+  const [approvedGroupIds, setApprovedGroupIds] = useState<Set<string>>(new Set());
+  // 참여 신청한 그룹 ID들 (버튼 "보류 중" 표시용)
+  const [pendingGroupIds, setPendingGroupIds] = useState<Set<string>>(new Set());
 
   // 1. 초기 데이터 로드 (6개 미리보기 + 내 참여 정보)
   useEffect(() => {
@@ -30,10 +32,18 @@ export function StudyPreview() {
         const data = await groupService.getGroupPreview();
         setPreviewGroups(data || []);
 
-        // 로그인 상태라면 내가 가입한 그룹 정보도 가져옴 (필터링용)
+        // 로그인 상태라면 내가 가입한 그룹 정보와 참여 신청 대기 중인 그룹 정보 가져옴
         if (isLoggedIn) {
-          const myGroups = await groupService.getUserGroups();
-          setJoinedGroupIds(new Set(myGroups.map(g => String(g.id))));
+          const [myGroups, joinRequests] = await Promise.all([
+            groupService.getUserGroups(),
+            groupService.getMyJoinRequests()
+          ]);
+          setApprovedGroupIds(new Set(myGroups.map(g => String(g.id))));
+          // PENDING 상태인 그룹만 pendingGroupIds에 추가
+          const pendingIds = joinRequests
+            .filter(req => req.joinStatus === 'PENDING')
+            .map(req => String(req.groupId));
+          setPendingGroupIds(new Set(pendingIds));
         }
       } catch (error) {
         console.error("StudyPreview initialization failed:", error);
@@ -46,16 +56,17 @@ export function StudyPreview() {
 
   const ITEMS_PER_PAGE = 6;
 
-  // 2. 필터링 로직: LobbyPage와 동일하게 가입 여부 및 방장 여부 체크
+  // 2. 필터링 로직: 가입 완료된 그룹은 제외, 참여 신청한 그룹은 표시
   const filteredDisplayList = useMemo(() => {
     return previewGroups.filter(g => {
       // 내가 방장인 그룹 제외
       if (isLoggedIn && user && g.createdBy === user.nickname) return false;
-      // 이미 가입했거나 방금 신청한 그룹 제외
-      if (joinedGroupIds.has(String(g.id))) return false;
+      // 가입 완료된 그룹 제외
+      if (approvedGroupIds.has(String(g.id))) return false;
+      // 참여 신청한 그룹은 표시 (버튼만 "보류 중"으로 변경)
       return true;
     });
-  }, [previewGroups, joinedGroupIds, isLoggedIn, user]);
+  }, [previewGroups, approvedGroupIds, isLoggedIn, user]);
 
   const totalPages = Math.ceil(filteredDisplayList.length / ITEMS_PER_PAGE);
   const displayGroups = filteredDisplayList.slice(
@@ -78,8 +89,8 @@ export function StudyPreview() {
       // [핵심] 실제 API 호출 - 여기서 groupId가 정확히 넘어가야 400 에러가 안 납니다.
       await groupService.joinGroup(groupId);
       
-      // 성공 시 상태 업데이트 -> 필터링에 의해 리스트에서 즉시 사라짐
-      setJoinedGroupIds(prev => new Set(prev).add(String(groupId)));
+      // 성공 시 참여 신청 상태 업데이트 (버튼만 "보류 중"으로 변경)
+      setPendingGroupIds(prev => new Set(prev).add(String(groupId)));
       
       alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
     } catch (error: any) {
@@ -96,7 +107,7 @@ export function StudyPreview() {
 
   return (
     <>
-      <section className="py-20 bg-gray-50/50">
+      <section className="py-20 bg-white">
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
             <div>
@@ -107,7 +118,7 @@ export function StudyPreview() {
             </div>
 
             <Button
-              className="gap-2 font-bold px-6 h-12 rounded-full"
+              className="gap-2 font-bold px-9 h-12 rounded-full min-w-[160px]"
               onClick={() => navigateTo("lobby")}
             >
               전체 스터디 보기
@@ -144,6 +155,7 @@ export function StudyPreview() {
                     onJoinRequest={handleJoinRequest} // 위에서 만든 async 함수 전달
                     isLoggedIn={isLoggedIn}
                     onLoginRequired={() => setIsLoginDialogOpen(true)}
+                    isPending={pendingGroupIds.has(String(group.id))}
                   />
                 ))}
               </div>

@@ -48,6 +48,7 @@ public class SecurityConfig {
                 "https://localhost:8080",
                 "https://127.0.0.1:8000",
                 "http://localhost:3000",
+                "http://localhost:5173", "https://localhost:5173", // 로컬용
                 "http://i14a405.p.ssafy.io",
                 "https://i14a405.p.ssafy.io",
                 "https://video-conference-test.duckdns.org",
@@ -79,12 +80,13 @@ public class SecurityConfig {
                         .requestMatchers("/*.html", "/*.css", "/*.js", "/*.png", "/*.jpg", "/*.gif", "/*.ico").permitAll() // Static 리소스 허용
                         .requestMatchers("/ws/chat/**").authenticated() // WebSocket 연결은 인증 필요
                         .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
+                        .requestMatchers("/internal/reports/callback/chunks").permitAll()
                         .anyRequest().authenticated() // 나머지는 인증 필요
-                )
-                // OAuth2 로그인 활성화
-                .oauth2Login(oauth -> oauth
-                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
-                        .successHandler(oAuth2SuccessHandler));
+                );
+//                // OAuth2 로그인 활성화
+//                .oauth2Login(oauth -> oauth
+//                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+//                        .successHandler(oAuth2SuccessHandler));
 
         return http.build();
     }
