@@ -82,11 +82,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/video/**").authenticated() // 화상회의 API 인증 필요
                         .requestMatchers("/internal/reports/callback/chunks").permitAll()
                         .anyRequest().authenticated() // 나머지는 인증 필요
-                )
-                // OAuth2 로그인 활성화
-                .oauth2Login(oauth -> oauth
-                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
-                        .successHandler(oAuth2SuccessHandler));
+                );
+//                // OAuth2 로그인 활성화
+//                .oauth2Login(oauth -> oauth
+//                        .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+//                        .successHandler(oAuth2SuccessHandler));
 
         return http.build();
     }
