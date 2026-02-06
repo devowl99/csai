@@ -14,9 +14,10 @@ interface GroupCardProps {
   onJoinRequest: (groupId: string, groupTitle: string) => void;
   isLoggedIn: boolean;
   onLoginRequired?: () => void;
+  isPending?: boolean; // 참여 신청 대기 중인지 여부
 }
 
-export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
+export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired, isPending = false }: GroupCardProps) {
 
   // 그룹장 배지와 Live 배지만 표시
   const getStatusBadges = () => {
@@ -108,16 +109,18 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
         <Button
           size="sm"
-          disabled={isFull || isInProgress}
+          disabled={isFull || isInProgress || isPending}
           onClick={handleJoinClick}
           className={cn(
             "gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all",
             // 활성화 상태일 때만 손가락 모양 커서와 호버 효과 적용
-            isFull || isInProgress ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95"
+            isFull || isInProgress || isPending ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95",
+            // 보류 중일 때 회색 배경
+            isPending && "bg-gray-300 text-gray-600 hover:bg-gray-300"
           )}
         >
           <UserPlus className="size-4" />
-          {isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
+          {isPending ? "보류 중" : isFull ? "모집 완료" : isInProgress ? "진행 중" : "참여 신청"}
         </Button>
       </div>
     </Card>
