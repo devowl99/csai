@@ -294,7 +294,7 @@ export function GroupDetailPage() {
                         const dateStr = activeSession.startTime;
                         const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
                         return new Date(normalizedDate).toLocaleTimeString();
-                      })() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
+                      })() : ''} {activeSession.hostNickname}님 시작</p>
                     </div>
                   </>
                 ) : (
