@@ -28,7 +28,9 @@ export function GroupDetailPage() {
   const formatDate = (dateString: string | undefined) => {
     if (!dateString) return '-';
     try {
-      return new Date(dateString).toLocaleDateString('ko-KR', {
+      // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+      const normalizedDate = (dateString && !dateString.endsWith('Z')) ? `${dateString}Z` : dateString;
+      return new Date(normalizedDate).toLocaleDateString('ko-KR', {
         year: 'numeric',
         month: '2-digit',
         day: '2-digit'
@@ -288,7 +290,11 @@ export function GroupDetailPage() {
                       화상 스터디 참여
                     </Button>
                     <div className="text-center text-sm text-gray-500 font-bold bg-green-50/50 py-2 px-6 rounded-xl border border-green-100">
-                      <p>{activeSession.startTime ? new Date(activeSession.startTime).toLocaleTimeString() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
+                      <p>{activeSession.startTime ? (() => {
+                        const dateStr = activeSession.startTime;
+                        const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                        return new Date(normalizedDate).toLocaleTimeString();
+                      })() : ''} 시작 · {activeSession.hostNickname}님 진행 중</p>
                     </div>
                   </>
                 ) : (
