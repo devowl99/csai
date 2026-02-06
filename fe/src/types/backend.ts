@@ -10,6 +10,13 @@ export interface MyGroupResponse {
     isLeader: boolean; // 그룹장 여부
     hasActiveSession: boolean; // 활성 세션 여부 (READY, LIVE 상태)
     jobTags: string[]; // 직무 태그 목록
+    tags: string[]; // jobTags or tags
+    maxMembers: number;
+    currentMemberCount: number;
+    recruiting: boolean;
+    leaderName: string; // or leaderNickname
+    leaderId: number;
+    createdAt: string;
 }
 
 export interface GroupSummaryResponse {
@@ -17,6 +24,7 @@ export interface GroupSummaryResponse {
     title: string;
     description: string;
     leaderName: string;
+    leaderId: number;
     currentMemberCount: number;
     maxMemberCount: number;
     recruiting: boolean;

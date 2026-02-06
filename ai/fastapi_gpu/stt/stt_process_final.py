@@ -15,7 +15,7 @@ from gpu_lock import GPU_SEMA
 # =========================
 # VAD metrics config
 # =========================
-PAUSE_MIN_S = 1.5  # "n초 이상의 정적"에서 n (원하면 0.8~1.5 조절)
+PAUSE_MIN_S = 1.0  # "n초 이상의 정적"에서 n (원하면 0.8~1.5 조절)
 
 
 def decode_webm_to_pcm16(webm_bytes: bytes, sample_rate: int) -> bytes:
@@ -88,6 +88,7 @@ def stt_processing_thread(
                                 min_silence_duration_ms=250,        # end 판정에 필요한 최소 무음
                                 speech_pad_ms=120,                  # 경계부 패딩(너무 크면 silence가 줄어듦)
                             ),
+                "vad_buf": np.zeros((0,), dtype=np.float32),
                 "t_sec": 0.0,        # total processed audio seconds (for this order)
                 "open_start": None,  # current speech segment start time (sec) if open
                 "segments": [],      # list[(start_sec, end_sec)]
@@ -113,6 +114,8 @@ def stt_processing_thread(
         st["t_sec"] = 0.0
         st["open_start"] = None
         st["segments"] = []
+        st["silence_run_ms"] = 0.0
+        st["vad_buf"] = np.zeros((0,), dtype=np.float32)
 
     def emit_transcript(text: str, order: Optional[int]):
         nonlocal last_emit_ts
@@ -145,46 +148,59 @@ def stt_processing_thread(
         st = _get_state(order)
         vad_iter: VADIterator = st["vad_iter"]
 
+        # 시간 누적(전체 chunk 길이는 누적해도 됨)
         dur = float(len(audio)) / float(sample_rate)
         st["t_sec"] = float(st["t_sec"]) + dur
 
-        # -----------------------------
-        # ✅ 1) RMS 기반 무음 누적 (강제 end 안전장치)
-        # -----------------------------
+        # RMS 강제 end용 무음 누적(전체 chunk 기준)
         dur_ms = dur * 1000.0
         rms = float(np.sqrt(np.mean(audio * audio) + 1e-12))
-
         if rms < RMS_SILENCE_TH:
             st["silence_run_ms"] = float(st.get("silence_run_ms", 0.0)) + dur_ms
         else:
             st["silence_run_ms"] = 0.0
 
-        # -----------------------------
-        # ✅ 2) Silero VAD 이벤트 처리
-        # -----------------------------
-        try:
-            ev = vad_iter(audio, return_seconds=True)
-        except Exception:
-            ev = None
+        # ✅ 핵심: Silero는 512(16k)/256(8k) 샘플만 받는다
+        frame = 512 if sample_rate == 16000 else 256
 
-        if ev:
-            if "start" in ev:
-                if st["open_start"] is None:
-                    st["open_start"] = float(ev["start"])
-                    st["silence_run_ms"] = 0.0  # 발화 시작하면 무음 누적 리셋
+        # ✅ 프레임 경계 맞추기 위해 버퍼에 누적
+        buf = st.get("vad_buf")
+        if buf is None:
+            buf = np.zeros((0,), dtype=np.float32)
 
-            if "end" in ev:
-                if st["open_start"] is not None:
-                    s = float(st["open_start"])
-                    e = float(ev["end"])
-                    if e > s:
-                        st["segments"].append((s, e))
-                    st["open_start"] = None
-                    st["silence_run_ms"] = 0.0
+        buf = np.concatenate([buf, audio.astype(np.float32, copy=False)], axis=0)
 
-        # -----------------------------
-        # ✅ 3) VAD가 end를 못 내는 경우 대비: 강제 end
-        # -----------------------------
+        # ✅ 512 단위로 잘라서 순차 feed
+        i = 0
+        n = len(buf)
+        while i + frame <= n:
+            x = buf[i:i+frame]
+            i += frame
+
+            try:
+                ev = vad_iter(x, return_seconds=True)
+            except Exception:
+                ev = None
+
+            if not ev:
+                continue
+
+            if "start" in ev and st["open_start"] is None:
+                st["open_start"] = float(ev["start"])
+                st["silence_run_ms"] = 0.0
+
+            if "end" in ev and st["open_start"] is not None:
+                s = float(st["open_start"])
+                e = float(ev["end"])
+                if e > s:
+                    st["segments"].append((s, e))
+                st["open_start"] = None
+                st["silence_run_ms"] = 0.0
+
+        # ✅ 남은 꼬리는 버퍼로 보관 (다음 chunk와 이어서 처리)
+        st["vad_buf"] = buf[i:]
+
+        # ✅ 강제 end (열려있는 발화 + 무음 지속)
         if st["open_start"] is not None and float(st.get("silence_run_ms", 0.0)) >= FORCE_END_MS:
             s = float(st["open_start"])
             e = float(st["t_sec"])
@@ -193,11 +209,12 @@ def stt_processing_thread(
             st["open_start"] = None
             st["silence_run_ms"] = 0.0
 
-    def _finalize_and_compute(order: int) -> Tuple[int, float]:
-        st = _get_state(order)
-        segs: List[Tuple[float, float]] = list(st["segments"])
 
-        # close open seg at end
+    def _finalize_and_compute(order: int):
+        st = _get_state(order)
+        segs = list(st["segments"])
+
+        # 열린 발화가 남아있으면 닫기(일단 유지)
         if st["open_start"] is not None:
             s = float(st["open_start"])
             e = float(st["t_sec"])
@@ -205,38 +222,59 @@ def stt_processing_thread(
                 segs.append((s, e))
             st["open_start"] = None
 
-        if not segs:
-            return 0, 0.0
+        debug = {
+            "t_sec": float(st["t_sec"]),
+            "raw_segments": [(float(s), float(e)) for s, e in segs],
+            "open_start_left": st["open_start"] is not None,
+        }
 
+        if not segs:
+            return 0, 0.0, {**debug, "reason": "no_speech_segments"}
+
+        # sort + merge
         segs.sort(key=lambda x: x[0])
-        merged: List[Tuple[float, float]] = []
+        merged = []
         for s, e in segs:
             if not merged:
-                merged.append((s, e))
-                continue
-            ps, pe = merged[-1]
-            if s <= pe:
-                merged[-1] = (ps, max(pe, e))
+                merged.append([s, e])
             else:
-                merged.append((s, e))
+                ps, pe = merged[-1]
+                if s <= pe:
+                    merged[-1][1] = max(pe, e)
+                else:
+                    merged.append([s, e])
+
+        merged = [(float(s), float(e)) for s, e in merged]
+        debug["merged_segments"] = merged
 
         first = merged[0][0]
         last = merged[-1][1]
-        total_window = max(0.0, last - first)
-        if total_window <= 1e-6:
-            return 0, 0.0
+        W = max(0.0, last - first)
+        S = sum(e - s for s, e in merged)
+        NS = max(0.0, W - S)
+        silence_ratio = (NS / W) if W > 1e-6 else 0.0
 
-        speech_time = sum((e - s) for s, e in merged)
-        non_speech_time = max(0.0, total_window - speech_time)
-        silence_ratio = non_speech_time / total_window
-
+        gaps = []
         pause_count = 0
         for i in range(len(merged) - 1):
             gap = merged[i + 1][0] - merged[i][1]
+            gaps.append(float(gap))
             if gap >= PAUSE_MIN_S:
                 pause_count += 1
 
-        return pause_count, silence_ratio
+        debug.update({
+            "first": float(first),
+            "last": float(last),
+            "window_sec": float(W),
+            "speech_sec": float(S),
+            "non_speech_sec": float(NS),
+            "silence_ratio": float(silence_ratio),
+            "gaps_sec": gaps,
+            "pause_min_s": float(PAUSE_MIN_S),
+        })
+
+        return pause_count, silence_ratio, debug
+
 
     def process_one_audio(webm: bytes):
         if not webm:
@@ -305,8 +343,19 @@ def stt_processing_thread(
 
                 # 1) VAD metric finalize + emit
                 try:
-                    pause_count, silence_ratio = _finalize_and_compute(int(order))
+                    pause_count, silence_ratio, debug = _finalize_and_compute(int(order))
+                    print(f"[VAD_PRINT_TEST] order={order} pause={pause_count} ratio={silence_ratio:.3f}", flush=True)
                     emit_vad_metrics(int(order), pause_count, silence_ratio)
+                    # print(
+                    #     f"[VAD][order={order}] "
+                    #     f"segments={debug.get('merged_segments')} | "
+                    #     f"gaps={debug.get('gaps_sec')} | "
+                    #     f"W={debug.get('window_sec'):.2f}s "
+                    #     f"S={debug.get('speech_sec'):.2f}s "
+                    #     f"NS={debug.get('non_speech_sec'):.2f}s "
+                    #     f"ratio={silence_ratio:.3f} "
+                    #     f"pause={pause_count}"
+                    # )
                 except Exception:
                     pass
 

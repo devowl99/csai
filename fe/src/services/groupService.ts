@@ -15,6 +15,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "김철수",
+        createdById: 1,
         createdAt: "2시간 전",
         status: "recruiting",
         hasActiveSession: true,
@@ -29,6 +30,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "이영희",
+        createdById: 2,
         createdAt: "5시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -41,6 +43,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 4,
         maxMembers: 4,
         createdBy: "박민수",
+        createdById: 3,
         createdAt: "1일 전",
         status: "full",
         hasActiveSession: false,
@@ -53,6 +56,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "최지훈",
+        createdById: 4,
         createdAt: "3시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -65,6 +69,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 2,
         maxMembers: 3,
         createdBy: "정수진",
+        createdById: 5,
         createdAt: "6시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -77,6 +82,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 1,
         maxMembers: 4,
         createdBy: "강민지",
+        createdById: 6,
         createdAt: "1시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -133,6 +139,7 @@ export const groupService = {
             currentMembers: summary.currentMemberCount,
             maxMembers: summary.maxMemberCount,
             createdBy: summary.leaderName,
+            createdById: summary.leaderId,
             createdAt: '', // 백엔드에서 제공하지 않음
             status: summary.recruiting ? 'recruiting' : 'full',
             hasActiveSession: false // 백엔드에서 제공하지 않음
@@ -293,7 +300,8 @@ export const groupService = {
         currentMembers: summary.currentMemberCount,
         maxMembers: summary.maxMemberCount,
         createdBy: summary.leaderName,
-        createdAt: '', 
+        createdById: summary.leaderId,
+        createdAt: '',
         status: summary.recruiting ? 'recruiting' : 'full',
         hasActiveSession: false
     }));
@@ -422,7 +430,7 @@ export const groupService = {
         // 실제 API: /api/users/me/groups
         // MyGroupResponse 타입 사용 (hasActiveSession, deletedAt, isLeader, jobTags, maxMembers 포함)
         const response = await apiGet<import('@/types/backend').MyGroupResponse[]>('/api/users/me/groups');
-        
+
         // 백엔드 원본 응답 확인
         console.log('[groupService] 백엔드 원본 응답:', response);
 
@@ -431,26 +439,25 @@ export const groupService = {
         return response.map(group => {
             // createdAt 파싱
             const createdAt = (() => {
+        return response.map(group => ({
+            id: String(group.groupId),
+            title: group.groupName || (group as any).title || '제목 없음', // groupName -> title 매핑 (fallback 추가)
+            description: group.description,
+            categories: group.tags || [], // tags -> categories
+            currentMembers: group.currentMemberCount,
+            maxMembers: group.maxMembers,
+            createdBy: group.leaderName,
+            createdById: group.leaderId,
+            createdAt: (() => {
                 const date = group.createdAt;
-                if (!date) return new Date().toISOString();
+                if (!date) return new Date().toISOString(); // 날짜 없으면 현재 시간
                 if (Array.isArray(date)) {
                     const [year, month, day, hour = 0, minute = 0, second = 0] = date;
                     return new Date(year, month - 1, day, hour, minute, second).toISOString();
                 }
                 return date;
             })();
-            
-            // deletedAt 파싱
-            const deletedAt = (() => {
-                const date = group.deletedAt;
-                if (!date) return null;
-                if (Array.isArray(date)) {
-                    const [year, month, day, hour = 0, minute = 0, second = 0] = date;
-                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
-                }
-                return date;
-            })();
-            
+
             return {
                 id: String(group.groupId),
                 title: group.title || '제목 없음',

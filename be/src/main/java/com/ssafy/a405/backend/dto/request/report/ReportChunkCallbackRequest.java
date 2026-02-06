@@ -9,6 +9,8 @@ public record ReportChunkCallbackRequest(
         String summary,
         String feedback,
         String sentiment,
-        String intention
+        String intention,
+        String pause,
+        String silence
 ) {
 }

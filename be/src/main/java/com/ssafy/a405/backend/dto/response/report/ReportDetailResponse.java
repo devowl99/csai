@@ -6,6 +6,7 @@ import java.util.List;
 public record ReportDetailResponse(
         Long reportId,
         String status,
+        String title,
         LocalDateTime createdAt,
         List<ReportChunkResponse> chunks
 ) {}

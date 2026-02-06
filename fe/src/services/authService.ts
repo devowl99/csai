@@ -106,6 +106,12 @@ export const authService = {
         }
 
         const response = await apiGet<BackendUser>('/api/auth/me');
+
+        // [BugFix] 빈 객체({})나 잘못된 응답이 올 경우 로그인 상태로 오인하는 문제 방지
+        if (!response || !response.userId) {
+            throw new Error('Invalid user data');
+        }
+
         return {
             ...response,
             id: response.userId
