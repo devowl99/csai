@@ -120,7 +120,7 @@ export function MyStudyCarousel() {
                       <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
                       <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
                     </div>
-                    <div className="flex-shrink-0 flex flex-col gap-2">
+                    <div className="flex-shrink-0 flex flex-row gap-2">
                       {group.isLeader && (
                         <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>
                       )}
