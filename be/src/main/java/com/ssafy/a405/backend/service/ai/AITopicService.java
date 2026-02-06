@@ -38,7 +38,7 @@ public class AITopicService {
         System.out.println("주제 생성 서비스 시작: groupId=");
         log.info("주제 생성 서비스 시작: groupId={}", groupId); // 로그 추가
         // 멱등성 체크 - 그룹 생성 시 1회만 토픽 생성
-        if (aiTopicRepository.existsByGroupId(groupId)) return;
+//        if (aiTopicRepository.existsByGroupId(groupId)) return;
         log.info("이미 생성된 주제 없음. 진행합니다: groupId={}", groupId);     // 로그 추가
         // group-job mapping 가져오기 with fetch join
         List<GroupJobMapping> mappings =

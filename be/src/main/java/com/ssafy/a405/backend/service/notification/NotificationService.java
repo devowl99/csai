@@ -32,9 +32,8 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final ReportRepository reportRepository;
 
-    // 사용자별 SseEmitter를 저장하는 인메모리 캐시
-    // 동시 접속 처리를 위해 ConcurrentHashMap 사용
-    private final Map<Long, SseEmitter> emitters = new ConcurrentHashMap<>();
+    // 사용자별 SseEmitter 리스트를 저장하여 다중 탭 접속 지원
+    private final Map<Long, java.util.List<SseEmitter>> emitters = new ConcurrentHashMap<>();
 
     private static final Long DEFAULT_TIMEOUT = 60L * 1000 * 60; // 1시간
 
@@ -45,38 +44,57 @@ public class NotificationService {
         // 새로운 Emitter 생성
         SseEmitter emitter = new SseEmitter(DEFAULT_TIMEOUT);
 
-        // 메모리에 저장
-        emitters.put(userId, emitter);
+        // 해당 사용자의 Emitter 리스트에 추가
+        emitters.computeIfAbsent(userId, k -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(emitter);
 
-        // 타임아웃 발생 시 제거
-        emitter.onTimeout(() -> {
-            log.info("SSE timeout for userId: {}", userId);
-            emitters.remove(userId);
-        });
+        // 타임아웃/완료/에러 시 리스트에서 제거
+        Runnable cleanup = () -> {
+            log.info("SSE connection closed for userId: {}", userId);
+            java.util.List<SseEmitter> userEmitters = emitters.get(userId);
+            if (userEmitters != null) {
+                userEmitters.remove(emitter);
+                if (userEmitters.isEmpty()) {
+                    emitters.remove(userId);
+                }
+            }
+        };
 
-        // 완료 시 제거
-        emitter.onCompletion(() -> {
-            log.info("SSE completed for userId: {}", userId);
-            emitters.remove(userId);
-        });
+        emitter.onTimeout(cleanup);
+        emitter.onCompletion(cleanup);
+        emitter.onError((e) -> cleanup.run());
 
-        // 에러 발생 시 제거
-        emitter.onError((e) -> {
-            log.error("SSE error for userId: {}: {}", userId, e.getMessage());
-            emitters.remove(userId);
-        });
-
-        // 연결 설정을 위한 더미 이벤트 전송 (503 에러 방지)
+        // 연결 설정을 위한 초기 이벤트 전송 (503 에러 방지)
         try {
             emitter.send(SseEmitter.event()
                     .name("connect")
                     .data("connected"));
         } catch (IOException e) {
-            log.error("Failed to send initial SSE event for userId: {}", userId);
-            emitters.remove(userId);
+            cleanup.run();
         }
 
         return emitter;
+    }
+
+    /**
+     * 주기적으로 하트비트(더미 데이터)를 전송하여 연결 유지 (30초 간격)
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30000)
+    public void sendHeartbeat() {
+        emitters.forEach((userId, userEmitters) -> {
+            userEmitters.forEach(emitter -> {
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("heartbeat")
+                            .data("ping"));
+                } catch (IOException e) {
+                    // 유효하지 않은 emitter는 전송 중에 걸러짐 (이미 cleanup 로직이 작동 중이나 이중 확인)
+                    userEmitters.remove(emitter);
+                }
+            });
+            if (userEmitters.isEmpty()) {
+                emitters.remove(userId);
+            }
+        });
     }
 
     /**
@@ -128,14 +146,18 @@ public class NotificationService {
     }
 
     private void sendToClient(Long receiverId, Object data) {
-        SseEmitter emitter = emitters.get(receiverId);
-        if (emitter != null) {
-            try {
-                emitter.send(SseEmitter.event()
-                        .name("notification")
-                        .data(data));
-            } catch (IOException e) {
-                log.error("Failed to push notification to userId: {}", receiverId);
+        java.util.List<SseEmitter> userEmitters = emitters.get(receiverId);
+        if (userEmitters != null) {
+            userEmitters.forEach(emitter -> {
+                try {
+                    emitter.send(SseEmitter.event()
+                            .name("notification")
+                            .data(data));
+                } catch (IOException e) {
+                    userEmitters.remove(emitter);
+                }
+            });
+            if (userEmitters.isEmpty()) {
                 emitters.remove(receiverId);
             }
         }
