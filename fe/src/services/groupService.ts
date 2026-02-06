@@ -15,6 +15,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "김철수",
+        createdById: 1, 
         createdAt: "2시간 전",
         status: "recruiting",
         hasActiveSession: true,
@@ -29,7 +30,8 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "이영희",
-        createdAt: "5시간 전",
+        createdById: 2, 
+        createdAt: "5시간 전", 
         status: "recruiting",
         hasActiveSession: false,
     },
@@ -41,6 +43,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 4,
         maxMembers: 4,
         createdBy: "박민수",
+        createdById: 3, 
         createdAt: "1일 전",
         status: "full",
         hasActiveSession: false,
@@ -53,6 +56,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 3,
         maxMembers: 4,
         createdBy: "최지훈",
+        createdById: 4,
         createdAt: "3시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -65,6 +69,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 2,
         maxMembers: 3,
         createdBy: "정수진",
+        createdById: 5, 
         createdAt: "6시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -77,6 +82,7 @@ const MOCK_GROUPS: Group[] = [
         currentMembers: 1,
         maxMembers: 4,
         createdBy: "강민지",
+        createdById: 6, 
         createdAt: "1시간 전",
         status: "recruiting",
         hasActiveSession: false,
@@ -133,6 +139,7 @@ export const groupService = {
             currentMembers: summary.currentMemberCount,
             maxMembers: summary.maxMemberCount,
             createdBy: summary.leaderName,
+            createdById: summary.leaderId,
             createdAt: '', // 백엔드에서 제공하지 않음
             status: summary.recruiting ? 'recruiting' : 'full',
             hasActiveSession: false // 백엔드에서 제공하지 않음
@@ -293,6 +300,7 @@ export const groupService = {
         currentMembers: summary.currentMemberCount,
         maxMembers: summary.maxMemberCount,
         createdBy: summary.leaderName,
+        createdById: summary.leaderId,
         createdAt: '', 
         status: summary.recruiting ? 'recruiting' : 'full',
         hasActiveSession: false
@@ -432,6 +440,7 @@ export const groupService = {
             currentMembers: group.currentMemberCount,
             maxMembers: group.maxMembers,
             createdBy: group.leaderName,
+            createdById: group.leaderId,
             createdAt: (() => {
                 const date = group.createdAt;
                 if (!date) return new Date().toISOString(); // 날짜 없으면 현재 시간
