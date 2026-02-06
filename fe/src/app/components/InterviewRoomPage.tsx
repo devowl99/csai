@@ -490,7 +490,8 @@ export function InterviewRoomPage() {
     if (!startTimeStr.includes('Z') && !startTimeStr.includes('+') && !startTimeStr.includes('-', 10)) {
       // 수동 파싱: "2026-02-06T01:00:00" -> Date 객체 (로컬 시간)
       // new Date(year, monthIndex, day, hours, minutes, seconds)
-      const parts = startTimeStr.replace('T', '-').replace(':', '-').split(/[-:]/);
+      // ⚠️ 주의: replace()는 첫 번째만 바꾸므로 split 전에 모든 구분자를 통일해야 함
+      const parts = startTimeStr.split(/[-T:]/); // "2026-02-06T01:00:00" -> ["2026", "02", "06", "01", "00", "00"]
       start = new Date(
         parseInt(parts[0]), // year
         parseInt(parts[1]) - 1, // month (0-indexed)
