@@ -35,7 +35,7 @@ public class UserDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
 
         ClassPathResource resource =
-                new ClassPathResource("data/users.json");
+                new ClassPathResource("data/user.json");
 
         if (!resource.exists()) {
             log.warn("UserDataSeeder skipped (classpath:data/users.json not found)");

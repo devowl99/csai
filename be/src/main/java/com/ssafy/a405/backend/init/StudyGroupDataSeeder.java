@@ -36,7 +36,7 @@ public class StudyGroupDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
 
         ClassPathResource resource =
-                new ClassPathResource("data/groups.json");
+                new ClassPathResource("data/group.json");
 
         if (!resource.exists()) {
             log.warn("StudyGroupDataSeeder skipped (classpath:data/groups.json not found)");
