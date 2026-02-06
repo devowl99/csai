@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Getter
 @NoArgsConstructor
@@ -18,7 +19,7 @@ public class SystemMessage {
     private Long sessionId;          // 세션 방 ID
     private Long userId;             // 사용자 ID
     private String nickname;         // 닉네임
-    private List<Long> participants; // 참가자 목록 (userId 리스트)
+    private Map<Long, String> participants; // 참가자 목록 (userId -> nickname 매핑)
     private LocalDateTime timestamp; // 시간
     private String content;          // TOPIC_UPDATE, QUESTION_UPDATE 타입일 경우 주제/질문 내용
 
@@ -32,7 +33,7 @@ public class SystemMessage {
     }
 
     // 입장 메시지 생성
-    public static SystemMessage enter(Long sessionId, Long userId, String nickname, List<Long> participants) {
+    public static SystemMessage enter(Long sessionId, Long userId, String nickname, Map<Long, String> participants) {
         return new SystemMessage(
             MessageType.ENTER,
             sessionId,
@@ -45,7 +46,7 @@ public class SystemMessage {
     }
 
     // 퇴장 메시지 생성
-    public static SystemMessage leave(Long sessionId, Long userId, String nickname, List<Long> participants) {
+    public static SystemMessage leave(Long sessionId, Long userId, String nickname, Map<Long, String> participants) {
         return new SystemMessage(
             MessageType.LEAVE,
             sessionId,
