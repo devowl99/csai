@@ -1,0 +1,156 @@
+[
+  {
+    "group": {
+      "title": "삼성전자 그룹 백엔드 직무 스터디",
+      "leaderEmail": "minji01@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "네이버 그룹 AI 직무 스터디",
+      "leaderEmail": "hyunwoo02@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "인공지능",
+        "jobName": "인공지능모델링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "카카오 그룹 프론트엔드 직무 스터디",
+      "leaderEmail": "choco05@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "쿠팡 그룹 데이터 직무 스터디",
+      "leaderEmail": "jiho03@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술전략·계획",
+        "jobName": "빅데이터분석"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "토스 그룹 백엔드 직무 스터디",
+      "leaderEmail": "jun09@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "LG CNS 그룹 인프라 직무 스터디",
+      "leaderEmail": "hoho08@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "클라우드인프라스트럭쳐엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "현대자동차 그룹 백엔드 직무 스터디",
+      "leaderEmail": "seungjae13@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "SK C&C 그룹 데이터 직무 스터디",
+      "leaderEmail": "jaemin17@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술전략·계획",
+        "jobName": "빅데이터분석"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "배달의민족 그룹 프론트엔드 직무 스터디",
+      "leaderEmail": "yura10@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "라인 그룹 AI 직무 스터디",
+      "leaderEmail": "sora18@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "인공지능",
+        "jobName": "인공지능모델링"
+      }
+    ]
+  },
+  {
+    "group": {
+      "title": "NHN 그룹 백엔드 직무 스터디",
+      "leaderEmail": "gomi20@test.com"
+    },
+    "jobs": [
+      {
+        "highLevel": "정보통신",
+        "midLevel": "정보기술",
+        "lowLevel": "정보기술개발",
+        "jobName": "응용SW엔지니어링"
+      }
+    ]
+  }
+]
