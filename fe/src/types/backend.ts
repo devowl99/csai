@@ -67,3 +67,16 @@ export interface EndSessionResponse {
     endTime: string;
     reportId: number; // 생성된 보고서 ID
 }
+
+/**
+ * 내가 가입 신청한 그룹 목록 응답 타입
+ */
+export interface MyJoinRequestResponse {
+    groupId: number;
+    title: string;
+    description: string;
+    groupCreatedAt: string | number[];
+    joinStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    requestedAt: string | number[];
+    decidedAt: string | number[] | null;
+}

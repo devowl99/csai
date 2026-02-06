@@ -408,6 +408,17 @@ export const groupService = {
     },
 
     /**
+     * 내가 가입 신청한 그룹 목록 조회 (PENDING 상태)
+     * @returns 가입 신청 대기 중인 그룹 목록
+     */
+    async getMyJoinRequests(): Promise<import('@/types/backend').MyJoinRequestResponse[]> {
+        if (config.features.useMockData) {
+            return new Promise((resolve) => setTimeout(() => resolve([]), 500));
+        }
+        return apiGet<import('@/types/backend').MyJoinRequestResponse[]>('/api/users/me/join-requests');
+    },
+
+    /**
      * 내가 참여한 그룹 목록 조회
      * Mock 모드: MOCK_GROUPS 중 내가 참여한 것(로직상 구현)
      * @returns 참여 중인 그룹 목록
