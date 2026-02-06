@@ -15,7 +15,6 @@ import {
   Users,
   Clock,
   LogOut,
-  Radio,
   ChevronRight,
 } from "lucide-react";
 import { EditProfileDialog } from "@/app/components/EditProfileDialog";
@@ -27,13 +26,25 @@ import { reportService } from "@/services/reportService";
 import { userService } from "@/services/userService";
 import { toast } from "sonner";
 
+interface MyPageGroup {
+  id: string;
+  name: string;
+  role: "leader" | "member";
+  members: number;
+  status: string;
+  lastSession: string;
+  hasActiveSession: boolean;
+  deletedAt: string | null;
+}
+
 export function MyPage() {
   const { isLoggedIn, logout, user, refreshUser } = useAuth();
-  const { navigateTo, setSelectedGroupId } = useNavigation();
+  const { navigateTo } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-  const [groups, setGroups] = useState<import('@/types/api').Group[]>([]);
+  const [groups, setGroups] = useState<MyPageGroup[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [defaultGroupTab, setDefaultGroupTab] = useState<"active" | "ended">("active");
 
   // 로그인 체크 & 데이터 로딩 로직 유지
   useEffect(() => {
@@ -49,18 +60,51 @@ export function MyPage() {
           groupService.getUserGroups(),
           reportService.getUserReports()
         ]);
+        
+        // 백엔드 응답 확인
+        console.log('[MyPage] 백엔드에서 받은 groupsData:', groupsData);
 
-        const mappedGroups = groupsData.map((g) => ({
-          id: g.id,
-          name: g.title,
-          role: g.createdBy === user?.nickname ? "leader" : "member",
-          members: g.currentMembers,
-          status: "active", // [QA-상태 로직] 기존: g.status === "recruiting" ? "active" : "completed". 수정: 항상 active (또는 recruiting 등 추가 로직)
-          lastSession: g.createdAt
-        }));
+        const mappedGroups: MyPageGroup[] = groupsData.map((g) => {
+          const deletedAt = g.deletedAt ? (Array.isArray(g.deletedAt) 
+            ? new Date(g.deletedAt[0], g.deletedAt[1] - 1, g.deletedAt[2], g.deletedAt[3] || 0, g.deletedAt[4] || 0, g.deletedAt[5] || 0).toISOString()
+            : g.deletedAt) 
+          : null;
+          
+          // 디버깅용 로그
+          console.log(`[MyPage] Group ${g.id} (${g.title}): hasActiveSession=${g.hasActiveSession}, deletedAt=${deletedAt}`);
+          
+          return {
+            id: g.id,
+            name: g.title,
+            role: (g.isLeader ?? (g.createdBy === user?.nickname)) ? "leader" : "member" as "leader" | "member",
+            members: g.currentMembers,
+            status: "active",
+            lastSession: g.createdAt,
+            hasActiveSession: g.hasActiveSession ?? false,
+            deletedAt: deletedAt
+          };
+        });
 
         setGroups(mappedGroups);
         setReports(reportsData);
+        
+        // 디버깅: 그룹 분류 확인
+        // 운영 중: deletedAt === null (삭제되지 않은 그룹)
+        // 종료: deletedAt !== null (삭제된 그룹)
+        const activeGroups = mappedGroups.filter(g => {
+          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+          return !isDeleted; // 삭제되지 않은 그룹
+        });
+        const endedGroups = mappedGroups.filter(g => {
+          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+          return isDeleted; // 삭제된 그룹만
+        });
+        console.log(`[MyPage] 총 그룹: ${mappedGroups.length}, 운영 중: ${activeGroups.length}, 종료: ${endedGroups.length}`);
+        console.log(`[MyPage] 운영 중 그룹:`, activeGroups.map(g => ({ id: g.id, name: g.name, hasActiveSession: g.hasActiveSession, deletedAt: g.deletedAt })));
+        console.log(`[MyPage] 종료 그룹:`, endedGroups.map(g => ({ id: g.id, name: g.name, hasActiveSession: g.hasActiveSession, deletedAt: g.deletedAt })));
+        
+        // 운영 중인 그룹이 없으면 "종료" 탭을 기본으로 설정
+        setDefaultGroupTab(activeGroups.length > 0 ? "active" : "ended");
       } catch (error) {
         console.error("Failed to load MyPage data:", error);
       } finally {
@@ -166,65 +210,141 @@ export function MyPage() {
             {/* Right Main Content */}
             <div className="lg:col-span-8">
               <Tabs defaultValue="groups" className="w-full">
-                <TabsList className="bg-white p-1 rounded-2xl border mb-8 h-14 shadow-sm inline-flex w-full sm:w-auto">
+                <TabsList className="bg-white p-1 rounded-2xl border mb-4 h-14 shadow-sm inline-flex w-full sm:w-auto">
                   <TabsTrigger value="groups" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">참여 그룹</TabsTrigger>
                   <TabsTrigger value="reports" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">분석 보고서</TabsTrigger>
                 </TabsList>
 
                 {/* Groups Tab */}
-                <TabsContent value="groups" className="space-y-6 outline-none">
-                  <h3 className="text-xl font-black text-gray-900 mb-4 px-2">
-                    참여 중인 그룹 <span className="text-blue-600 ml-1">{isLoading ? "-" : groups.filter(g => g.status === "active").length}</span>
-                  </h3>
+                <TabsContent value="groups" className="space-y-4 outline-none mt-0">
+                  <Tabs defaultValue={defaultGroupTab} className="w-full">
+                    <TabsList className="bg-white p-1 rounded-xl border mb-4 h-12 shadow-sm inline-flex w-full sm:w-auto">
+                      <TabsTrigger value="active" className="rounded-lg px-6 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">
+                        운영 중 <span className="ml-2 text-xs opacity-80">{isLoading ? "-" : groups.filter(g => {
+                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                          return !isDeleted; // 삭제되지 않은 그룹
+                        }).length}</span>
+                      </TabsTrigger>
+                      <TabsTrigger value="ended" className="rounded-lg px-6 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">
+                        종료 <span className="ml-2 text-xs opacity-80">{isLoading ? "-" : groups.filter(g => {
+                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                          return isDeleted; // 삭제된 그룹만
+                        }).length}</span>
+                      </TabsTrigger>
+                    </TabsList>
 
-                  {isLoading ? (
-                    Array.from({ length: 3 }).map((_, i) => (
-                      <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
-                        <div className="space-y-3 w-full">
-                          <Skeleton className="h-6 w-1/3" />
-                          <Skeleton className="h-4 w-1/2" />
-                        </div>
-                      </Card>
-                    ))
-                  ) : (
-                    groups.map((group) => (
-                      <Card
-                        key={group.id}
-                        className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
-                        onClick={() => handleGroupClick(group.id)}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-3">
-                              <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
-                              {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
-                              {/* [QA-상태 로직] 항상 진행 중(활성) 상태로 표시 (종료 여부 필드 부재로 인한 임시 조치, 혹은 종료되지 않은 조건 적용) */}
-                              {group.status === "active" ? (
-                                <Badge className="bg-green-100 text-green-700 border-green-200 font-bold rounded-md">운영 중</Badge>
-                              ) : (
-                                <Badge variant="secondary" className="font-bold rounded-md">종료</Badge>
-                              )}
+                    {/* 운영 중 탭 */}
+                    <TabsContent value="active" className="space-y-6 outline-none">
+                      {isLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
+                            <div className="space-y-3 w-full">
+                              <Skeleton className="h-6 w-1/3" />
+                              <Skeleton className="h-4 w-1/2" />
                             </div>
-                            <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
-                              <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
-                              {/* [QA-포맷팅] 날짜 형식 YYYY.MM.DD 적용 */}
-                              <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{(() => {
-                                const dateStr = group.lastSession;
-                                if (!dateStr) return '-';
-                                const date = new Date(dateStr);
-                                if (isNaN(date.getTime())) return '-';
-                                return date.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1);
-                              })()}</span></div>
+                          </Card>
+                        ))
+                      ) : groups.filter(g => {
+                        const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                        return !isDeleted; // 삭제되지 않은 그룹
+                      }).length === 0 ? (
+                        <Card className="p-12 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white text-center">
+                          <p className="text-gray-500 font-medium">운영 중인 그룹이 없습니다.</p>
+                        </Card>
+                      ) : (
+                        groups.filter(g => {
+                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                          return !isDeleted; // 삭제되지 않은 그룹
+                        }).map((group) => (
+                          <Card
+                            key={group.id}
+                            className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
+                            onClick={() => handleGroupClick(group.id)}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-3 mb-3">
+                                  <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
+                                  {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
+                                  {group.hasActiveSession && <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>}
+                                </div>
+                                <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
+                                  <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
+                                  <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{(() => {
+                                    const dateStr = group.lastSession;
+                                    if (!dateStr) return '-';
+                                    const date = new Date(dateStr);
+                                    if (isNaN(date.getTime())) return '-';
+                                    return date.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1);
+                                  })()}</span></div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
+                                <ChevronRight className="size-6 text-gray-300 group-hover/card:text-blue-500 group-hover/card:translate-x-1 transition-all" />
+                              </div>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
-                            <ChevronRight className="size-6 text-gray-300 group-hover/card:text-blue-500 group-hover/card:translate-x-1 transition-all" />
-                          </div>
-                        </div>
-                      </Card>
-                    ))
-                  )}
+                          </Card>
+                        ))
+                      )}
+                    </TabsContent>
+
+                    {/* 종료 탭 */}
+                    <TabsContent value="ended" className="space-y-6 outline-none">
+                      {isLoading ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <Card key={i} className="p-7 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white">
+                            <div className="space-y-3 w-full">
+                              <Skeleton className="h-6 w-1/3" />
+                              <Skeleton className="h-4 w-1/2" />
+                            </div>
+                          </Card>
+                        ))
+                      ) : groups.filter(g => {
+                        const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                        return isDeleted; // 삭제된 그룹만
+                      }).length === 0 ? (
+                        <Card className="p-12 border-none shadow-sm ring-1 ring-gray-100 rounded-2xl bg-white text-center">
+                          <p className="text-gray-500 font-medium">종료된 그룹이 없습니다.</p>
+                        </Card>
+                      ) : (
+                        groups.filter(g => {
+                          const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
+                          return isDeleted; // 삭제된 그룹만
+                        }).map((group) => (
+                          <Card
+                            key={group.id}
+                            className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
+                            onClick={() => handleGroupClick(group.id)}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-3 mb-3">
+                                  <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
+                                  {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
+                                  {group.hasActiveSession && <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>}
+                                </div>
+                                <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
+                                  <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
+                                  <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{(() => {
+                                    const dateStr = group.lastSession;
+                                    if (!dateStr) return '-';
+                                    const date = new Date(dateStr);
+                                    if (isNaN(date.getTime())) return '-';
+                                    return date.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1);
+                                  })()}</span></div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
+                                <ChevronRight className="size-6 text-gray-300 group-hover/card:text-blue-500 group-hover/card:translate-x-1 transition-all" />
+                              </div>
+                            </div>
+                          </Card>
+                        ))
+                      )}
+                    </TabsContent>
+                  </Tabs>
                 </TabsContent>
 
                 {/* Reports Tab */}

@@ -26,7 +26,7 @@ export function HomeBanner() {
   };
 
   return (
-    <section className="py-6 md:py-8 bg-gray-50">
+    <section className="py-6 md:py-8 bg-white">
       <div className="max-w-6xl mx-auto px-6">
         <div
           onClick={handleBannerClick}

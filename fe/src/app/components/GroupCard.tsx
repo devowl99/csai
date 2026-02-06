@@ -18,21 +18,18 @@ interface GroupCardProps {
 
 export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLoggedIn, onLoginRequired }: GroupCardProps) {
 
-  const getStatusBadge = () => {
-    switch (group.status) {
-      case "recruiting":
-        return <Badge className="bg-green-500">모집 중</Badge>;
-      case "full":
-        return <Badge variant="secondary">모집 완료</Badge>;
-      case "in-progress":
-        return <Badge className="bg-blue-500">진행 중</Badge>;
-      default:
-        // 세션 진행 중이면 추가 배지 표시 (status와 별개로 처리 가능하지만 여기서는 상태 뱃지로 통합)
-        if (group.hasActiveSession) {
-          return <Badge className="bg-green-500 animate-pulse">Live 세션</Badge>;
-        }
-        return null;
-    }
+  // 그룹장 배지와 Live 배지만 표시
+  const getStatusBadges = () => {
+    return (
+      <div className="flex-shrink-0 flex flex-col gap-2">
+        {group.isLeader && (
+          <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>
+        )}
+        {group.hasActiveSession && (
+          <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>
+        )}
+      </div>
+    );
   };
 
   const isFull = group.currentMembers >= group.maxMembers;
@@ -77,9 +74,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
           <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
           <p className="text-sm text-gray-600 line-clamp-2 mb-3">{group.description}</p>
         </div>
-        <div className="flex-shrink-0">
-          {getStatusBadge()}
-        </div>
+        {getStatusBadges()}
       </div>
 
       {/* 카테고리 */}
