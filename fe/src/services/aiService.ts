@@ -174,40 +174,48 @@ export class TeamLeadMixedRecorder {
         if (this._started) return;
         this._started = true;
 
-        // 1. 웹소켓 연결
         this.ws = new WebSocket(this.wsUrl);
         this.ws.binaryType = "arraybuffer";
+
+        // 1. 서버의 응답(start_ack)을 기다리는 Promise 생성
+        const waitForAck = new Promise((resolve) => {
+            const handleMessage = (msg: MessageEvent) => {
+                try {
+                    const data = JSON.parse(msg.data);
+                    if (data.type === "start_ack") {
+                        this.ws?.removeEventListener("message", handleMessage);
+                        resolve(true);
+                    }
+                } catch (e) { /* JSON이 아닌 바이너리는 무시 */ }
+            };
+            this.ws?.addEventListener("message", handleMessage);
+        });
+
         await new Promise((res, rej) => {
             if (!this.ws) return rej();
             this.ws.onopen = res;
             this.ws.onerror = rej;
         });
 
-        // 2. AudioContext 초기화
-        this.audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-        if (this.audioCtx.state === "suspended") await this.audioCtx.resume();
-        
-        this.dest = this.audioCtx.createMediaStreamDestination();
+        // 2. 서버에 'start' 메시지 전송
+        this.ws.send(JSON.stringify({ type: "start", order, question }));
 
-        // 3. MediaRecorder 설정
+        // 3. 서버가 준비될 때까지 대기
+        await waitForAck;
+        console.log("[STT] 서버 준비 완료, 녹음 전송을 시작합니다.");
+
+        // 4. 그 이후에 MediaRecorder 시작
+        this.audioCtx = new AudioContext();
+        this.dest = this.audioCtx.createMediaStreamDestination();
         this.mediaRecorder = new MediaRecorder(this.dest.stream, { mimeType: "audio/webm;codecs=opus" });
+        
         this.mediaRecorder.ondataavailable = async (evt) => {
             if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
                 const buf = await evt.data.arrayBuffer();
-
-                console.log(`[STT 전송 중] 데이터 크기: ${buf.byteLength} bytes`);    
-                
-                this.ws.send(buf);
-            } else {
-                // ✅ [로그 추가] 데이터가 안 만들어지는 경우 확인
-                if (evt.data.size === 0) console.warn("[STT 경고] 생성된 오디오 데이터가 0바이트입니다.");
-                if (this.ws?.readyState !== WebSocket.OPEN) console.warn("[STT 경고] 웹소켓 연결이 열려있지 않습니다.");
+                this.ws.send(buf); // 이제 서버의 accept_audio가 True이므로 안전하게 수신됩니다.
             }
         };
-
-        // 서버에 시작 알림
-        this.ws.send(JSON.stringify({ type: "start", order, question }));
-        this.mediaRecorder.start(500); // 500ms 단위 전송
+        this.mediaRecorder.start(500);
     }
 
     /**
