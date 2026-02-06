@@ -60,19 +60,19 @@ export function MyPage() {
           groupService.getUserGroups(),
           reportService.getUserReports()
         ]);
-        
+
         // 백엔드 응답 확인
         console.log('[MyPage] 백엔드에서 받은 groupsData:', groupsData);
 
         const mappedGroups: MyPageGroup[] = groupsData.map((g) => {
-          const deletedAt = g.deletedAt ? (Array.isArray(g.deletedAt) 
+          const deletedAt = g.deletedAt ? (Array.isArray(g.deletedAt)
             ? new Date(g.deletedAt[0], g.deletedAt[1] - 1, g.deletedAt[2], g.deletedAt[3] || 0, g.deletedAt[4] || 0, g.deletedAt[5] || 0).toISOString()
-            : g.deletedAt) 
-          : null;
-          
+            : g.deletedAt)
+            : null;
+
           // 디버깅용 로그
           console.log(`[MyPage] Group ${g.id} (${g.title}): hasActiveSession=${g.hasActiveSession}, deletedAt=${deletedAt}`);
-          
+
           return {
             id: g.id,
             name: g.title,
@@ -87,7 +87,7 @@ export function MyPage() {
 
         setGroups(mappedGroups);
         setReports(reportsData);
-        
+
         // 디버깅: 그룹 분류 확인
         // 운영 중: deletedAt === null (삭제되지 않은 그룹)
         // 종료: deletedAt !== null (삭제된 그룹)
@@ -102,7 +102,7 @@ export function MyPage() {
         console.log(`[MyPage] 총 그룹: ${mappedGroups.length}, 운영 중: ${activeGroups.length}, 종료: ${endedGroups.length}`);
         console.log(`[MyPage] 운영 중 그룹:`, activeGroups.map(g => ({ id: g.id, name: g.name, hasActiveSession: g.hasActiveSession, deletedAt: g.deletedAt })));
         console.log(`[MyPage] 종료 그룹:`, endedGroups.map(g => ({ id: g.id, name: g.name, hasActiveSession: g.hasActiveSession, deletedAt: g.deletedAt })));
-        
+
         // 운영 중인 그룹이 없으면 "종료" 탭을 기본으로 설정
         setGroupTab(activeGroups.length > 0 ? "active" : "ended");
       } catch (error) {
@@ -221,11 +221,10 @@ export function MyPage() {
                   <div className="flex items-center justify-end gap-2 mb-4">
                     <button
                       onClick={() => setGroupTab("active")}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                        groupTab === "active"
+                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "active"
                           ? "bg-blue-600 text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
+                        }`}
                     >
                       운영 중 <span className="ml-1 text-xs opacity-80">({isLoading ? "-" : groups.filter(g => {
                         const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
@@ -234,11 +233,10 @@ export function MyPage() {
                     </button>
                     <button
                       onClick={() => setGroupTab("ended")}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-                        groupTab === "ended"
+                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "ended"
                           ? "bg-blue-600 text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                      }`}
+                        }`}
                     >
                       종료 <span className="ml-1 text-xs opacity-80">({isLoading ? "-" : groups.filter(g => {
                         const isDeleted = g.deletedAt !== null && g.deletedAt !== undefined && g.deletedAt !== '';
@@ -288,7 +286,9 @@ export function MyPage() {
                                   <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{(() => {
                                     const dateStr = group.lastSession;
                                     if (!dateStr) return '-';
-                                    const date = new Date(dateStr);
+                                    // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+                                    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                                    const date = new Date(normalizedDate);
                                     if (isNaN(date.getTime())) return '-';
                                     return date.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1);
                                   })()}</span></div>
@@ -345,7 +345,9 @@ export function MyPage() {
                                   <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-300" /><span>{(() => {
                                     const dateStr = group.lastSession;
                                     if (!dateStr) return '-';
-                                    const date = new Date(dateStr);
+                                    // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+                                    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                                    const date = new Date(normalizedDate);
                                     if (isNaN(date.getTime())) return '-';
                                     return date.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').slice(0, -1);
                                   })()}</span></div>
