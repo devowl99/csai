@@ -1,0 +1,122 @@
+[
+  {
+    "email": "minji01@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "김민지",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "hyunwoo02@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "박현우",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "jiho03@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "이지호",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "seoyeon04@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "최서연",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "choco05@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "초코말랑",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "rabbit06@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "토끼뿅",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "ddong07@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "말랑똥이",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "hoho08@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "호호곰",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "jun09@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "김준",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "yura10@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "한유라",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "cat11@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "고양이젤리",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "bean12@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "콩알이",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "seungjae13@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "이승재",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "haneul14@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "정하늘",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "bong15@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "봉실이",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "dubu16@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "두부몽",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "test4@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "김재민",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "test3@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "윤소라",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "test1@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "모찌말랑",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "test2@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "곰이",
+    "socialType": "LOCAL"
+  }
+]

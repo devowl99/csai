@@ -1,0 +1,150 @@
+[
+  {
+    "group": {
+      "title": "삼성전자 그룹 백엔드 직무 스터디",
+      "description": "삼성전자 백엔드 기술면접 대비",
+      "maxMembers": 4,
+      "leaderEmail": "minji01@test.com"
+    },
+    "members": [
+      { "email": "minji01@test.com", "role": "LEADER" },
+      { "email": "hyunwoo02@test.com", "role": "MEMBER" },
+      { "email": "choco05@test.com", "role": "MEMBER" },
+      { "email": "rabbit06@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "네이버 그룹 AI 직무 스터디",
+      "description": "네이버 AI 직무 대비 스터디",
+      "maxMembers": 4,
+      "leaderEmail": "hyunwoo02@test.com"
+    },
+    "members": [
+      { "email": "hyunwoo02@test.com", "role": "LEADER" },
+      { "email": "jiho03@test.com", "role": "MEMBER" },
+      { "email": "hoho08@test.com", "role": "MEMBER" },
+      { "email": "bean12@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "카카오 그룹 프론트엔드 직무 스터디",
+      "description": "카카오 프론트엔드 실전 대비",
+      "maxMembers": 4,
+      "leaderEmail": "choco05@test.com"
+    },
+    "members": [
+      { "email": "choco05@test.com", "role": "LEADER" },
+      { "email": "minji01@test.com", "role": "MEMBER" },
+      { "email": "yura10@test.com", "role": "MEMBER" },
+      { "email": "cat11@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "쿠팡 그룹 데이터 직무 스터디",
+      "description": "쿠팡 데이터 직무 대비",
+      "maxMembers": 3,
+      "leaderEmail": "jiho03@test.com"
+    },
+    "members": [
+      { "email": "jiho03@test.com", "role": "LEADER" },
+      { "email": "jun09@test.com", "role": "MEMBER" },
+      { "email": "ddong07@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "토스 그룹 백엔드 직무 스터디",
+      "description": "토스 서버 설계 및 트랜잭션 집중",
+      "maxMembers": 4,
+      "leaderEmail": "jun09@test.com"
+    },
+    "members": [
+      { "email": "jun09@test.com", "role": "LEADER" },
+      { "email": "hyunwoo02@test.com", "role": "MEMBER" },
+      { "email": "bean12@test.com", "role": "MEMBER" },
+      { "email": "rabbit06@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "LG CNS 그룹 인프라 직무 스터디",
+      "description": "클라우드 및 인프라 면접 대비",
+      "maxMembers": 2,
+      "leaderEmail": "hoho08@test.com"
+    },
+    "members": [
+      { "email": "hoho08@test.com", "role": "LEADER" },
+      { "email": "cat11@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "현대자동차 그룹 백엔드 직무 스터디",
+      "description": "현대자동차 서버 및 트랜잭션 면접 대비",
+      "maxMembers": 4,
+      "leaderEmail": "seungjae13@test.com"
+    },
+    "members": [
+      { "email": "seungjae13@test.com", "role": "LEADER" },
+      { "email": "minji01@test.com", "role": "MEMBER" },
+      { "email": "bong15@test.com", "role": "MEMBER" },
+      { "email": "rabbit06@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "SK C&C 그룹 데이터 직무 스터디",
+      "description": "대용량 데이터 처리 및 SQL 대비",
+      "maxMembers": 4,
+      "leaderEmail": "jaemin17@test.com"
+    },
+    "members": [
+      { "email": "jaemin17@test.com", "role": "LEADER" },
+      { "email": "jiho03@test.com", "role": "MEMBER" },
+      { "email": "sora18@test.com", "role": "MEMBER" },
+      { "email": "bean12@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "배달의민족 그룹 프론트엔드 직무 스터디",
+      "description": "프론트엔드 렌더링 및 성능 최적화",
+      "maxMembers": 4,
+      "leaderEmail": "yura10@test.com"
+    },
+    "members": [
+      { "email": "yura10@test.com", "role": "LEADER" },
+      { "email": "dubu16@test.com", "role": "MEMBER" },
+      { "email": "choco05@test.com", "role": "MEMBER" },
+      { "email": "cat11@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "라인 그룹 AI 직무 스터디",
+      "description": "머신러닝·딥러닝 이론 및 실무 대비",
+      "maxMembers": 3,
+      "leaderEmail": "sora18@test.com"
+    },
+    "members": [
+      { "email": "sora18@test.com", "role": "LEADER" },
+      { "email": "hyunwoo02@test.com", "role": "MEMBER" },
+      { "email": "mochi19@test.com", "role": "MEMBER" }
+    ]
+  },
+  {
+    "group": {
+      "title": "NHN 그룹 백엔드 직무 스터디",
+      "description": "Java·Spring 기반 백엔드 심화",
+      "maxMembers": 2,
+      "leaderEmail": "gomi20@test.com"
+    },
+    "members": [
+      { "email": "gomi20@test.com", "role": "LEADER" },
+      { "email": "jun09@test.com", "role": "MEMBER" }
+    ]
+  }
+]
