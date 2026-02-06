@@ -42,8 +42,10 @@ export function LobbyPage() {
 
   const { navigateTo } = useNavigation();
 
-  // 내가 참여 중인 그룹 ID들을 저장할 Set
-  const [joinedGroupIds, setJoinedGroupIds] = useState<Set<string>>(new Set());
+  // 가입 완료된 그룹 ID들 (필터링에서 제외용)
+  const [approvedGroupIds, setApprovedGroupIds] = useState<Set<string>>(new Set());
+  // 참여 신청한 그룹 ID들 (버튼 "보류 중" 표시용)
+  const [pendingGroupIds, setPendingGroupIds] = useState<Set<string>>(new Set());
 
   // 1. 초기 데이터 로드 (직무 정보 및 내 그룹 정보)
   useEffect(() => {
@@ -54,10 +56,18 @@ export function LobbyPage() {
         setJobs(jobsData || []);
 
         if (isLoggedIn) {
-          const myGroups = await groupService.getUserGroups();
+          const [myGroups, joinRequests] = await Promise.all([
+            groupService.getUserGroups(),
+            groupService.getMyJoinRequests()
+          ]);
           // ID 타입을 String으로 통일하여 비교 정확도 향상
           const idSet = new Set(myGroups.map(g => String(g.id)));
-          setJoinedGroupIds(idSet);
+          setApprovedGroupIds(idSet);
+          // PENDING 상태인 그룹만 pendingGroupIds에 추가
+          const pendingIds = joinRequests
+            .filter(req => req.joinStatus === 'PENDING')
+            .map(req => String(req.groupId));
+          setPendingGroupIds(new Set(pendingIds));
         }
       } catch (error) {
         console.error("Lobby initialization failed:", error);
@@ -105,20 +115,22 @@ export function LobbyPage() {
 
     try {
       await groupService.joinGroup(groupId);
-      setJoinedGroupIds(prev => new Set(prev).add(String(groupId)));
+      setPendingGroupIds(prev => new Set(prev).add(String(groupId)));
       alert(`'${groupTitle}' 그룹에 참여 신청했습니다. 그룹장의 승인을 기다려주세요.`);
     } catch (error: any) {
       alert(error.message || "그룹 참여 중 오류가 발생했습니다.");
     }
   };
 
-  // 2. 전체 필터링 로직 (가입 여부 + 직무 계층 구조 반영)
+  // 2. 전체 필터링 로직 (직무 계층 구조 반영, 가입 완료된 그룹은 제외, 참여 신청한 그룹은 표시)
   const filteredGroups = useMemo(() => {
     return groups.filter((group) => {
-      // 기본 제외: 모집 완료, 내가 방장, 내가 이미 가입함
+      // 기본 제외: 모집 완료, 내가 방장
       if (group.status === "full") return false;
       if (isLoggedIn && user && group.createdBy === user.nickname) return false;
-      if (joinedGroupIds.has(String(group.id))) return false;
+      // 가입 완료된 그룹 제외
+      if (approvedGroupIds.has(String(group.id))) return false;
+      // 참여 신청한 그룹은 표시 (버튼만 "보류 중"으로 변경)
 
       // 카테고리 필터링: 선택 안 했거나 '전체'면 통과
       if (!majorCategory || majorCategory === "all") return true;
@@ -136,7 +148,7 @@ export function LobbyPage() {
         return matchMajor && matchMiddle && matchMinor && matchDetail;
       });
     });
-  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user, joinedGroupIds, jobs]);
+  }, [groups, majorCategory, middleCategory, minorCategory, detailCategory, isLoggedIn, user, approvedGroupIds, jobs]);
 
   // 3. 페이지네이션 슬라이싱 로직
   const totalPages = Math.ceil(filteredGroups.length / ITEMS_PER_PAGE);
@@ -250,6 +262,7 @@ export function LobbyPage() {
                     onJoinRequest={handleJoinRequest}
                     isLoggedIn={isLoggedIn}
                     onLoginRequired={() => setIsLoginDialogOpen(true)}
+                    isPending={pendingGroupIds.has(String(group.id))}
                   />
                 ))}
               </div>
