@@ -372,13 +372,17 @@ export const groupService = {
             reports: response.content.map(r => ({
                 id: String(r.reportId),
                 title: r.title,
-                sessionDate: new Date(r.date).toLocaleString('ko-KR', {
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                }),
+                sessionDate: (() => {
+                    const dateStr = r.date;
+                    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                    return new Date(normalizedDate).toLocaleString('ko-KR', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                })(),
                 duration: `${r.durationMinutes}분`
             })),
             totalCount: response.totalElements
@@ -454,9 +458,10 @@ export const groupService = {
                 if (!date) return new Date().toISOString();
                 if (Array.isArray(date)) {
                     const [year, month, day, hour = 0, minute = 0, second = 0] = date;
-                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
+                    // 백엔드 배열 데이터를 UTC로 취급하여 ISO 스트림 생성
+                    return new Date(Date.UTC(year, month - 1, day, hour, minute, second)).toISOString();
                 }
-                return typeof date === 'string' ? date : new Date().toISOString();
+                return typeof date === 'string' ? (date.endsWith('Z') ? date : `${date}Z`) : new Date().toISOString();
             })();
 
             // deletedAt 파싱
@@ -464,9 +469,10 @@ export const groupService = {
                 if (!group.deletedAt) return null;
                 if (Array.isArray(group.deletedAt)) {
                     const [year, month, day, hour = 0, minute = 0, second = 0] = group.deletedAt;
-                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
+                    // 백엔드 배열 데이터를 UTC로 취급하여 ISO 스트림 생성
+                    return new Date(Date.UTC(year, month - 1, day, hour, minute, second)).toISOString();
                 }
-                return typeof group.deletedAt === 'string' ? group.deletedAt : null;
+                return typeof group.deletedAt === 'string' ? (group.deletedAt.endsWith('Z') ? group.deletedAt : `${group.deletedAt}Z`) : null;
             })();
 
             return {
@@ -477,8 +483,9 @@ export const groupService = {
                 currentMembers: group.memberCount || 0,
                 maxMembers: group.maxMembers || 0, // 백엔드에서 제공
                 createdBy: group.isLeader ? 'leader' : 'member', // isLeader 기반으로 임시 설정 (MyPage에서 role로 변환됨)
+                createdById: 0, // MyGroupResponse에서 제공되지 않음
                 createdAt: createdAt,
-                status: 'active' as const,
+                status: (group.memberCount >= group.maxMembers) ? 'full' as const : 'recruiting' as const,
                 hasActiveSession: group.hasActiveSession ?? false,
                 deletedAt: deletedAt,
                 isLeader: group.isLeader // 추가: MyPage에서 직접 사용 가능

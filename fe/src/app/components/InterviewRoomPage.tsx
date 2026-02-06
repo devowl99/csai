@@ -38,11 +38,11 @@ export function InterviewRoomPage() {
   const { navigateTo } = useNavigation();
   const { getGroup } = useGroups();
   const { messages, participants: chatParticipants, disconnect } = useChat();
-  
+
   const { groupId } = useParams<{ groupId: string }>();
   const [searchParams] = useSearchParams();
   const sessionIdFromUrl = searchParams.get("sessionId");
-  
+
   const {
     joinRoom,
     leaveRoom,
@@ -345,7 +345,7 @@ export function InterviewRoomPage() {
     const startMixedStreaming = async () => {
       try {
         console.log("[InterviewRoom] Initiating mixed recording as host...");
-        
+
         // 1. 믹싱 레코더 인스턴스 생성
         const recorder = aiService.createMixedRecorder(String(groupId), String(user.id));
         mixedRecorderRef.current = recorder;
@@ -411,13 +411,13 @@ export function InterviewRoomPage() {
     }
     setIsRecording((prev) => {
       const nextState = !prev;
-      
+
       // 녹음이 '정지'되는 시점에 다음 녹음을 위해 order 증가
       if (prev === true && nextState === false) {
         recordingOrderRef.current += 1;
         console.log(`[STT] 세션 종료. 다음 Order는 ${recordingOrderRef.current}입니다.`);
       }
-      
+
       return nextState;
     });
   };
@@ -451,48 +451,14 @@ export function InterviewRoomPage() {
   const calculateSessionDuration = (): string => {
     if (!activeSession?.startTime) return "0초";
 
-    // 디버깅: 실제 startTime 값 확인
-    console.log("[DEBUG] activeSession.startTime:", activeSession.startTime);
-    console.log("[DEBUG] typeof startTime:", typeof activeSession.startTime);
-
-    // 🔧 타임존 수정: 백엔드의 LocalDateTime 문자열을 로컬 시간으로 파싱
-    // ISO 문자열에 타임존이 없으면 브라우저는 UTC로 해석함
-    // 로컬 시간으로 파싱하기 위해 타임존 suffix를 추가하거나, 수동 파싱 필요
-
     const startTimeStr = activeSession.startTime;
-    let start: Date;
-
-    // 타임존 정보가 없는 경우 (예: "2026-02-06T01:00:00")
-    if (!startTimeStr.includes('Z') && !startTimeStr.includes('+') && !startTimeStr.includes('-', 10)) {
-      // 수동 파싱: "2026-02-06T01:00:00" -> Date 객체 (로컬 시간)
-      // new Date(year, monthIndex, day, hours, minutes, seconds)
-      // ⚠️ 주의: replace()는 첫 번째만 바꾸므로 split 전에 모든 구분자를 통일해야 함
-      const parts = startTimeStr.split(/[-T:]/); // "2026-02-06T01:00:00" -> ["2026", "02", "06", "01", "00", "00"]
-      start = new Date(
-        parseInt(parts[0]), // year
-        parseInt(parts[1]) - 1, // month (0-indexed)
-        parseInt(parts[2]), // day
-        parseInt(parts[3]), // hours
-        parseInt(parts[4]), // minutes
-        parseInt(parts[5]) || 0  // seconds
-      );
-    } else {
-      // 타임존 정보가 있으면 그대로 파싱
-      start = new Date(startTimeStr);
-    }
-
+    // 백엔드 날짜가 UTC일 경우 한국 시간(+9) 보정을 위해 'Z'를 추가합니다.
+    const normalizedDate = (startTimeStr && !startTimeStr.endsWith('Z')) ? `${startTimeStr}Z` : startTimeStr;
+    const start = new Date(normalizedDate);
     const now = new Date();
 
-    console.log("[DEBUG] start (parsed):", start.toISOString());
-    console.log("[DEBUG] start (local):", start.toLocaleString("ko-KR"));
-    console.log("[DEBUG] now:", now.toISOString());
-    console.log("[DEBUG] now (local):", now.toLocaleString("ko-KR"));
-
     const diffMs = now.getTime() - start.getTime();
-    const diffSecs = Math.floor(diffMs / 1000);
-
-    console.log("[DEBUG] diffMs:", diffMs);
-    console.log("[DEBUG] diffSecs:", diffSecs);
+    const diffSecs = Math.max(0, Math.floor(diffMs / 1000));
 
     const hours = Math.floor(diffSecs / 3600);
     const minutes = Math.floor((diffSecs % 3600) / 60);

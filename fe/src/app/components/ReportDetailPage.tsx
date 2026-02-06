@@ -320,13 +320,17 @@ export function ReportDetailPage() {
                       <div className="flex items-center gap-2 text-gray-600">
                         <Clock className="size-4" />
                         <span className="text-sm">
-                          분석 생성: {new Date(report.createdAt).toLocaleDateString('ko-KR', {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
+                          분석 생성: {(() => {
+                            const dateStr = report.createdAt;
+                            const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                            return new Date(normalizedDate).toLocaleDateString('ko-KR', {
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            });
+                          })()}
                         </span>
                       </div>
                     )}
