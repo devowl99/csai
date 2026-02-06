@@ -80,6 +80,7 @@ export interface Group {
     currentMembers: number;
     maxMembers: number;
     createdBy: string;
+    createdById: number;
     createdAt: string;
     status: "recruiting" | "full" | "in-progress";
     hasActiveSession?: boolean;

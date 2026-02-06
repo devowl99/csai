@@ -8,6 +8,7 @@ export interface MyGroupResponse {
     currentMemberCount: number;
     recruiting: boolean;
     leaderName: string; // or leaderNickname
+    leaderId: number;
     createdAt: string;
 }
 
@@ -16,6 +17,7 @@ export interface GroupSummaryResponse {
     title: string;
     description: string;
     leaderName: string;
+    leaderId: number;
     currentMemberCount: number;
     maxMemberCount: number;
     recruiting: boolean;
