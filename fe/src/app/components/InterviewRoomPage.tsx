@@ -339,8 +339,8 @@ export function InterviewRoomPage() {
         await recorder.start({ order, question });
 
         if (localStream) {
-          console.log("[Mixer] Adding local stream (Host)");
-          recorder.addTrack(String(user.id), localStream);
+          console.log("[STT] 방장 로컬 스트림을 믹서에 연결합니다.");
+          recorder.addTrack(currentUserIdStr, localStream);
         }
 
         // 3. 현재 이미 존재하는 모든 원격 참여자의 오디오 트랙을 믹서에 연결
