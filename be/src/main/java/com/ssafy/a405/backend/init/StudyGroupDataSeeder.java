@@ -12,11 +12,11 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -29,29 +29,37 @@ public class StudyGroupDataSeeder implements ApplicationRunner {
 
     private final StudyGroupRepository studyGroupRepository;
     private final UserRepository userRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-        Path path = Path.of("data/groups.json");
-        if (!Files.exists(path)) {
-            log.warn("StudyGroupDataSeeder skipped (groups.json not found)");
+
+        ClassPathResource resource =
+                new ClassPathResource("data/groups.json");
+
+        if (!resource.exists()) {
+            log.warn("StudyGroupDataSeeder skipped (classpath:data/groups.json not found)");
             return;
         }
 
-        List<Map<String, Object>> groups =
-                objectMapper.readValue(path.toFile(), new TypeReference<>() {});
+        List<Map<String, Object>> groups;
+        try (InputStream is = resource.getInputStream()) {
+            groups = objectMapper.readValue(is, new TypeReference<>() {});
+        }
 
         for (Map<String, Object> wrapper : groups) {
             Map<String, Object> g = (Map<String, Object>) wrapper.get("group");
 
             String title = (String) g.get("title");
-            if (studyGroupRepository.findByTitle(title).isPresent()) continue;
+            if (studyGroupRepository.findByTitle(title).isPresent()) {
+                continue;
+            }
 
             String leaderEmail = (String) g.get("leaderEmail");
             User leader = userRepository.findByEmail(leaderEmail)
-                    .orElseThrow(() -> new IllegalStateException("Leader not found: " + leaderEmail));
+                    .orElseThrow(() ->
+                            new IllegalStateException("Leader not found: " + leaderEmail));
 
             StudyGroup group = StudyGroup.create(
                     leader,

@@ -15,11 +15,11 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -33,26 +33,34 @@ public class GroupMemberDataSeeder implements ApplicationRunner {
     private final GroupMemberRepository groupMemberRepository;
     private final StudyGroupRepository studyGroupRepository;
     private final UserRepository userRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-        Path path = Path.of("data/group_members.json");
-        if (!Files.exists(path)) {
-            log.warn("GroupMemberDataSeeder skipped (group_members.json not found)");
+
+        ClassPathResource resource =
+                new ClassPathResource("data/group_members.json");
+
+        if (!resource.exists()) {
+            log.warn("GroupMemberDataSeeder skipped (classpath:data/group_members.json not found)");
             return;
         }
 
-        List<Map<String, String>> members =
-                objectMapper.readValue(path.toFile(), new TypeReference<>() {});
+        List<Map<String, String>> members;
+        try (InputStream is = resource.getInputStream()) {
+            members = objectMapper.readValue(is, new TypeReference<>() {});
+        }
 
         for (Map<String, String> m : members) {
+
             StudyGroup group = studyGroupRepository.findByTitle(m.get("groupTitle"))
-                    .orElseThrow(() -> new IllegalStateException("Group not found: " + m.get("groupTitle")));
+                    .orElseThrow(() ->
+                            new IllegalStateException("Group not found: " + m.get("groupTitle")));
 
             User user = userRepository.findByEmail(m.get("userEmail"))
-                    .orElseThrow(() -> new IllegalStateException("User not found: " + m.get("userEmail")));
+                    .orElseThrow(() ->
+                            new IllegalStateException("User not found: " + m.get("userEmail")));
 
             GroupRole role = GroupRole.valueOf(m.get("role"));
 
