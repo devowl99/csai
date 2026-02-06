@@ -69,6 +69,8 @@ export function SessionEndDialog({
                   <li>• 답변 요약</li>
                   <li>• AI 피드백</li>
                   <li>• 감정 분석 그래프</li>
+                  <li>• 정적 구간 발생 횟수</li>
+                  <li>• 침묵 비율 분석</li>
                 </ul>
               </div>
             </div>
