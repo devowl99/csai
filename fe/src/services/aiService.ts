@@ -157,9 +157,17 @@ export class TeamLeadMixedRecorder {
 
     constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
         // http -> ws 변환 로직 포함
-        const protocol = wsBaseUrl.startsWith('https') ? 'wss' : 'ws';
+
+        if (!wsBaseUrl) {
+            console.error("❌ AI 서버 URL이 설정되지 않았습니다. config/index.ts를 확인하세요.");
+            // 임시 테스트용 ngrok 주소를 여기에 직접 넣을 수도 있습니다.
+            wsBaseUrl = "https://1ef6-211-192-252-16.ngrok-free.app"; 
+        }
+
+        const protocol = 'wss';
         const cleanBase = wsBaseUrl.replace(/^https?:\/\//, '');
         this.wsUrl = `${protocol}://${cleanBase}/ws/stt?groupId=${groupId}&sessionId=${sessionId}`;
+        console.log("🔗 시도 중인 웹소켓 URL:", this.wsUrl);
     }
 
     async start({ order, question }: { order: number; question: string }) {
@@ -228,8 +236,12 @@ export class TeamLeadMixedRecorder {
 
     async stop() {
         this._started = false;
-        if (this.ws?.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({ type: "stop" }));
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            try {
+                this.ws.send(JSON.stringify({ type: "stop" }));
+            } catch (e) {
+                console.warn("Stop 시그널 전송 실패:", e);
+            }
         }
         this.mediaRecorder?.stop();
         this.sources.forEach((_, id) => this.removeTrack(id));
