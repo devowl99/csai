@@ -118,7 +118,7 @@ export function StudyPreview() {
             </div>
 
             <Button
-              className="gap-2 font-bold px-6 h-12 rounded-full"
+              className="gap-2 font-bold px-9 h-12 rounded-full min-w-[160px]"
               onClick={() => navigateTo("lobby")}
             >
               전체 스터디 보기
