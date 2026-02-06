@@ -222,15 +222,36 @@ export class TeamLeadMixedRecorder {
      * LiveKit에서 수신한 원격 참여자의 트랙을 믹서에 추가
      */
     addTrack(id: string, stream: MediaStream) {
+        // 1. 기초 상태 확인
         if (!this.audioCtx || !this.dest || this.sources.has(id)) return;
-        
-        const sourceNode = this.audioCtx.createMediaStreamSource(stream);
-        const gainNode = this.audioCtx.createGain();
-        gainNode.gain.value = 1.0;
 
-        sourceNode.connect(gainNode).connect(this.dest);
-        this.sources.set(id, { sourceNode, gainNode });
-        console.log(`[Mixer] Track added: ${id}`);
+        // 2. 오디오 트랙 추출 및 유효성 검사
+        const audioTracks = stream.getAudioTracks();
+        if (audioTracks.length === 0) {
+            console.warn(`[Mixer] ${id}의 스트림에 오디오 트랙이 없습니다.`, stream.getTracks().map(t => `${t.kind}:${t.readyState}`));
+            return;
+        }
+
+        // 3. 오디오 트랙만 포함된 새로운 MediaStream 생성
+        // 비디오 트랙 등이 섞여 있을 경우 발생할 수 있는 WebAudio API의 혼선을 방지합니다.
+        const audioOnlyStream = new MediaStream([audioTracks[0]]);
+
+        try {
+            // 4. 소스 노드 생성 및 연결
+            const sourceNode = this.audioCtx.createMediaStreamSource(audioOnlyStream);
+            const gainNode = this.audioCtx.createGain();
+            gainNode.gain.value = 1.0;
+
+            // 소스 -> 게인 -> 목적지(dest) 순으로 연결
+            sourceNode.connect(gainNode).connect(this.dest);
+
+            // 5. 관리 맵에 저장 (추후 removeTrack 시 사용)
+            this.sources.set(id, { sourceNode, gainNode });
+            
+            console.log(`[Mixer] 트랙 추가 성공: ${id}, 활성 트랙 수: ${audioTracks.length}`);
+        } catch (error) {
+            console.error(`[Mixer] ${id}의 소스 노드 생성 중 오류 발생:`, error);
+        }
     }
 
     removeTrack(id: string) {
