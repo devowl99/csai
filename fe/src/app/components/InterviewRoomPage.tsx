@@ -462,8 +462,9 @@ export function InterviewRoomPage() {
   /**
    * ✅ 세션 진행 시간 계산
    * activeSession.startTime을 기준으로 현재까지의 경과 시간 계산
+   * 함수로 구현하여 호출할 때마다 최신 시간으로 계산
    */
-  const sessionDuration = useMemo(() => {
+  const calculateSessionDuration = (): string => {
     if (!activeSession?.startTime) return "0초";
 
     const start = new Date(activeSession.startTime);
@@ -478,7 +479,7 @@ export function InterviewRoomPage() {
     if (hours > 0) return `${hours}시간 ${minutes}분`;
     if (minutes > 0) return `${minutes}분 ${seconds}초`;
     return `${seconds}초`;
-  }, [activeSession?.startTime]);
+  };
 
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
@@ -598,12 +599,12 @@ export function InterviewRoomPage() {
         <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
           <div
             className={`grid h-full gap-4 ${participants.length === 1
-                ? "grid-cols-1"
-                : participants.length === 2
-                  ? "grid-cols-2"
-                  : participants.length <= 4
-                    ? "grid-cols-2 grid-rows-2"
-                    : "grid-cols-3 grid-rows-2"
+              ? "grid-cols-1"
+              : participants.length === 2
+                ? "grid-cols-2"
+                : participants.length <= 4
+                  ? "grid-cols-2 grid-rows-2"
+                  : "grid-cols-3 grid-rows-2"
               }`}
           >
             {participants.map((participant) => (
@@ -705,7 +706,7 @@ export function InterviewRoomPage() {
         open={isEndDialogOpen}
         onOpenChange={setIsEndDialogOpen}
         onConfirm={handleConfirmEnd}
-        sessionDuration={sessionDuration}
+        sessionDuration={calculateSessionDuration()}
         participantCount={participants.length}
       />
     </div>
