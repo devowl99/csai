@@ -186,7 +186,14 @@ export class TeamLeadMixedRecorder {
         this.mediaRecorder.ondataavailable = async (evt) => {
             if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
                 const buf = await evt.data.arrayBuffer();
+
+                console.log(`[STT 전송 중] 데이터 크기: ${buf.byteLength} bytes`);    
+                
                 this.ws.send(buf);
+            } else {
+                // ✅ [로그 추가] 데이터가 안 만들어지는 경우 확인
+                if (evt.data.size === 0) console.warn("[STT 경고] 생성된 오디오 데이터가 0바이트입니다.");
+                if (this.ws?.readyState !== WebSocket.OPEN) console.warn("[STT 경고] 웹소켓 연결이 열려있지 않습니다.");
             }
         };
 
