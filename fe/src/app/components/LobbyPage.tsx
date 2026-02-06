@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Plus, X, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { GroupCardSkeletonGrid } from "@/app/components/ui/skeleton";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { Header } from "@/app/components/Header";
@@ -10,7 +10,6 @@ import { LoginDialog } from "@/app/components/LoginDialog";
 import { useGroups } from "@/app/contexts/GroupContext";
 import { useNavigation } from "@/app/contexts/NavigationContext";
 import { Button } from "@/app/components/ui/button";
-import { Badge } from "@/app/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -225,8 +224,8 @@ export function LobbyPage() {
             <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Select value={majorCategory} onValueChange={(value) => { setMajorCategory(value); setMiddleCategory(""); setMinorCategory(""); setDetailCategory(""); }}>
-                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
-                    <Filter className="size-4 mr-2 text-blue-500" />
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200 justify-center text-center [&>span]:mx-auto relative">
+                    <Filter className="size-4 mr-2 text-blue-500 absolute left-3" />
                     <SelectValue placeholder="대분류" />
                   </SelectTrigger>
                   <SelectContent>
@@ -236,7 +235,7 @@ export function LobbyPage() {
                 </Select>
 
                 <Select value={middleCategory} onValueChange={(value) => { setMiddleCategory(value); setMinorCategory(""); setDetailCategory(""); }} disabled={!majorCategory || majorCategory === 'all'}>
-                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200 justify-center text-center [&>span]:mx-auto">
                     <SelectValue placeholder="중분류" />
                   </SelectTrigger>
                   <SelectContent>
@@ -246,7 +245,7 @@ export function LobbyPage() {
                 </Select>
 
                 <Select value={minorCategory} onValueChange={(value) => { setMinorCategory(value); setDetailCategory(""); }} disabled={!middleCategory || middleCategory === 'all'}>
-                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200 justify-center text-center [&>span]:mx-auto">
                     <SelectValue placeholder="소분류" />
                   </SelectTrigger>
                   <SelectContent>
@@ -256,7 +255,7 @@ export function LobbyPage() {
                 </Select>
 
                 <Select value={detailCategory} onValueChange={setDetailCategory} disabled={!minorCategory || minorCategory === 'all'}>
-                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200">
+                  <SelectTrigger className="bg-white h-12 rounded-xl font-semibold border-gray-200 justify-center text-center [&>span]:mx-auto">
                     <SelectValue placeholder="세분류" />
                   </SelectTrigger>
                   <SelectContent>
@@ -266,17 +265,7 @@ export function LobbyPage() {
                 </Select>
               </div>
 
-              {/* 활성 필터 표시 영역 */}
-              {majorCategory && majorCategory !== "all" && (
-                <div className="flex flex-wrap items-center gap-2 mt-6 pt-6 border-t border-gray-200/60">
-                  <span className="text-sm font-bold text-gray-400 mr-2 uppercase tracking-tight">Active Filters</span>
-                  <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 border-blue-100 font-bold">
-                    {majorCategory}
-                    <X className="size-3.5 cursor-pointer hover:text-red-500" onClick={() => setMajorCategory("")} />
-                  </Badge>
-                  {/* ... 기타 중/소/세분류 뱃지 생략 가능 (필요 시 추가) ... */}
-                </div>
-              )}
+
             </div>
           </div>
         </div>
@@ -332,8 +321,8 @@ export function LobbyPage() {
                           key={pageNum}
                           onClick={() => setCurrentPage(Number(pageNum) - 1)}
                           className={`min-w-[40px] h-10 px-3 rounded-lg font-bold transition-all ${currentPage === Number(pageNum) - 1
-                              ? "bg-blue-600 text-white shadow-md"
-                              : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+                            ? "bg-blue-600 text-white shadow-md"
+                            : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
                             }`}
                         >
                           {pageNum}
