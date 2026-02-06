@@ -246,7 +246,7 @@ export class TeamLeadMixedRecorder {
         this._started = false;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             try {
-                this.ws.send(JSON.stringify({ type: "stop", order}));
+                this.ws.send(JSON.stringify({ type: "stop", order: order}));
             } catch (e) {
                 console.warn("Stop 시그널 전송 실패:", e);
             }
