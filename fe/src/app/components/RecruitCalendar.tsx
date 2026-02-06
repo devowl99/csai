@@ -24,21 +24,21 @@ interface RecruitEvent {
 
 // Mock data for IT company recruitment schedules
 const mockRecruitEvents: RecruitEvent[] = [
-  { id: "1", company: "네이버", position: "백엔드 개발자", startDate: new Date(2026, 0, 28), deadline: "2026-02-15", deadlineDate: new Date(2026, 1, 15), category: "Backend", color: "bg-green-500" },
-  { id: "2", company: "카카오", position: "프론트엔드 개발자", startDate: new Date(2026, 0, 25), deadline: "2026-02-10", deadlineDate: new Date(2026, 1, 10), category: "Frontend", color: "bg-yellow-500" },
-  { id: "3", company: "삼성전자", position: "AI 엔지니어", startDate: new Date(2026, 0, 30), deadline: "2026-02-20", deadlineDate: new Date(2026, 1, 20), category: "AI/ML", color: "bg-blue-500" },
-  { id: "4", company: "라인", position: "풀스택 개발자", startDate: new Date(2026, 0, 27), deadline: "2026-02-05", deadlineDate: new Date(2026, 1, 5), category: "Fullstack", color: "bg-purple-500" },
-  { id: "5", company: "쿠팡", position: "데이터 엔지니어", startDate: new Date(2026, 0, 29), deadline: "2026-02-12", deadlineDate: new Date(2026, 1, 12), category: "Data", color: "bg-red-500" },
-  { id: "6", company: "토스", position: "프론트엔드 개발자", startDate: new Date(2026, 0, 25), deadline: "2026-02-08", deadlineDate: new Date(2026, 1, 8), category: "Frontend", color: "bg-blue-600" },
-  { id: "7", company: "우아한형제들", position: "백엔드 개발자", startDate: new Date(2026, 0, 28), deadline: "2026-02-18", deadlineDate: new Date(2026, 1, 18), category: "Backend", color: "bg-teal-500" },
-  { id: "8", company: "당근마켓", position: "모바일 개발자", startDate: new Date(2026, 0, 27), deadline: "2026-02-14", deadlineDate: new Date(2026, 1, 14), category: "Mobile", color: "bg-orange-500" },
-  { id: "9", company: "야놀자", position: "DevOps 엔지니어", startDate: new Date(2026, 0, 29), deadline: "2026-02-11", deadlineDate: new Date(2026, 1, 11), category: "DevOps", color: "bg-pink-500" },
-  { id: "10", company: "NC소프트", position: "게임 서버 개발자", startDate: new Date(2026, 0, 30), deadline: "2026-02-16", deadlineDate: new Date(2026, 1, 16), category: "Backend", color: "bg-indigo-500" },
+  { id: "1", company: "백엔드개발자 채용", position: "신입·경력", startDate: new Date(2026, 1, 3), deadline: "2026-04-05", deadlineDate: new Date(2026, 3, 4), category: "(주)세르딕", color: "bg-green-500" },
+  { id: "2", company: "SW 연구개발직군 채용", position: "신입·경력", startDate: new Date(2026, 1, 1), deadline: "2026-02-18", deadlineDate: new Date(2026, 1, 17), category: "(주)피앤피시큐어", color: "bg-yellow-500" },
+  { id: "3", company: "웹서비스 백엔드개발", position: "경력7년↑", startDate: new Date(2026, 0, 19), deadline: "2026-02-20", deadlineDate: new Date(2026, 1, 19), category: "엔에이치엔(주)", color: "bg-blue-500" },
+  { id: "4", company: "AI백엔드개발", position: "신입·경력", startDate: new Date(2026, 1, 3), deadline: "2026-03-06", deadlineDate: new Date(2026, 2, 5), category: "(주)솔트룩스", color: "bg-purple-500" },
+  { id: "5", company: "프로그래밍직군 분야별 모집 (근무지: 서울)", position: "신입·경력", startDate: new Date(2026, 0, 25), deadline: "채용시", deadlineDate: new Date(2026, 11, 30), category: "(주)네오플", color: "bg-red-500" },
+  { id: "6", company: "플랫폼(NCP) BE 개발 (경력)", position: "경력 1~4년", startDate: new Date(2026, 1, 3), deadline: "2026-02-20", deadlineDate: new Date(2026, 1, 19), category: "네이버클라우드(주)", color: "bg-blue-600" },
+  { id: "7", company: "컨텐츠 서버 엔지니어", position: "경력무관", startDate: new Date(2026, 1, 3), deadline: "채용시", deadlineDate: new Date(2026, 11, 30), category: "데브시스터즈(주)", color: "bg-teal-500" },
+  { id: "8", company: "프론트엔드개발 산업기능요원", position: "경력무관 ", startDate: new Date(2026, 1, 4), deadline: "2026-03-20", deadlineDate: new Date(2026, 1, 19), category: "넛지헬스케어(주)", color: "bg-orange-500" },
+  { id: "9", company: "로봇 SW 기능안전 검증", position: "경력 2~10년", startDate: new Date(2026, 1, 2), deadline: "2026-03-04", deadlineDate: new Date(2026, 2, 3), category: "슈어소프트테크(주)", color: "bg-pink-500" },
+  { id: "10", company: "연구소 MLOps Engineer 채용", position: "경력 2~15년", startDate: new Date(2026, 1, 1), deadline: "2026-04-03", deadlineDate: new Date(2026, 3, 2), category: "이지케어텍(주)", color: "bg-indigo-500" },
 ];
 
 export function RecruitCalendar() {
   const { navigateTo } = useNavigation();
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 0, 1));
+  const [currentDate, setCurrentDate] = useState(new Date(2026, 1, 1));
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showAllNews, setShowAllNews] = useState(false);
 
