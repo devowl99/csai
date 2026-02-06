@@ -15,13 +15,18 @@ export function MyStudyCarousel() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { navigateTo, setSelectedGroupId } = useNavigation();
 
-  // 내가 참여한 그룹 데이터 로드
+  // 내가 참여한 그룹 데이터 로드 (운영중인 스터디만)
   useEffect(() => {
     const loadMyGroups = async () => {
       setIsLoading(true);
       try {
         const groups = await groupService.getUserGroups();
-        setMyGroups(groups);
+        // 종료된 스터디 제외: deletedAt이 null인 것만 표시
+        const activeGroups = groups.filter(group => {
+          const isDeleted = group.deletedAt !== null && group.deletedAt !== undefined && group.deletedAt !== '';
+          return !isDeleted;
+        });
+        setMyGroups(activeGroups);
       } catch (error) {
         console.error("Failed to load my groups:", error);
         setMyGroups([]);

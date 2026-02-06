@@ -435,27 +435,27 @@ export const groupService = {
         console.log('[groupService] 백엔드 원본 응답:', response);
 
         // 백엔드 MyGroupResponse 응답을 프론트엔드 Group 모델로 변환
-        // 백엔드 실제 필드: groupId, title, description, createdAt, deletedAt, memberCount, isLeader, hasActiveSession
+        // 백엔드 실제 필드: groupId, title, description, createdAt, deletedAt, memberCount, maxMembers, isLeader, hasActiveSession, jobTags
         return response.map(group => {
             // createdAt 파싱
             const createdAt = (() => {
-        return response.map(group => ({
-            id: String(group.groupId),
-            title: group.groupName || (group as any).title || '제목 없음', // groupName -> title 매핑 (fallback 추가)
-            description: group.description,
-            categories: group.tags || [], // tags -> categories
-            currentMembers: group.currentMemberCount,
-            maxMembers: group.maxMembers,
-            createdBy: group.leaderName,
-            createdById: group.leaderId,
-            createdAt: (() => {
                 const date = group.createdAt;
-                if (!date) return new Date().toISOString(); // 날짜 없으면 현재 시간
+                if (!date) return new Date().toISOString();
                 if (Array.isArray(date)) {
                     const [year, month, day, hour = 0, minute = 0, second = 0] = date;
                     return new Date(year, month - 1, day, hour, minute, second).toISOString();
                 }
-                return date;
+                return typeof date === 'string' ? date : new Date().toISOString();
+            })();
+
+            // deletedAt 파싱
+            const deletedAt = (() => {
+                if (!group.deletedAt) return null;
+                if (Array.isArray(group.deletedAt)) {
+                    const [year, month, day, hour = 0, minute = 0, second = 0] = group.deletedAt;
+                    return new Date(year, month - 1, day, hour, minute, second).toISOString();
+                }
+                return typeof group.deletedAt === 'string' ? group.deletedAt : null;
             })();
 
             return {
