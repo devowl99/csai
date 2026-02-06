@@ -11,6 +11,10 @@ from silero_vad import load_silero_vad, VADIterator
 from config import AUDIO
 import subprocess
 from gpu_lock import GPU_SEMA
+import binascii
+
+def _hex(b: bytes, n=32) -> str:
+    return binascii.hexlify(b[:n]).decode()
 
 # =========================
 # VAD metrics config
@@ -29,15 +33,31 @@ def decode_webm_to_pcm16(webm_bytes: bytes, sample_rate: int) -> bytes:
         "-f", "s16le",
         "pipe:1",
     ]
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    out, err = p.communicate(webm_bytes)
+    try:
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = p.communicate(webm_bytes)
+    except Exception as e:
+        # 여기서 원인 확정
+        print("[FFMPEG] EXCEPTION:", repr(e))
+        raise  # 원인을 숨기지 말고 그대로 올려라
+
     if p.returncode != 0:
-        raise RuntimeError(f"ffmpeg decode failed: {err.decode('utf-8', 'ignore')}")
+        msg = err.decode("utf-8", "ignore")
+        print("[FFMPEG] STDERR:", msg)
+        raise RuntimeError(f"ffmpeg decode failed rc={p.returncode}: {msg}")
+
+    if not out:
+        raise RuntimeError("ffmpeg decode produced empty pcm output")
+
     return out
 
 
 def pcm16_bytes_to_float32(pcm16: bytes) -> np.ndarray:
-    return np.frombuffer(pcm16, dtype=np.int16).astype(np.float32) / 32768.0
+    try:
+        data = np.frombuffer(pcm16, dtype=np.int16).astype(np.float32) / 32768.
+    except:
+        print("CANNOT CONVERT BYTES TO FLOAT")
+    return data
 
 
 def _now_iso() -> str:
@@ -282,6 +302,7 @@ def stt_processing_thread(
         try:
             pcm16 = decode_webm_to_pcm16(webm, sample_rate=sample_rate)
             audio = pcm16_bytes_to_float32(pcm16)
+            print("[REAL AUDIO DATA] : ",audio[:30])
         except Exception:
             return
 
@@ -294,6 +315,7 @@ def stt_processing_thread(
             with GPU_SEMA:
                 out = asr(audio)
             text = out.get("text") if isinstance(out, dict) else str(out)
+            print(f"[ASR Stream] {text}")
             emit_transcript(text or "", current_order)
         except RuntimeError as e:
             if "CUDA out of memory" in str(e):
@@ -304,6 +326,13 @@ def stt_processing_thread(
     while not stop_event.is_set():
         try:
             msg = audio_q.get(timeout=0.05)
+            # kind, ts, webm_bytes = msg
+
+            # print(
+            #     f"[STT] got item kind={kind} ts={ts} len={len(webm_bytes)} "
+            #     f"head4={webm_bytes[:4].hex()} head32={_hex(webm_bytes, 32)} "
+            #     f"audio_q_id={id(audio_q)} qsize_now={audio_q.qsize()}"
+            # )
         except queue.Empty:
             continue
 
@@ -375,6 +404,7 @@ def stt_processing_thread(
 
             # ✅ audio
             if mtype == "audio":
+                print("[process_one_audio]")
                 if not accept_audio:
                     # stop 이후 stray audio는 버린다
                     continue

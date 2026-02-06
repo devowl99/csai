@@ -28,7 +28,13 @@ from llm.openai_client import generate_feedback, get_ai_client
 from dotenv import load_dotenv
 from gpu_lock import GPU_SEMA
 
+import binascii
 
+def _hex(b: bytes, n=32) -> str:
+    return binascii.hexlify(b[:n]).decode()
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 # -----------------------------
 # Settings
 # -----------------------------
@@ -96,7 +102,7 @@ def _transcript_path(group_id: int, session_id: int, order: int) -> Path:
 # -----------------------------
 REPORT_CALLBACK_URL = os.getenv(
     "REPORT_CALLBACK_URL",
-    "http://localhost:8080/internal/reports/callback/chunks",
+    "https://i14a405.p.ssafy.io/internal/reports/callback/chunks",
 )
 INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "test-internal-token")
 
@@ -592,7 +598,7 @@ async def _run_analyze_job(job_id: str, group_id: int, session_id: int, order: i
             json.dump(callback_payload, f, ensure_ascii=False, indent=2)
 
         print("\n========== ANALYZE RESULT ==========")
-        # pprint(callback_payload)
+        pprint(callback_payload)
         print("====================================\n")
 
     except asyncio.TimeoutError:
@@ -810,7 +816,7 @@ async def websocket_endpoint(ws: WebSocket):
     try:
         while True:
             msg = await ws.receive()
-
+            # print(msg)
             if msg["type"] == "websocket.disconnect":
                 break
             if msg["type"] != "websocket.receive":
@@ -819,8 +825,18 @@ async def websocket_endpoint(ws: WebSocket):
             # 1) audio bytes
             data = msg.get("bytes")
             if data is not None:
+                ts = _now_ms()
+                head4 = data[:4]
+                is_webm = (head4 == b"\x1a\x45\xdf\xa3")
+
+                print(
+                    f"[WS][{ts}] recv bytes len={len(data)} "
+                    f"head4={head4.hex()} webm_header={is_webm} head32={_hex(data, 32)} "
+                    f"audio_q_id={id(audio_q)} qsize_before={audio_q.qsize()}"
+                )
                 try:
                     audio_q.put_nowait({"type": "audio", "data": data})
+                    print(f"[WS][{ts}] after_put qsize={audio_q.qsize()}")
                 except queue.Full:
                     try:
                         _ = audio_q.get_nowait()
