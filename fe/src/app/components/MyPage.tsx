@@ -331,19 +331,18 @@ export function MyPage() {
                         }).map((group) => (
                           <Card
                             key={group.id}
-                            className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
-                            onClick={() => handleGroupClick(group.id)}
+                            className="p-7 transition-all border-none shadow-sm ring-1 ring-gray-100 bg-white rounded-2xl opacity-80 cursor-not-allowed"
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex-1">
                                 <div className="flex items-center gap-3 mb-3">
-                                  <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
+                                  <h4 className="text-lg font-bold text-gray-600">{group.name}</h4>
                                   {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
-                                  {group.hasActiveSession && <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>}
+                                  <Badge className="bg-gray-400 text-white font-bold border-none px-2 rounded-md">종료</Badge>
                                 </div>
-                                <div className="flex items-center gap-6 text-sm text-gray-500 font-medium">
-                                  <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-400" /><span>{group.members}명</span></div>
-                                  <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-400" /><span>{(() => {
+                                <div className="flex items-center gap-6 text-sm text-gray-400 font-medium">
+                                  <div className="flex items-center gap-1.5"><Users className="size-4 text-gray-300" /><span>{group.members}명</span></div>
+                                  <div className="flex items-center gap-1.5"><Clock className="size-4 text-gray-300" /><span>{(() => {
                                     const dateStr = group.lastSession;
                                     if (!dateStr) return '-';
                                     const date = new Date(dateStr);
@@ -353,8 +352,8 @@ export function MyPage() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
-                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
-                                <ChevronRight className="size-6 text-gray-300 group-hover/card:text-blue-500 group-hover/card:translate-x-1 transition-all" />
+                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-300" disabled>그룹 보기</Button>
+                                <ChevronRight className="size-6 text-gray-200" />
                               </div>
                             </div>
                           </Card>
