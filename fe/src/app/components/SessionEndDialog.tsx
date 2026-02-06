@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
-import { Clock, Users, MessageSquare, Sparkles } from "lucide-react";
+import { Clock, Users, Sparkles } from "lucide-react";
 
 interface SessionEndDialogProps {
   open: boolean;
@@ -16,7 +16,6 @@ interface SessionEndDialogProps {
   onConfirm: () => void;
   sessionDuration: string;
   participantCount: number;
-  questionCount: number;
 }
 
 export function SessionEndDialog({
@@ -25,7 +24,6 @@ export function SessionEndDialog({
   onConfirm,
   sessionDuration,
   participantCount,
-  questionCount,
 }: SessionEndDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -55,11 +53,7 @@ export function SessionEndDialog({
               <span className="text-gray-600">참여자:</span>
               <span className="font-medium text-gray-900">{participantCount}명</span>
             </div>
-            <div className="flex items-center gap-3 text-sm">
-              <MessageSquare className="size-4 text-gray-600" />
-              <span className="text-gray-600">진행된 질문:</span>
-              <span className="font-medium text-gray-900">{questionCount}개</span>
-            </div>
+
           </div>
 
           {/* AI Report Info */}
@@ -71,10 +65,10 @@ export function SessionEndDialog({
                   AI 분석 보고서에 포함되는 내용
                 </h4>
                 <ul className="text-xs text-gray-600 space-y-1">
-                  <li>• 개인별 면접 점수 및 세부 평가</li>
-                  <li>• 질문별 답변 분석 및 피드백</li>
-                  <li>• 발표 스타일 및 언어 습관 분석</li>
-                  <li>• 개선점 및 향후 학습 방향 제안</li>
+                  <li>• 답변 내용</li>
+                  <li>• 답변 요약</li>
+                  <li>• AI 피드백</li>
+                  <li>• 감정 분석 그래프</li>
                 </ul>
               </div>
             </div>
