@@ -81,7 +81,7 @@ export const notificationService = {
         const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${userId}`;
         console.log(`[Notification] Subscribing SSE: ${url}`);
 
-        const eventSource = new EventSource(url);
+        const eventSource = new EventSource(url, { withCredentials: true });
 
         eventSource.addEventListener("notification", (event) => {
             try {

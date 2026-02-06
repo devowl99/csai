@@ -29,6 +29,8 @@ interface BackendReportChunkResponse {
     feedback: string;
     sentiment: number[];        // List<Double> → number[]
     intention: string;          // ⚠️ Frontend는 intent
+    pause: string;              // 정적 구간 발생 횟수 및 피드백
+    silence: string;            // 전체 발화 중 침묵 비율 및 피드백
 }
 
 // ============================================
@@ -148,6 +150,8 @@ export const reportService = {
                 feedback: chunk.feedback,
                 intent: chunk.intention,       // intention → intent 변환
                 emotionScores: chunk.sentiment, // sentiment → emotionScores (number[] 그대로)
+                pause: chunk.pause,            // 정적 구간 발생 횟수 및 피드백
+                silence: chunk.silence,        // 전체 발화 중 침묵 비율 및 피드백
             })),
         };
     },

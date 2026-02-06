@@ -14,6 +14,7 @@ import { ErrorBoundary } from "react-error-boundary";
 import { GlobalErrorFallback } from "@/app/components/GlobalErrorFallback";
 import { LoadingSpinner } from "@/app/components/ui/loading-spinner";
 import { NavigationProvider } from "@/app/contexts/NavigationContext";
+import { NotificationProvider } from "@/app/contexts/NotificationContext";
 
 // Lazy Loading 컴포넌트 정의 (SignupPage 제거)
 const LobbyPage = lazy(() => import("@/app/components/LobbyPage").then(module => ({ default: module.LobbyPage })));
@@ -110,7 +111,9 @@ export default function App() {
             <WebRTCProvider>
               <GroupProvider>
                 <NavigationProvider>
-                  <AppContent />
+                  <NotificationProvider>
+                    <AppContent />
+                  </NotificationProvider>
                 </NavigationProvider>
               </GroupProvider>
             </WebRTCProvider>
