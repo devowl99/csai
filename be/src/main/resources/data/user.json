@@ -118,5 +118,29 @@
     "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
     "nickname": "곰이",
     "socialType": "LOCAL"
+  },
+  {
+    "email": "jaemin17@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "재민",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "sora18@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "소라",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "mochi19@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "모찌",
+    "socialType": "LOCAL"
+  },
+  {
+    "email": "gomi20@test.com",
+    "password": "$2a$10$N9qo8uLOickgx2ZMRZo5i.ej8r7zYxYh0n0Xr2GZ7kG6xY9l1WfQ6",
+    "nickname": "고미",
+    "socialType": "LOCAL"
   }
 ]
