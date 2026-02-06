@@ -48,7 +48,7 @@ public class SecurityConfig {
                 "https://localhost:8080",
                 "https://127.0.0.1:8000",
                 "http://localhost:3000",
-                "http://localhost:5173", "https://localhost:5173", // 로컬용
+               "http://localhost:5173", "https://localhost:5173", // 로컬용
                 "http://i14a405.p.ssafy.io",
                 "https://i14a405.p.ssafy.io",
                 "https://video-conference-test.duckdns.org",

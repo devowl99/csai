@@ -100,7 +100,7 @@ export function InterviewRoomPage() {
       if (sttRecorderRef.current && sttRecorderRef.current.state !== "inactive") {
         sttRecorderRef.current.stop();
       }
-    } catch {}
+    } catch { }
     sttRecorderRef.current = null;
     if (sttAudioStreamRef.current) {
       sttAudioStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -111,7 +111,7 @@ export function InterviewRoomPage() {
         if (sttWsRef.current.readyState !== WebSocket.CLOSED && sttWsRef.current.readyState !== WebSocket.CLOSING) {
           sttWsRef.current.close();
         }
-      } catch {}
+      } catch { }
       sttWsRef.current = null;
     }
   }, []);
@@ -192,7 +192,7 @@ export function InterviewRoomPage() {
     const handleParticipantConnected = (participantIdentity: string, participantName: string) => {
       if (participantIdentity === currentUserIdStr) return;
       const userId = Number(participantIdentity);
-      const nickname = participantNicknameMap.get(userId) || 
+      const nickname = participantNicknameMap.get(userId) ||
         messages.find((msg: Message) => isSystemMessage(msg) && msg.type === "ENTER" && String(msg.userId) === participantIdentity)?.nickname ||
         participantName || participantIdentity;
 
@@ -214,12 +214,12 @@ export function InterviewRoomPage() {
     };
 
     const handleParticipantStateChanged = (
-        participantIdentity: string,
-        muted: boolean,
-        videoOn: boolean
+      participantIdentity: string,
+      muted: boolean,
+      videoOn: boolean
     ) => {
       setParticipants((prev) =>
-          prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
+        prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
       );
     };
 
@@ -228,9 +228,9 @@ export function InterviewRoomPage() {
     webrtcService.onParticipantStateChanged(handleParticipantStateChanged);
 
     return () => {
-      webrtcService.onParticipantConnected(() => {});
-      webrtcService.onParticipantDisconnected(() => {});
-      webrtcService.onParticipantStateChanged(() => {});
+      webrtcService.onParticipantConnected(() => { });
+      webrtcService.onParticipantDisconnected(() => { });
+      webrtcService.onParticipantStateChanged(() => { });
     };
   }, [currentUserIdStr, messages, chatParticipants]);
 
@@ -289,7 +289,7 @@ export function InterviewRoomPage() {
     const topicUpdate = messages
       .filter((msg: Message) => isSystemMessage(msg) && msg.type === "TOPIC_UPDATE" && msg.content)
       .slice(-1)[0] as SystemMessage | undefined;
-    
+
     const questionUpdate = messages
       .filter((msg: Message) => isSystemMessage(msg) && msg.type === "QUESTION_UPDATE" && msg.content)
       .slice(-1)[0] as SystemMessage | undefined;
@@ -298,7 +298,7 @@ export function InterviewRoomPage() {
     if (topicUpdate && questionUpdate) {
       const topicTime = new Date(topicUpdate.timestamp).getTime();
       const questionTime = new Date(questionUpdate.timestamp).getTime();
-      
+
       if (topicTime > questionTime) {
         setCurrentDisplay({ type: "topic", content: topicUpdate.content! });
       } else {
@@ -365,7 +365,7 @@ export function InterviewRoomPage() {
           ws.send(JSON.stringify({
             type: "start",
             order: 1,
-            question: "" 
+            question: ""
           }));
 
           // ✅ 2. 레코더 설정 및 시작 (목업 방식)
@@ -383,9 +383,9 @@ export function InterviewRoomPage() {
           };
 
           recorder.onerror = (err) => console.error("[STT] Recorder error:", err);
-          
+
           // 500ms 단위 청크 전송
-          recorder.start(500); 
+          recorder.start(500);
           console.log(`[STT] Recording start (${mimeType})`);
         };
 
@@ -393,7 +393,7 @@ export function InterviewRoomPage() {
           try {
             const data = JSON.parse(event.data);
             if (data.type === "stopped") console.log("[STT] Server signal: stopped");
-          } catch {}
+          } catch { }
         };
 
         ws.onerror = (err) => console.error("[STT] WebSocket Error:", err);
@@ -459,6 +459,74 @@ export function InterviewRoomPage() {
     return messages.length > lastSeenMessageIndex + 1;
   }, [isChatOpen, messages.length, lastSeenMessageIndex]);
 
+  /**
+   * ✅ 세션 진행 시간 계산
+   * activeSession.startTime을 기준으로 현재까지의 경과 시간 계산
+   * 함수로 구현하여 호출할 때마다 최신 시간으로 계산
+   * 
+   * 🔧 타임존 이슈 수정:
+   * - 백엔드에서 LocalDateTime을 문자열로 보낼 때 타임존 정보가 없음 (예: "2026-02-06T01:00:00")
+   * - new Date("2026-02-06T01:00:00")로 파싱하면 UTC로 해석되어 9시간 차이 발생
+   * - 해결: 로컬 타임존으로 파싱해야 함
+   * 
+   * 방법 1 (현재): 타임존 suffix 추가
+   * 방법 2 (더 범용적): 문자열을 파싱해서 로컬 Date 객체 생성
+   */
+  const calculateSessionDuration = (): string => {
+    if (!activeSession?.startTime) return "0초";
+
+    // 디버깅: 실제 startTime 값 확인
+    console.log("[DEBUG] activeSession.startTime:", activeSession.startTime);
+    console.log("[DEBUG] typeof startTime:", typeof activeSession.startTime);
+
+    // 🔧 타임존 수정: 백엔드의 LocalDateTime 문자열을 로컬 시간으로 파싱
+    // ISO 문자열에 타임존이 없으면 브라우저는 UTC로 해석함
+    // 로컬 시간으로 파싱하기 위해 타임존 suffix를 추가하거나, 수동 파싱 필요
+
+    const startTimeStr = activeSession.startTime;
+    let start: Date;
+
+    // 타임존 정보가 없는 경우 (예: "2026-02-06T01:00:00")
+    if (!startTimeStr.includes('Z') && !startTimeStr.includes('+') && !startTimeStr.includes('-', 10)) {
+      // 수동 파싱: "2026-02-06T01:00:00" -> Date 객체 (로컬 시간)
+      // new Date(year, monthIndex, day, hours, minutes, seconds)
+      // ⚠️ 주의: replace()는 첫 번째만 바꾸므로 split 전에 모든 구분자를 통일해야 함
+      const parts = startTimeStr.split(/[-T:]/); // "2026-02-06T01:00:00" -> ["2026", "02", "06", "01", "00", "00"]
+      start = new Date(
+        parseInt(parts[0]), // year
+        parseInt(parts[1]) - 1, // month (0-indexed)
+        parseInt(parts[2]), // day
+        parseInt(parts[3]), // hours
+        parseInt(parts[4]), // minutes
+        parseInt(parts[5]) || 0  // seconds
+      );
+    } else {
+      // 타임존 정보가 있으면 그대로 파싱
+      start = new Date(startTimeStr);
+    }
+
+    const now = new Date();
+
+    console.log("[DEBUG] start (parsed):", start.toISOString());
+    console.log("[DEBUG] start (local):", start.toLocaleString("ko-KR"));
+    console.log("[DEBUG] now:", now.toISOString());
+    console.log("[DEBUG] now (local):", now.toLocaleString("ko-KR"));
+
+    const diffMs = now.getTime() - start.getTime();
+    const diffSecs = Math.floor(diffMs / 1000);
+
+    console.log("[DEBUG] diffMs:", diffMs);
+    console.log("[DEBUG] diffSecs:", diffSecs);
+
+    const hours = Math.floor(diffSecs / 3600);
+    const minutes = Math.floor((diffSecs % 3600) / 60);
+    const seconds = diffSecs % 60;
+
+    if (hours > 0) return `${hours}시간 ${minutes}분`;
+    if (minutes > 0) return `${minutes}분 ${seconds}초`;
+    return `${seconds}초`;
+  };
+
   const handleLeave = async () => {
     if (!confirm("세션에서 나가시겠습니까?")) return;
     stopSttStreaming();
@@ -513,182 +581,180 @@ export function InterviewRoomPage() {
   };
 
   return (
-      <div className="h-screen flex flex-col bg-gray-900 relative">
-        {/* 주제/질문 반투명 창 (마지막에 누른 것만 전체 화면 표시) */}
-        {currentDisplay.type && currentDisplay.content && (
-            <div
-                className={cn(
-                    "absolute top-4 left-4 right-4 z-20 transition-all duration-300",
-                    isChatOpen && "right-[21rem]"
-                )}
-            >
-              <div
-                  className={cn(
-                      "backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between",
-                      currentDisplay.type === "topic" ? "bg-red-500/30" : "bg-blue-500/30"
-                  )}
-              >
-                <div className="flex items-center gap-3 flex-1">
-                  {currentDisplay.type === "topic" ? (
-                      <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
-                  ) : (
-                      <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
-                  )}
-                  <div>
-                    <p className="text-xs font-semibold mb-1 drop-shadow-md">
-                      {currentDisplay.type === "topic" ? "스터디 주제" : "면접 질문"}
-                    </p>
-                    <p className="text-lg font-bold drop-shadow-md">{currentDisplay.content}</p>
-                  </div>
-                </div>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-white hover:bg-white/20"
-                    onClick={() => setCurrentDisplay({ type: null, content: "" })}
-                >
-                  <X className="size-4" />
-                </Button>
+    <div className="h-screen flex flex-col bg-gray-900 relative">
+      {/* 주제/질문 반투명 창 (마지막에 누른 것만 전체 화면 표시) */}
+      {currentDisplay.type && currentDisplay.content && (
+        <div
+          className={cn(
+            "absolute top-4 left-4 right-4 z-20 transition-all duration-300",
+            isChatOpen && "right-[21rem]"
+          )}
+        >
+          <div
+            className={cn(
+              "backdrop-blur-lg text-white px-6 py-4 rounded-lg shadow-lg flex items-center justify-between",
+              currentDisplay.type === "topic" ? "bg-red-500/30" : "bg-blue-500/30"
+            )}
+          >
+            <div className="flex items-center gap-3 flex-1">
+              {currentDisplay.type === "topic" ? (
+                <Sparkles className="size-5 flex-shrink-0 drop-shadow-md" />
+              ) : (
+                <HelpCircle className="size-5 flex-shrink-0 drop-shadow-md" />
+              )}
+              <div>
+                <p className="text-xs font-semibold mb-1 drop-shadow-md">
+                  {currentDisplay.type === "topic" ? "스터디 주제" : "면접 질문"}
+                </p>
+                <p className="text-lg font-bold drop-shadow-md">{currentDisplay.content}</p>
               </div>
             </div>
-        )}
-
-        {/* Right Sidebar - Chat */}
-        {isChatOpen && (
-            <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
-              <StompChat sessionId={resolvedSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : 1)} onClose={handleToggleChat} />
-            </div>
-        )}
-
-        {/* Top Bar */}
-        <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
-            <Badge className="bg-red-600">
-              <span className="size-2 bg-white rounded-full animate-pulse mr-2" />
-              LIVE
-            </Badge>
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1 flex overflow-hidden relative">
-          {/* Center - Video Grid */}
-          <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
-            <div
-                className={`grid h-full gap-4 ${
-                    participants.length === 1
-                        ? "grid-cols-1"
-                        : participants.length === 2
-                            ? "grid-cols-2"
-                            : participants.length <= 4
-                                ? "grid-cols-2 grid-rows-2"
-                                : "grid-cols-3 grid-rows-2"
-                }`}
-            >
-              {participants.map((participant) => (
-                  <VideoParticipant
-                      key={participant.id}
-                      participant={participant}
-                      isLocal={participant.id === currentUserIdStr}
-                  />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* 주제/질문 생성 버튼 (방장만 표시) */}
-        {isHost && (
-            <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
-              <Button onClick={handleGenerateTopic} className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg">
-                <Sparkles className="size-4" />
-                주제 생성
-              </Button>
-              <Button onClick={handleGenerateQuestion} className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg">
-                <HelpCircle className="size-4" />
-                질문 생성
-              </Button>
-            </div>
-        )}
-
-        {/* Bottom Controls */}
-        <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
-          <div className="flex items-center gap-3">
-            {/* 음소거 */}
             <Button
-                size="icon"
-                variant={isMuted ? "destructive" : "secondary"}
-                className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 hover:bg-gray-600 text-white")}
-                onClick={handleToggleMic}
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/20"
+              onClick={() => setCurrentDisplay({ type: null, content: "" })}
             >
-              {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-            </Button>
-
-            {/* 비디오 끄기 */}
-            <Button
-                size="icon"
-                variant={!isVideoOn ? "destructive" : "secondary"}
-                className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white")}
-                onClick={handleToggleVideo}
-            >
-              {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
-            </Button>
-
-            {/* 녹음/정지 (STT 송신 on/off) */}
-            <Button
-                size="icon"
-                variant="secondary"
-                className={cn(
-                    "size-12 rounded-full",
-                    isRecording
-                        ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
-                        : "bg-gray-700 hover:bg-gray-600 text-white"
-                )}
-                onClick={handleToggleRecording}
-            >
-              {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
-            </Button>
-
-            {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
-            {isHost ? (
-                <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleEndSession}>
-                  <PhoneOff className="size-5" />
-                </Button>
-            ) : (
-                <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleLeave}>
-                  <PhoneOff className="size-5" />
-                </Button>
-            )}
-          </div>
-
-          {/* 오른쪽 하단 - 채팅, 설정 */}
-          <div className="absolute right-4 bottom-4 flex gap-2">
-            <Button
-                size="icon"
-                variant="secondary"
-                className={cn(
-                    "size-11 rounded-full relative",
-                    isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white",
-                    hasNewMessages && !isChatOpen && "bg-blue-600 hover:bg-blue-700"
-                )}
-                onClick={handleToggleChat}
-            >
-              <MessageSquare className="size-5" />
-              {hasNewMessages && (
-                <span className="absolute -top-1 -right-1 size-3 bg-red-500 rounded-full border-2 border-gray-900 animate-pulse" />
-              )}
+              <X className="size-4" />
             </Button>
           </div>
         </div>
+      )}
 
-        <SessionEndDialog
-            open={isEndDialogOpen}
-            onOpenChange={setIsEndDialogOpen}
-            onConfirm={handleConfirmEnd}
-            sessionDuration="23분 45초"
-            participantCount={participants.length}
-            questionCount={6}
-        />
+      {/* Right Sidebar - Chat */}
+      {isChatOpen && (
+        <div className="w-80 border-l border-gray-700 flex flex-col absolute right-0 top-0 bottom-20 z-30 bg-gray-800">
+          <StompChat sessionId={resolvedSessionId || (sessionIdFromUrl ? Number(sessionIdFromUrl) : 1)} onClose={handleToggleChat} />
+        </div>
+      )}
+
+      {/* Top Bar */}
+      <div className="flex items-center justify-between px-4 py-3 bg-gray-800 border-b border-gray-700 relative z-10">
+        <div className="flex items-center gap-4">
+          <h1 className="text-lg font-bold text-white">{group?.title || "면접 스터디"}</h1>
+          <Badge className="bg-red-600">
+            <span className="size-2 bg-white rounded-full animate-pulse mr-2" />
+            LIVE
+          </Badge>
+        </div>
       </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Center - Video Grid */}
+        <div className={cn("flex-1 p-4 overflow-auto transition-all duration-300", isChatOpen && "mr-80")}>
+          <div
+            className={`grid h-full gap-4 ${participants.length === 1
+              ? "grid-cols-1"
+              : participants.length === 2
+                ? "grid-cols-2"
+                : participants.length <= 4
+                  ? "grid-cols-2 grid-rows-2"
+                  : "grid-cols-3 grid-rows-2"
+              }`}
+          >
+            {participants.map((participant) => (
+              <VideoParticipant
+                key={participant.id}
+                participant={participant}
+                isLocal={participant.id === currentUserIdStr}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 주제/질문 생성 버튼 (방장만 표시) */}
+      {isHost && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 flex gap-3">
+          <Button onClick={handleGenerateTopic} className="gap-2 bg-red-600 hover:bg-red-700 shadow-lg">
+            <Sparkles className="size-4" />
+            주제 생성
+          </Button>
+          <Button onClick={handleGenerateQuestion} className="gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg">
+            <HelpCircle className="size-4" />
+            질문 생성
+          </Button>
+        </div>
+      )}
+
+      {/* Bottom Controls */}
+      <div className="flex items-center justify-center gap-4 p-4 bg-gray-900 border-t border-gray-800 relative z-40">
+        <div className="flex items-center gap-3">
+          {/* 음소거 */}
+          <Button
+            size="icon"
+            variant={isMuted ? "destructive" : "secondary"}
+            className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 hover:bg-gray-600 text-white")}
+            onClick={handleToggleMic}
+          >
+            {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+          </Button>
+
+          {/* 비디오 끄기 */}
+          <Button
+            size="icon"
+            variant={!isVideoOn ? "destructive" : "secondary"}
+            className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white")}
+            onClick={handleToggleVideo}
+          >
+            {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+          </Button>
+
+          {/* 녹음/정지 (STT 송신 on/off) */}
+          <Button
+            size="icon"
+            variant="secondary"
+            className={cn(
+              "size-12 rounded-full",
+              isRecording
+                ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
+                : "bg-gray-700 hover:bg-gray-600 text-white"
+            )}
+            onClick={handleToggleRecording}
+          >
+            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
+          </Button>
+
+          {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
+          {isHost ? (
+            <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleEndSession}>
+              <PhoneOff className="size-5" />
+            </Button>
+          ) : (
+            <Button size="icon" variant="destructive" className="size-12 rounded-full" onClick={handleLeave}>
+              <PhoneOff className="size-5" />
+            </Button>
+          )}
+        </div>
+
+        {/* 오른쪽 하단 - 채팅, 설정 */}
+        <div className="absolute right-4 bottom-4 flex gap-2">
+          <Button
+            size="icon"
+            variant="secondary"
+            className={cn(
+              "size-11 rounded-full relative",
+              isChatOpen ? "bg-blue-600 hover:bg-blue-700 text-white" : "bg-gray-700 hover:bg-gray-600 text-white",
+              hasNewMessages && !isChatOpen && "bg-blue-600 hover:bg-blue-700"
+            )}
+            onClick={handleToggleChat}
+          >
+            <MessageSquare className="size-5" />
+            {hasNewMessages && (
+              <span className="absolute -top-1 -right-1 size-3 bg-red-500 rounded-full border-2 border-gray-900 animate-pulse" />
+            )}
+          </Button>
+        </div>
+      </div>
+
+      <SessionEndDialog
+        open={isEndDialogOpen}
+        onOpenChange={setIsEndDialogOpen}
+        onConfirm={handleConfirmEnd}
+        sessionDuration={calculateSessionDuration()}
+        participantCount={participants.length}
+      />
+    </div>
   );
 }

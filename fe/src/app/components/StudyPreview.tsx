@@ -96,7 +96,7 @@ export function StudyPreview() {
 
   return (
     <>
-      <section className="py-20 bg-gray-50/50">
+      <section className="py-20 bg-white">
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
             <div>

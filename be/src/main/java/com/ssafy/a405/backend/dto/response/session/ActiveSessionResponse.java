@@ -27,8 +27,11 @@ public class ActiveSessionResponse {
     @Schema(description = "세션 호스트 닉네임", example = "host_user")
     private String hostNickname;
     
+    @Schema(description = "세션 참가자 수", example = "3")
+    private long participantCount;
+    
     public static ActiveSessionResponse of(Long sessionId, SessionStatus status, LocalDateTime startTime, 
-                                          Long hostId, String hostNickname) {
-        return new ActiveSessionResponse(sessionId, status, startTime, hostId, hostNickname);
+                                          Long hostId, String hostNickname, long participantCount) {
+        return new ActiveSessionResponse(sessionId, status, startTime, hostId, hostNickname, participantCount);
     }
 }
