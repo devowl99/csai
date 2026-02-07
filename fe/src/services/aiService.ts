@@ -154,7 +154,7 @@ export class TeamLeadMixedRecorder {
     private mediaRecorder: MediaRecorder | null = null;
     private sources: Map<string, { sourceNode: MediaStreamAudioSourceNode; gainNode: GainNode }> = new Map();
     private _started = false;
-    private chunkInterval: number = 3000;
+    private chunkInterval: number = 500;
     private loopTimer: any = null; // 타이머 관리를 위한 변수
 
     constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
