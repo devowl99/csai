@@ -33,6 +33,8 @@ apiClient.interceptors.response.use(
     },
     (error: AxiosError<ApiErrorResponse>) => {
         console.error('[API Error]', error);
+        console.error('[API Error Response Data]', error.response?.data);
+        console.error('[API Error Response Data Type]', typeof error.response?.data);
 
         // 401 Unauthorized - 로그인 페이지로 리다이렉트
         if (error.response?.status === 401) {
@@ -41,7 +43,15 @@ apiClient.interceptors.response.use(
         }
 
         // 에러 응답 처리
-        const message = error.response?.data?.message || `서버 오류가 발생했습니다. (Status: ${error.response?.status || 'Network Error'})`;
+        // 문자열 응답도 처리할 수 있도록 개선
+        let message: string;
+        if (typeof error.response?.data === 'string') {
+            message = error.response.data;
+        } else if (error.response?.data?.message) {
+            message = error.response.data.message;
+        } else {
+            message = `서버 오류가 발생했습니다. (Status: ${error.response?.status || 'Network Error'})`;
+        }
         const statusCode = error.response?.status;
 
         throw new ApiError(message, statusCode);
