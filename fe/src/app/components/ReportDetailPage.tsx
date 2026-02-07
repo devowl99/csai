@@ -41,7 +41,6 @@ export function ReportDetailPage() {
   // 로그인 체크
   useEffect(() => {
     if (!isLoggedIn) {
-      toast.error("로그인이 필요합니다.");
       navigateTo("home");
     }
   }, [isLoggedIn, navigateTo]);

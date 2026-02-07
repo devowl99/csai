@@ -415,7 +415,6 @@ export function InterviewRoomPage() {
    */
   const handleToggleRecording = () => {
     if (!isHost) {
-      toast.error("스터디 호스트만 녹음을 제어할 수 있습니다.");
       return;
     }
 
@@ -491,11 +490,9 @@ export function InterviewRoomPage() {
 
   const handleConfirmEnd = async () => {
     if (!groupId || !resolvedSessionId) {
-      toast.error("세션 정보가 없습니다.");
       return;
     }
     if (!isHost) {
-      toast.error("세션 호스트만 종료할 수 있습니다.");
       return;
     }
     try {

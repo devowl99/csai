@@ -42,7 +42,6 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
     // 로그인 체크
     if (!isLoggedIn) {
-      toast.error("로그인이 필요합니다.");
       if (onLoginRequired) {
         onLoginRequired();
       }
@@ -51,13 +50,11 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
 
     // 모집 완료 체크
     if (isFull) {
-      toast.warning("모집이 완료된 그룹입니다.");
       return;
     }
 
     // 진행 중 체크
     if (isInProgress) {
-      toast.warning("이미 진행 중인 그룹입니다.");
       return;
     }
 

@@ -135,7 +135,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 deleteNotification(notification.id);
             } catch (error) {
                 console.error("Failed to process join request:", error);
-                toast.error("요청 처리에 실패했습니다.");
             }
             return;
         }
