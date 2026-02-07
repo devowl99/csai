@@ -24,7 +24,6 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
 import { userService } from "@/services/userService";
-import { toast } from "sonner";
 
 interface MyPageGroup {
   id: string;
@@ -123,13 +122,8 @@ export function MyPage() {
       // 2. AuthContext의 사용자 정보 새로고침
       await refreshUser();
 
-      // 3. 성공 메시지 표시
-      toast.success('프로필이 수정되었습니다.');
-
     } catch (error) {
-      // 4. 실패 메시지 표시
       console.error('Failed to update profile:', error);
-      toast.error('프로필 수정에 실패했습니다.');
     }
   };
 
