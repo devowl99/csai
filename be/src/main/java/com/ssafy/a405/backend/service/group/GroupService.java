@@ -120,6 +120,16 @@ public class GroupService {
                                 NotificationType.JOIN_APPROVED,
                                 String.format("'%s' 그룹 가입 신청이 승인되었습니다!", joinRequest.getGroup().getTitle()),
                                 joinRequest.getId());
+
+                // 8) 신청자에게 SSE 이벤트 전송 (알림 토글에 표시되지 않음)
+                notificationService.sendEventOnly(
+                                joinRequest.getRequester().getId(),
+                                "group-join-approved",
+                                Map.of(
+                                        "groupId", joinRequest.getGroup().getId(),
+                                        "requestId", joinRequest.getId()
+                                ));
+                log.info("Group join approved event sent to user: {}", joinRequest.getRequester().getId());
         }
 
         /**
@@ -149,6 +159,16 @@ public class GroupService {
                                 NotificationType.JOIN_REJECTED,
                                 String.format("'%s' 그룹 가입 신청이 거절되었습니다.", joinRequest.getGroup().getTitle()),
                                 joinRequest.getId());
+
+                // 6) 신청자에게 SSE 이벤트 전송 (알림 토글에 표시되지 않음)
+                notificationService.sendEventOnly(
+                                joinRequest.getRequester().getId(),
+                                "group-join-rejected",
+                                Map.of(
+                                        "groupId", joinRequest.getGroup().getId(),
+                                        "requestId", joinRequest.getId()
+                                ));
+                log.info("Group join rejected event sent to user: {}", joinRequest.getRequester().getId());
         }
 
         /**

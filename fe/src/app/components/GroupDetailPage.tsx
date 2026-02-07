@@ -18,7 +18,6 @@ import { GroupNotes } from "@/app/components/GroupNotes";
 import { sessionService } from "@/services/sessionService";
 import { ActiveSessionResponse } from "@/types/backend";
 import { toast } from "sonner";
-import { config } from "@/config";
 
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
@@ -92,34 +91,49 @@ export function GroupDetailPage() {
     }
   }, [topicGenerated, questionGenerated]);
 
-  // SSE 이벤트 리스너: AI 생성 완료 이벤트 수신
+  // 커스텀 SSE 이벤트 리스너 (전역 이벤트로 전파됨)
   useEffect(() => {
     if (!user || !groupId) return;
 
-    const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${user.id}`;
-    const eventSource = new EventSource(url, { withCredentials: true });
+    const handleCustomEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ type: string; data: any }>;
+      const { type, data } = customEvent.detail;
 
-    eventSource.addEventListener("ai-generation-complete", (event) => {
       try {
-        const data = JSON.parse(event.data);
-        if (data.groupId === Number(groupId)) {
+        // AI 생성 완료 이벤트
+        if (type === "ai-generation-complete" && data.groupId === Number(groupId)) {
           if (data.type === "topics") {
             setTopicGenerated(true);
           } else if (data.type === "questions") {
             setQuestionGenerated(true);
           }
         }
-      } catch (e) {
-        console.error("[GroupDetailPage] SSE event parsing failed:", e);
-      }
-    });
 
-    eventSource.onerror = (err) => {
-      console.error("[GroupDetailPage] SSE Connection error:", err);
+        // 세션 시작 이벤트
+        if (type === "session-started" && data.groupId === Number(groupId)) {
+          // 최신 세션 정보를 API로 가져와서 업데이트
+          sessionService.getActiveSession(Number(groupId))
+            .then(session => {
+              setActiveSession(session);
+            })
+            .catch(err => {
+              console.error("[GroupDetailPage] Failed to fetch active session:", err);
+            });
+        }
+
+        // 세션 종료 이벤트
+        if (type === "session-ended" && data.groupId === Number(groupId)) {
+          setActiveSession(null);
+        }
+      } catch (error) {
+        console.error("[GroupDetailPage] Custom event handling failed:", error);
+      }
     };
 
+    window.addEventListener('sse-custom-event', handleCustomEvent);
+
     return () => {
-      eventSource.close();
+      window.removeEventListener('sse-custom-event', handleCustomEvent);
     };
   }, [user, groupId]);
 

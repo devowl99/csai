@@ -109,6 +109,30 @@ export const notificationService = {
                 }
             });
 
+            // 커스텀 이벤트 리스닝 (ai-generation-complete, session-started, session-ended, group-join-approved, group-join-rejected)
+            const customEventTypes = [
+                "ai-generation-complete",
+                "session-started",
+                "session-ended",
+                "group-join-approved",
+                "group-join-rejected"
+            ];
+
+            customEventTypes.forEach(eventType => {
+                eventSource.addEventListener(eventType, (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        console.log(`[SSE] Custom event received: ${eventType}`, data);
+                        // 전역 이벤트로 전파
+                        window.dispatchEvent(new CustomEvent('sse-custom-event', {
+                            detail: { type: eventType, data }
+                        }));
+                    } catch (e) {
+                        console.error(`[SSE] Custom event parsing failed for ${eventType}:`, e);
+                    }
+                });
+            });
+
             eventSource.onerror = (err) => {
                 console.error("[Notification] SSE Connection error:", err);
                 if (eventSource) {
