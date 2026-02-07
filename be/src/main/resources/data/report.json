@@ -1,0 +1,58 @@
+[
+  {
+    "reportKey": 5001,
+    "sessionKey": 1001,
+    "groupTitle": "삼성전자 그룹 백엔드 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-20T20:30:00"
+  },
+  {
+    "reportKey": 5002,
+    "sessionKey": 1002,
+    "groupTitle": "삼성전자 그룹 백엔드 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-27T21:00:00"
+  },
+  {
+    "reportKey": 5003,
+    "sessionKey": 1003,
+    "groupTitle": "네이버 그룹 AI 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-23T22:20:00"
+  },
+  {
+    "reportKey": 5004,
+    "sessionKey": 1004,
+    "groupTitle": "네이버 그룹 AI 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-30T21:15:00"
+  },
+  {
+    "reportKey": 5005,
+    "sessionKey": 1005,
+    "groupTitle": "카카오 그룹 프론트엔드 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-25T21:15:00"
+  },
+  {
+    "reportKey": 5006,
+    "sessionKey": 1006,
+    "groupTitle": "카카오 그룹 프론트엔드 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-02-01T20:45:00"
+  },
+  {
+    "reportKey": 5007,
+    "sessionKey": 1007,
+    "groupTitle": "쿠팡 그룹 데이터 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-22T21:25:00"
+  },
+  {
+    "reportKey": 5008,
+    "sessionKey": 1008,
+    "groupTitle": "토스 그룹 백엔드 직무 스터디",
+    "status": "COMPLETED",
+    "createdAt": "2026-01-26T21:40:00"
+  }
+]

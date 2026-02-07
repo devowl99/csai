@@ -30,4 +30,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     // 세션ID로 보고서 찾기
     Optional<Report> findBySession_Id(Long sessionId);
+
+    boolean existsBySession_Id(Long sessionId);
+
+
 }

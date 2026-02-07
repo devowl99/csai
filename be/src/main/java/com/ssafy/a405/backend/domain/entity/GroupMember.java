@@ -3,11 +3,16 @@ package com.ssafy.a405.backend.domain.entity;
 import com.ssafy.a405.backend.domain.enums.GroupRole;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 @Entity
 @Table(name = "group_members")
 public class GroupMember {
