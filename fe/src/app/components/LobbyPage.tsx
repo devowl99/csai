@@ -77,6 +77,47 @@ export function LobbyPage() {
     initLobby();
   }, [isLoggedIn]);
 
+  // 2. 커스텀 SSE 이벤트 리스너: 그룹 참여 상태 실시간 반영
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    const handleCustomEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ type: string; data: any }>;
+      const { type, data } = customEvent.detail;
+
+      try {
+        // 그룹 참여 승인 이벤트
+        if (type === "group-join-approved") {
+          const groupId = String(data.groupId);
+          setPendingGroupIds(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(groupId);
+            return newSet;
+          });
+          setApprovedGroupIds(prev => new Set(prev).add(groupId));
+        }
+
+        // 그룹 참여 거절 이벤트
+        if (type === "group-join-rejected") {
+          const groupId = String(data.groupId);
+          setPendingGroupIds(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(groupId);
+            return newSet;
+          });
+        }
+      } catch (error) {
+        console.error("[LobbyPage] Custom event handling failed:", error);
+      }
+    };
+
+    window.addEventListener('sse-custom-event', handleCustomEvent);
+
+    return () => {
+      window.removeEventListener('sse-custom-event', handleCustomEvent);
+    };
+  }, [isLoggedIn]);
+
   // 필터 변경 시 페이지를 첫 페이지로 리셋
   useEffect(() => {
     setCurrentPage(0);
