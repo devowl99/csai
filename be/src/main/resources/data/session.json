@@ -1,0 +1,74 @@
+[
+  {
+    "sessionKey": 1001,
+    "groupTitle": "삼성전자 그룹 백엔드 직무 스터디",
+    "hostEmail": "minji01@test.com",
+    "title": "백엔드 면접 1회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-20T19:00:00",
+    "endTime": "2026-01-20T20:10:00"
+  },
+  {
+    "sessionKey": 1002,
+    "groupTitle": "삼성전자 그룹 백엔드 직무 스터디",
+    "hostEmail": "minji01@test.com",
+    "title": "백엔드 면접 2회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-27T19:30:00",
+    "endTime": "2026-01-27T20:35:00"
+  },
+  {
+    "sessionKey": 1003,
+    "groupTitle": "네이버 그룹 AI 직무 스터디",
+    "hostEmail": "hyunwoo02@test.com",
+    "title": "AI 면접 1회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-23T21:00:00",
+    "endTime": "2026-01-23T22:05:00"
+  },
+  {
+    "sessionKey": 1004,
+    "groupTitle": "네이버 그룹 AI 직무 스터디",
+    "hostEmail": "hyunwoo02@test.com",
+    "title": "AI 면접 2회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-30T20:00:00",
+    "endTime": "2026-01-30T21:00:00"
+  },
+  {
+    "sessionKey": 1005,
+    "groupTitle": "카카오 그룹 프론트엔드 직무 스터디",
+    "hostEmail": "choco05@test.com",
+    "title": "FE 면접 1회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-25T20:00:00",
+    "endTime": "2026-01-25T21:00:00"
+  },
+  {
+    "sessionKey": 1006,
+    "groupTitle": "카카오 그룹 프론트엔드 직무 스터디",
+    "hostEmail": "choco05@test.com",
+    "title": "FE 면접 2회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-02-01T19:30:00",
+    "endTime": "2026-02-01T20:30:00"
+  },
+  {
+    "sessionKey": 1007,
+    "groupTitle": "쿠팡 그룹 데이터 직무 스터디",
+    "hostEmail": "jiho03@test.com",
+    "title": "데이터 면접 1회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-22T20:00:00",
+    "endTime": "2026-01-22T21:05:00"
+  },
+  {
+    "sessionKey": 1008,
+    "groupTitle": "토스 그룹 백엔드 직무 스터디",
+    "hostEmail": "jun09@test.com",
+    "title": "백엔드 면접 1회차",
+    "sessionStatus": "ENDED",
+    "startTime": "2026-01-26T20:00:00",
+    "endTime": "2026-01-26T21:20:00"
+  }
+]
