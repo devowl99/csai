@@ -276,7 +276,6 @@ export class TeamLeadMixedRecorder {
 
         // 2. 서버에 stop 신호 한 번만 전송
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            await new Promise(resolve => setTimeout(resolve, 500)); // 0.5초 딜레이
             this.ws.send(JSON.stringify({ type: "stop", order }));
         }
 
