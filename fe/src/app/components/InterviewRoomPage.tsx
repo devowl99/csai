@@ -656,11 +656,13 @@ export function InterviewRoomPage() {
           <Button
             size="icon"
             variant="secondary"
+            disabled={!isHost}
             className={cn(
               "size-12 rounded-full",
               isRecording
                 ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
-                : "bg-gray-700 hover:bg-gray-600 text-white"
+                : "bg-gray-700 hover:bg-gray-600 text-white",
+              !isHost && "opacity-50 cursor-not-allowed"
             )}
             onClick={handleToggleRecording}
           >
