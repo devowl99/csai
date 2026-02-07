@@ -8,11 +8,6 @@ import { SessionEndDialog } from "@/app/components/SessionEndDialog";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/app/components/ui/tooltip";
-import {
   Mic,
   MicOff,
   Video,
@@ -420,7 +415,6 @@ export function InterviewRoomPage() {
    */
   const handleToggleRecording = () => {
     if (!isHost) {
-      toast.error("스터디 호스트만 녹음을 제어할 수 있습니다.");
       return;
     }
 
@@ -496,11 +490,9 @@ export function InterviewRoomPage() {
 
   const handleConfirmEnd = async () => {
     if (!groupId || !resolvedSessionId) {
-      toast.error("세션 정보가 없습니다.");
       return;
     }
     if (!isHost) {
-      toast.error("세션 호스트만 종료할 수 있습니다.");
       return;
     }
     try {
@@ -519,7 +511,6 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeTopic(Number(groupId));
       setCurrentDisplay({ type: "topic", content });
-      toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
       toast.error("사용 가능한 주제가 없습니다.");
     }
@@ -530,7 +521,6 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeQuestion(Number(groupId));
       setCurrentDisplay({ type: "question", content });
-      toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
       toast.error("사용 가능한 질문이 없습니다.");
     }
@@ -658,30 +648,21 @@ export function InterviewRoomPage() {
           </Button>
 
           {/* 녹음/정지 (STT 송신 on/off) */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="icon"
-                variant="secondary"
-                disabled={!isHost}
-                className={cn(
-                  "size-12 rounded-full",
-                  isRecording
-                    ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
-                    : "bg-gray-700 hover:bg-gray-600 text-white",
-                  !isHost && "opacity-50 cursor-not-allowed"
-                )}
-                onClick={handleToggleRecording}
-              >
-                {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
-              </Button>
-            </TooltipTrigger>
-            {!isHost && (
-              <TooltipContent>
-                <p>세션 호스트만 녹음을 제어할 수 있습니다.</p>
-              </TooltipContent>
+          <Button
+            size="icon"
+            variant="secondary"
+            disabled={!isHost}
+            className={cn(
+              "size-12 rounded-full",
+              isRecording
+                ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
+                : "bg-gray-700 hover:bg-gray-600 text-white",
+              !isHost && "opacity-50 cursor-not-allowed"
             )}
-          </Tooltip>
+            onClick={handleToggleRecording}
+          >
+            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
+          </Button>
 
           {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
           {isHost ? (

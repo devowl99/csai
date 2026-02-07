@@ -113,7 +113,7 @@ export function StudyPreview() {
             <div>
               <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight">스터디 찾기</h2>
               <p className="text-gray-500 text-lg font-medium">
-                실전과 똑같은 긴장감, 다양한 직무의 스터디 그룹을 만나보세요.
+                실전과 똑같은 긴장감! 나에게 딱 맞는 스터디 그룹을 만나보세요.
               </p>
             </div>
 

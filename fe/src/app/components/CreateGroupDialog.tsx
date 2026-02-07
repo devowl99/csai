@@ -73,14 +73,12 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
   // 카테고리 추가 핸들러
   const handleAddCategory = () => {
     if (!majorCategory || !middleCategory || !minorCategory || !detailCategory) {
-      toast.error("모든 분류를 선택해주세요.");
       return;
     }
 
     const categoryPath = `${majorCategory}/${middleCategory}/${minorCategory}/${detailCategory}`;
 
     if (selectedCategories.includes(categoryPath)) {
-      toast.error("이미 추가된 카테고리입니다.");
       return;
     }
 
@@ -178,8 +176,6 @@ export function CreateGroupDialog({ open, onOpenChange }: CreateGroupDialogProps
         maxMembers,
         jobIds: derivedJobIds, // 매핑된 ID 전송
       });
-
-      toast.success("그룹이 생성되었습니다!");
 
       // Reset form
       setTitle("");

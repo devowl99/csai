@@ -108,7 +108,7 @@ export function RecruitCalendar() {
                 </div>
               ) : (
                 displayedEvents.map((event) => (
-                  <div key={event.id} className="p-5 border border-gray-100 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all bg-gray-50/30 group">
+                  <div key={event.id} className="p-5 border border-gray-100 rounded-2xl transition-all bg-gray-50/30 group">
                     <div className="flex items-center gap-4 mb-4">
                       <div className={`w-11 h-11 rounded-xl ${event.color} flex items-center justify-center text-white font-black text-lg shadow-sm`}>
                         {event.company.charAt(0)}
@@ -138,7 +138,7 @@ export function RecruitCalendar() {
                   className="font-bold text-gray-400 hover:text-blue-600 transition-colors"
                   onClick={() => setShowAllNews(!showAllNews)}
                 >
-                  {showAllNews ? "접기" : "공고 전체 보기"}
+                  {showAllNews ? "접기" : "펼치기"}
                 </Button>
               </div>
             )}

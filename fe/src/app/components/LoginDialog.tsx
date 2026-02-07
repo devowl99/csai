@@ -64,19 +64,13 @@ export function LoginDialog({ open, onOpenChange , onSignupClick }: LoginDialogP
     try {
       if (mode === "login") {
         await login({ email, password });
-        // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
-        toast.success("로그인되었습니다.", { duration: 1000 });
       } else {
         await signup({ email, password, nickname });
-        // [수정 포인트] 유지 시간을 2초(2000ms)로 단축
-        toast.success("회원가입이 완료되었습니다!", { duration: 2000 });
       }
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "인증에 실패했습니다.";
       setError(message);
-      // 에러 알림도 가독성을 위해 시간을 3초로 적절히 설정
-      toast.error(message, { duration: 3000 });
     } finally {
       setIsLoading(false);
     }

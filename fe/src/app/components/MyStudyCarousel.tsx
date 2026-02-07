@@ -114,7 +114,7 @@ export function MyStudyCarousel() {
           {visibleSlots.map((group, index) => (
             <div key={group?.id || `empty-${index}`} className="h-full">
               {group ? (
-                <Card className="p-6 hover:shadow-xl transition-all duration-300 flex flex-col group h-full">
+                <Card className="p-6 transition-all duration-300 flex flex-col group h-full">
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-lg mb-2 transition-colors">{group.title}</h3>
@@ -156,7 +156,7 @@ export function MyStudyCarousel() {
                     <Button
                       size="sm"
                       onClick={() => handleGoToGroup(group.id)}
-                      className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all cursor-pointer hover:scale-105 active:scale-95"
+                      className="gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all cursor-pointer active:scale-95"
                     >
                       <ArrowRight className="size-4" />
                       바로가기
@@ -165,7 +165,7 @@ export function MyStudyCarousel() {
                 </Card>
               ) : (
                 <Card
-                  className="p-6 h-full min-h-[250px] flex items-center justify-center cursor-pointer hover:shadow-xl transition-all border-2 border-dashed border-gray-200 bg-gray-50/50 group"
+                  className="p-6 h-full min-h-[250px] flex items-center justify-center cursor-pointer transition-all border-2 border-dashed border-gray-200 bg-gray-50/50 group"
                   onClick={handleCreateStudy}
                 >
                   <div className="flex flex-col items-center justify-center text-gray-400 group-hover:text-blue-500 transition-colors">

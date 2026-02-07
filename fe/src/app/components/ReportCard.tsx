@@ -21,7 +21,7 @@ interface ReportCardProps {
 
 export function ReportCard({ report, onViewDetails }: ReportCardProps) {
   return (
-    <Card className="p-6 hover:shadow-lg transition-all">
+    <Card className="p-6 transition-all">
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-2">

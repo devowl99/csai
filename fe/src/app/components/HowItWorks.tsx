@@ -43,7 +43,7 @@ export function HowItWorks() {
           {steps.map((step, index) => {
             const Icon = step.icon;
             return (
-              <Card key={index} className="p-6 hover:shadow-lg transition-shadow">
+              <Card key={index} className="p-6 transition-shadow">
                 <div className={`size-12 ${step.color} rounded-full flex items-center justify-center mb-4`}>
                   <Icon className="size-6" />
                 </div>

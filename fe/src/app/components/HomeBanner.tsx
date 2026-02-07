@@ -30,7 +30,7 @@ export function HomeBanner() {
       <div className="max-w-6xl mx-auto px-6">
         <div
           onClick={handleBannerClick}
-          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center cursor-pointer hover:shadow-lg ${currentSlide === 0
+          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center cursor-pointer ${currentSlide === 0
             ? "bg-gradient-to-r from-purple-400 via-pink-300 to-rose-200"
             : "bg-gradient-to-r from-blue-400 via-blue-300 to-cyan-200"
             }`}
@@ -72,14 +72,14 @@ export function HomeBanner() {
                         <p className="text-gray-800 text-xs md:text-sm font-medium">① 스터디 그룹 찾기</p>
                       </div>
                       <div className="bg-white/90 backdrop-blur-sm rounded-lg px-4 py-2 shadow-md ml-auto max-w-[220px] md:max-w-[280px]">
-                        <p className="text-gray-800 text-xs md:text-sm">② WebRTC 실시간 모의 면접</p>
+                        <p className="text-gray-800 text-xs md:text-sm">② AI 추천 질문으로 모의 면접</p>
                       </div>
                       <div className="bg-purple-500 rounded-lg px-4 py-2 shadow-md mr-auto max-w-[240px] md:max-w-[300px]">
                         <p className="text-white text-xs md:text-sm font-medium">③ AI 상세 리포트로 분석! 📈</p>
                       </div>
                     </div>
                     {/* Decorative Megaphone - 가려짐 방지를 위해 위치 조정 */}
-                    <div className="absolute -top-6 -right-2 md:-right-4 bg-gradient-to-br from-purple-500 to-pink-600 rounded-full p-3 md:p-4 shadow-lg hidden sm:block">
+                    <div className="absolute -top-4 -right-1 md:-right-4 bg-gradient-to-br from-purple-500 to-pink-600 rounded-full p-3 md:p-4 shadow-lg hidden sm:block">
                       <Megaphone className="size-6 md:size-8 text-white" />
                     </div>
                   </div>
@@ -117,7 +117,7 @@ export function HomeBanner() {
                         <p className="text-white text-xs md:text-sm font-medium">실전 연습하고 합격 가자! 💪</p>
                       </div>
                     </div>
-                    <div className="absolute -top-6 -right-2 md:-right-4 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full p-3 md:p-4 shadow-lg transform rotate-12 hidden sm:block">
+                    <div className="absolute -top-4 -right-1 md:-right-4 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full p-3 md:p-4 shadow-lg transform rotate-12 hidden sm:block">
                       <Megaphone className="size-6 md:size-8 text-white" />
                     </div>
                   </div>

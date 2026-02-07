@@ -24,7 +24,6 @@ import { useNavigation } from "@/app/contexts/NavigationContext";
 import { groupService } from "@/services/groupService";
 import { reportService } from "@/services/reportService";
 import { userService } from "@/services/userService";
-import { toast } from "sonner";
 
 interface MyPageGroup {
   id: string;
@@ -123,13 +122,8 @@ export function MyPage() {
       // 2. AuthContext의 사용자 정보 새로고침
       await refreshUser();
 
-      // 3. 성공 메시지 표시
-      toast.success('프로필이 수정되었습니다.');
-
     } catch (error) {
-      // 4. 실패 메시지 표시
       console.error('Failed to update profile:', error);
-      toast.error('프로필 수정에 실패했습니다.');
     }
   };
 
@@ -271,13 +265,13 @@ export function MyPage() {
                         }).map((group) => (
                           <Card
                             key={group.id}
-                            className="p-7 hover:shadow-xl hover:-translate-y-1 transition-all border-none shadow-sm ring-1 ring-gray-100 group/card cursor-pointer bg-white rounded-2xl"
+                            className="p-7 transition-all border-none shadow-sm ring-1 ring-gray-100 cursor-pointer bg-white rounded-2xl"
                             onClick={() => handleGroupClick(group.id)}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex-1">
                                 <div className="flex items-center gap-3 mb-3">
-                                  <h4 className="text-lg font-bold text-gray-900 group-hover/card:text-blue-600 transition-colors">{group.name}</h4>
+                                  <h4 className="text-lg font-bold text-gray-900 transition-colors">{group.name}</h4>
                                   {group.role === "leader" && <Badge className="bg-yellow-400 text-yellow-900 font-bold border-none px-2 rounded-md">그룹장</Badge>}
                                   {group.hasActiveSession && <Badge className="bg-red-500 text-white font-bold border-none px-2 rounded-md animate-pulse">Live</Badge>}
                                 </div>
@@ -295,8 +289,8 @@ export function MyPage() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
-                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 group-hover/card:text-blue-600 transition-colors">그룹 보기</Button>
-                                <ChevronRight className="size-6 text-gray-300 group-hover/card:text-blue-500 group-hover/card:translate-x-1 transition-all" />
+                                <Button size="sm" variant="ghost" className="hidden sm:flex font-bold text-gray-400 transition-colors">그룹 보기</Button>
+                                <ChevronRight className="size-6 text-gray-300 transition-all" />
                               </div>
                             </div>
                           </Card>
