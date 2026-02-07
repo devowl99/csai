@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -69,7 +68,7 @@ public class AITopicController {
         if (result.isEmpty()) {
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
-                    .body(Map.of("message", "사용 가능한 주제가 없습니다"));
+                    .body("사용 가능한 주제가 없습니다");
         }
 
         AITopic topic = result.get();

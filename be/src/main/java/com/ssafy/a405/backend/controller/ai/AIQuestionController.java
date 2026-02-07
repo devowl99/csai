@@ -20,7 +20,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -71,7 +70,7 @@ public class AIQuestionController {
         if (result.isEmpty()) {
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
-                    .body(Map.of("message", "사용 가능한 질문이 없습니다."));
+                    .body("사용 가능한 질문이 없습니다.");
         }
 
         AIQuestion question = result.get();
