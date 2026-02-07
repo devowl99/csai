@@ -145,13 +145,27 @@ public class NotificationService {
         sendToClient(receiver.getId(), NotificationResponse.from(saved));
     }
 
+    /**
+     * DB 저장 없이 SSE 이벤트만 전송 (알림 토글에 표시되지 않음)
+     * @param receiverId - 수신자 사용자 ID
+     * @param eventType - 이벤트 타입 (예: "ai-generation-complete")
+     * @param data - 이벤트 데이터
+     */
+    public void sendEventOnly(Long receiverId, String eventType, Map<String, Object> data) {
+        sendToClientWithEventName(receiverId, eventType, data);
+    }
+
     private void sendToClient(Long receiverId, Object data) {
+        sendToClientWithEventName(receiverId, "notification", data);
+    }
+
+    private void sendToClientWithEventName(Long receiverId, String eventName, Object data) {
         java.util.List<SseEmitter> userEmitters = emitters.get(receiverId);
         if (userEmitters != null) {
             userEmitters.forEach(emitter -> {
                 try {
                     emitter.send(SseEmitter.event()
-                            .name("notification")
+                            .name(eventName)
                             .data(data));
                 } catch (IOException e) {
                     userEmitters.remove(emitter);
