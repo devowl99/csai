@@ -8,6 +8,11 @@ import { SessionEndDialog } from "@/app/components/SessionEndDialog";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/app/components/ui/tooltip";
+import {
   Mic,
   MicOff,
   Video,
@@ -653,19 +658,30 @@ export function InterviewRoomPage() {
           </Button>
 
           {/* 녹음/정지 (STT 송신 on/off) */}
-          <Button
-            size="icon"
-            variant="secondary"
-            className={cn(
-              "size-12 rounded-full",
-              isRecording
-                ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
-                : "bg-gray-700 hover:bg-gray-600 text-white"
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="secondary"
+                disabled={!isHost}
+                className={cn(
+                  "size-12 rounded-full",
+                  isRecording
+                    ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
+                    : "bg-gray-700 hover:bg-gray-600 text-white",
+                  !isHost && "opacity-50 cursor-not-allowed"
+                )}
+                onClick={handleToggleRecording}
+              >
+                {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
+              </Button>
+            </TooltipTrigger>
+            {!isHost && (
+              <TooltipContent>
+                <p>세션 호스트만 녹음을 제어할 수 있습니다.</p>
+              </TooltipContent>
             )}
-            onClick={handleToggleRecording}
-          >
-            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
-          </Button>
+          </Tooltip>
 
           {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
           {isHost ? (
