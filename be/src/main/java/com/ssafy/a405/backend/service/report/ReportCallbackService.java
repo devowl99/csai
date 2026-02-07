@@ -47,7 +47,7 @@ public class ReportCallbackService {
                     Report newReport = Report.builder()
                             .session(em.getReference(Session.class, request.sessionId()))
                             .group(em.getReference(StudyGroup.class, request.groupId()))
-                            .status(ReportStatus.CREATING)
+                            .status(ReportStatus.COMPLETED)
                             .createdAt(LocalDateTime.now())
                             .build();
 
