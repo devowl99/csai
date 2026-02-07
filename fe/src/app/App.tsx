@@ -78,7 +78,6 @@ function AppContent() {
               <StudyPreview />
             </main>
             <Footer />
-            <Toaster position="top-center" richColors />
           </div>
         } />
         <Route path="/lobby" element={<LobbyPage />} />
@@ -113,6 +112,7 @@ export default function App() {
                 <NavigationProvider>
                   <NotificationProvider>
                     <AppContent />
+                    <Toaster position="top-center" richColors />
                   </NotificationProvider>
                 </NavigationProvider>
               </GroupProvider>

@@ -77,12 +77,10 @@ export function SignupPage() {
         nickname: signupName,
       });
 
-      toast.success("회원가입이 완료되었습니다!");
       navigateTo("home");
     } catch (err) {
       const message = err instanceof Error ? err.message : "회원가입에 실패했습니다.";
       setError(message);
-      toast.error(message);
     } finally {
       setIsLoading(false);
     }

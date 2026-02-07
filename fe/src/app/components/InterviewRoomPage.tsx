@@ -415,7 +415,6 @@ export function InterviewRoomPage() {
    */
   const handleToggleRecording = () => {
     if (!isHost) {
-      toast.error("스터디 호스트만 녹음을 제어할 수 있습니다.");
       return;
     }
 
@@ -491,11 +490,9 @@ export function InterviewRoomPage() {
 
   const handleConfirmEnd = async () => {
     if (!groupId || !resolvedSessionId) {
-      toast.error("세션 정보가 없습니다.");
       return;
     }
     if (!isHost) {
-      toast.error("세션 호스트만 종료할 수 있습니다.");
       return;
     }
     try {
@@ -514,9 +511,7 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeTopic(Number(groupId));
       setCurrentDisplay({ type: "topic", content });
-      toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
-      console.error("주제 소비 에러:", error);
       toast.error("사용 가능한 주제가 없습니다.");
     }
   };
@@ -526,9 +521,7 @@ export function InterviewRoomPage() {
     try {
       const { content } = await aiService.consumeQuestion(Number(groupId));
       setCurrentDisplay({ type: "question", content });
-      toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
-      console.error("질문 소비 에러:", error);
       toast.error("사용 가능한 질문이 없습니다.");
     }
   };

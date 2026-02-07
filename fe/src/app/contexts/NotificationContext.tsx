@@ -91,7 +91,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             setNotifications((prev) =>
                 prev.map((n) => (n.id === id ? { ...n, isRead: false } : n))
             );
-            toast.error("읽음 처리에 실패했습니다.");
         }
     };
 
@@ -115,7 +114,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         // 참여 신청 처리
         if (notification.type === "join_request") {
             if (!notification.requestId || !notification.groupId) {
-                toast.error("잘못된 요청 데이터입니다.");
                 return;
             }
 
@@ -125,10 +123,8 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             try {
                 if (action === "approve") {
                     await groupService.approveJoinRequest(requestId, groupId);
-                    toast.success(`${notification.userName}님의 신청을 승인했습니다.`);
                 } else if (action === "reject") {
                     await groupService.rejectJoinRequest(requestId, groupId);
-                    toast.success(`${notification.userName}님의 신청을 거절했습니다.`);
                 }
 
                 if (user) {
@@ -139,7 +135,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 deleteNotification(notification.id);
             } catch (error) {
                 console.error("Failed to process join request:", error);
-                toast.error("요청 처리에 실패했습니다.");
             }
             return;
         }

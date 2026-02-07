@@ -154,28 +154,21 @@ export class TeamLeadMixedRecorder {
     private mediaRecorder: MediaRecorder | null = null;
     private sources: Map<string, { sourceNode: MediaStreamAudioSourceNode; gainNode: GainNode }> = new Map();
     private _started = false;
-
-    // ✅ 헤더 정보를 저장할 변수 추가
-    private headerChunk: Uint8Array | null = null;
+    private chunkInterval: number = 3000;
+    private loopTimer: any = null; // 타이머 관리를 위한 변수
 
     constructor(wsBaseUrl: string, groupId: string, sessionId: string) {
         if (!wsBaseUrl) {
-            console.error("❌ AI 서버 URL이 설정되지 않았습니다. config/index.ts를 확인하세요.");
             wsBaseUrl = "https://1ef6-211-192-252-16.ngrok-free.app"; 
         }
-
         const protocol = 'wss';
         const cleanBase = wsBaseUrl.replace(/^https?:\/\//, '');
         this.wsUrl = `${protocol}://${cleanBase}/ws/stt?groupId=${groupId}&sessionId=${sessionId}`;
-        console.log("🔗 시도 중인 웹소켓 URL:", this.wsUrl);
     }
 
     async start({ order, question }: { order: number; question: string }) {
         if (this._started) return;
         this._started = true;
-        
-        // ✅ 시작 시 헤더 초기화
-        this.headerChunk = null;
 
         this.ws = new WebSocket(this.wsUrl);
         this.ws.binaryType = "arraybuffer";
@@ -199,59 +192,67 @@ export class TeamLeadMixedRecorder {
             this.ws.onerror = rej;
         });
 
+        // 1. 전체 세션 시작 신호 한 번만 전송
         this.ws.send(JSON.stringify({ type: "start", order, question }));
-
         await waitForAck;
-        console.log("[STT] 서버 준비 완료, 녹음 전송을 시작합니다.");
+
+        console.log("[STT] 세션 시작됨. 3초 단위 루프 가동.");
 
         this.audioCtx = new AudioContext();
-        
-        // ✅ AudioContext 활성화 보장
         if (this.audioCtx.state === "suspended") {
             await this.audioCtx.resume();
         }
-
         this.dest = this.audioCtx.createMediaStreamDestination();
-        this.mediaRecorder = new MediaRecorder(this.dest.stream, { mimeType: "audio/webm;codecs=opus" });
-        
-        this.mediaRecorder.ondataavailable = async (evt) => {
-            if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
-                const currentArrayBuffer = await evt.data.arrayBuffer();
-                const currentUint8Array = new Uint8Array(currentArrayBuffer);
 
-                // ✅ 1. 첫 번째 청크를 헤더로 저장
-                if (!this.headerChunk) {
-                    this.headerChunk = currentUint8Array;
-                    console.log("[STT] WebM 헤더 정보 추출 완료");
-                }
-
-                // ✅ 2. 헤더와 현재 데이터를 합쳐서 전송
-                // 서버 ffmpeg가 매 청크를 읽을 때마다 올바른 스트림 정보를 파악하게 합니다.
-                const combined = new Uint8Array(this.headerChunk.length + currentUint8Array.length);
-                combined.set(this.headerChunk);
-                combined.set(currentUint8Array, this.headerChunk.length);
-
-                this.ws.send(combined.buffer); 
-            }
-        };
-        this.mediaRecorder.start(3000);
+        // 2. 내부 녹음 루프 시작
+        this.recordingLoop();
     }
 
+    private recordingLoop() {
+        // 세션 자체가 종료되었으면 루프를 돌지 않음
+        if (!this._started || !this.dest || !this.ws) return;
+
+        const recorder = new MediaRecorder(this.dest.stream, { 
+            mimeType: "audio/webm;codecs=opus" 
+        });
+
+        recorder.ondataavailable = async (evt) => {
+            if (evt.data.size > 0 && this.ws?.readyState === WebSocket.OPEN) {
+                const buffer = await evt.data.arrayBuffer();
+                // 서버로 3초치 독립 WebM 파일 전송
+                this.ws.send(buffer);
+            }
+        };
+
+        recorder.onstop = () => {
+            // 현재 리코더가 멈췄을 때, 전체 세션이 아직 진행 중이라면 즉시 다음 녹음 시작
+            if (this._started) {
+                this.recordingLoop();
+            }
+        };
+
+        recorder.start();
+        this.mediaRecorder = recorder;
+
+        // 3초 뒤에 중지시켜서 ondataavailable을 트리거하고 onstop으로 다음 루프 실행
+        this.loopTimer = setTimeout(() => {
+            if (recorder.state === "recording") {
+                recorder.stop();
+            }
+        }, this.chunkInterval);
+    }
+
+    // 참가자 트랙 추가/제거 로직 (기존과 동일)
     addTrack(id: string, stream: MediaStream) {
         if (!this.audioCtx || !this.dest || this.sources.has(id)) return;
-        
-        // ✅ 오디오 트랙만 추출하여 안정적으로 믹싱
         const audioTracks = stream.getAudioTracks();
         if (audioTracks.length === 0) return;
-        
         const audioOnlyStream = new MediaStream([audioTracks[0]]);
         const sourceNode = this.audioCtx.createMediaStreamSource(audioOnlyStream);
         const gainNode = this.audioCtx.createGain();
         gainNode.gain.value = 1.0;
-
         sourceNode.connect(gainNode).connect(this.dest);
         this.sources.set(id, { sourceNode, gainNode });
-        console.log(`[Mixer] Track added: ${id}`);
     }
 
     removeTrack(id: string) {
@@ -263,23 +264,39 @@ export class TeamLeadMixedRecorder {
         }
     }
 
-    async stop(order : number) {
-        this._started = false;
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            try {
-                this.ws.send(JSON.stringify({ type: "stop", "order": order}));
-            } catch (e) {
-                console.warn("Stop 시그널 전송 실패:", e);
-            }
+    async stop(order: number) {
+        console.log("[STT] 전체 세션 종료 요청됨.");
+        this._started = false; // 루프 방지 플래그 먼저 해제
+
+        // 1. 진행 중인 타이머 해제
+        if (this.loopTimer) {
+            clearTimeout(this.loopTimer);
+            this.loopTimer = null;
         }
-        this.mediaRecorder?.stop();
+
+        // 2. 서버에 stop 신호 한 번만 전송
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: "stop", order }));
+        }
+
+        // 3. 현재 녹음기 중지
+        if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") {
+            // onstop 이벤트에서 _started가 false이므로 재귀 호출되지 않음
+            this.mediaRecorder.stop();
+        }
+
+        // 4. 리소스 정리
         this.sources.forEach((_, id) => this.removeTrack(id));
-        await this.audioCtx?.close();
-        this.ws?.close();
-        this.ws = null;
-        this.audioCtx = null;
-        // ✅ 종료 시 헤더 데이터 비우기
-        this.headerChunk = null;
+        if (this.audioCtx) {
+            await this.audioCtx.close();
+            this.audioCtx = null;
+        }
+        
+        if (this.ws) {
+            this.ws.close();
+            this.ws = null;
+        }
+        this.mediaRecorder = null;
     }
 }
 
