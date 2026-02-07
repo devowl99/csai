@@ -99,7 +99,7 @@ export function Header() {
               {isLoggedIn && (
                 <>
                   <NotificationDropdown />
-                  <span className="text-sm text-gray-700 hidden lg:inline-block font-semibold">
+                  <span className="text-sm text-gray-700 hidden lg:inline-block font-semibold mr-3">
                     {user?.nickname || user?.email}님
                   </span>
                   <Button variant="outline" size="sm" className="gap-2 border-gray-300 font-medium" onClick={handleLogout}>

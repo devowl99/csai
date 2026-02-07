@@ -138,7 +138,7 @@ export function RecruitCalendar() {
                   className="font-bold text-gray-400 hover:text-blue-600 transition-colors"
                   onClick={() => setShowAllNews(!showAllNews)}
                 >
-                  {showAllNews ? "접기" : "공고 전체 보기"}
+                  {showAllNews ? "접기" : "펼치기"}
                 </Button>
               </div>
             )}

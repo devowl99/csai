@@ -209,7 +209,7 @@ export function LobbyPage() {
           <div className="max-w-6xl mx-auto px-6 py-10 md:py-14">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-10">
               <div>
-                <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-3 tracking-tight">스터디 그룹 로비</h1>
+                <h1 className="text-3xl md:text-4xl font-black text-gray-900 mb-3 tracking-tight">스터디 그룹</h1>
                 <p className="text-gray-500 text-lg font-medium">원하는 직무의 스터디 그룹을 찾거나, 새로운 그룹을 만들어보세요.</p>
               </div>
               <Button
