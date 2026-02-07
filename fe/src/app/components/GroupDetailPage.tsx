@@ -18,6 +18,7 @@ import { GroupNotes } from "@/app/components/GroupNotes";
 import { sessionService } from "@/services/sessionService";
 import { ActiveSessionResponse } from "@/types/backend";
 import { toast } from "sonner";
+import { config } from "@/config";
 
 export function GroupDetailPage() {
   const { isLoggedIn, user } = useAuth();
@@ -44,6 +45,9 @@ export function GroupDetailPage() {
 
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [topicGenerated, setTopicGenerated] = useState(false);
+  const [questionGenerated, setQuestionGenerated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
 
@@ -79,6 +83,46 @@ export function GroupDetailPage() {
     loadGroupDetail();
   }, [groupId, navigateTo]);
 
+  // 주제/질문 생성 완료 상태 추적
+  useEffect(() => {
+    if (topicGenerated && questionGenerated) {
+      setIsGenerating(false);
+      setTopicGenerated(false);
+      setQuestionGenerated(false);
+    }
+  }, [topicGenerated, questionGenerated]);
+
+  // SSE 이벤트 리스너: AI 생성 완료 이벤트 수신
+  useEffect(() => {
+    if (!user || !groupId) return;
+
+    const url = `${config.api.baseUrl}/api/notifications/subscribe?userId=${user.id}`;
+    const eventSource = new EventSource(url, { withCredentials: true });
+
+    eventSource.addEventListener("ai-generation-complete", (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.groupId === Number(groupId)) {
+          if (data.type === "topics") {
+            setTopicGenerated(true);
+          } else if (data.type === "questions") {
+            setQuestionGenerated(true);
+          }
+        }
+      } catch (e) {
+        console.error("[GroupDetailPage] SSE event parsing failed:", e);
+      }
+    });
+
+    eventSource.onerror = (err) => {
+      console.error("[GroupDetailPage] SSE Connection error:", err);
+    };
+
+    return () => {
+      eventSource.close();
+    };
+  }, [user, groupId]);
+
   const members = group?.members || [];
   const isMember = isLoggedIn && user && members.some((member) =>
     member.id === String(user.id) || member.id === String(user.id)
@@ -104,6 +148,9 @@ export function GroupDetailPage() {
   const handleGenerateTopics = async () => {
     if (!group) return;
     if (confirm("AI 스터디 주제/질문을 생성하시겠습니까?\n직무 태그를 기반으로 면접 질문이 생성됩니다.")) {
+      setIsGenerating(true);
+      setTopicGenerated(false);
+      setQuestionGenerated(false);
       try {
         await Promise.all([
           aiService.generateTopics(Number(group.id)),
@@ -113,6 +160,7 @@ export function GroupDetailPage() {
       } catch (error) {
         console.error("Failed to generate topics:", error);
         alert("주제/질문 생성 요청에 실패했습니다.");
+        setIsGenerating(false);
       }
     }
   };
@@ -304,9 +352,15 @@ export function GroupDetailPage() {
                       화상 스터디 시작
                     </Button>
                     {isMember && group.createdBy === user?.nickname && (
-                      <Button size="lg" variant="outline" className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all" onClick={handleGenerateTopics}>
+                      <Button 
+                        size="lg" 
+                        variant="outline" 
+                        disabled={isGenerating}
+                        className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed" 
+                        onClick={handleGenerateTopics}
+                      >
                         <Crown className="size-5" />
-                        AI 주제/질문 생성 요청
+                        {isGenerating ? "생성 중입니다..." : "AI 주제/질문 생성 요청"}
                       </Button>
                     )}
                   </>

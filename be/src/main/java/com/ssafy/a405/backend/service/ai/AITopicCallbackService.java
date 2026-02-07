@@ -3,7 +3,9 @@ package com.ssafy.a405.backend.service.ai;
 import com.ssafy.a405.backend.domain.entity.AITopic;
 import com.ssafy.a405.backend.domain.entity.StudyGroup;
 import com.ssafy.a405.backend.repository.AITopicRepository;
+import com.ssafy.a405.backend.repository.StudyGroupRepository;
 import com.ssafy.a405.backend.dto.request.ai.AITopicCallbackRequest;
+import com.ssafy.a405.backend.service.notification.NotificationService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +22,8 @@ import java.time.LocalDateTime;
 public class AITopicCallbackService {
 
     private final AITopicRepository aiTopicRepository;
+    private final StudyGroupRepository studyGroupRepository;
+    private final NotificationService notificationService;
 
     @PersistenceContext
     private EntityManager em;
@@ -56,5 +61,18 @@ public class AITopicCallbackService {
                         .build()
                 )
                 .forEach(aiTopicRepository::save);
+
+        // DB 저장 완료 후 SSE 이벤트 전송 (알림 토글에 표시되지 않음)
+        studyGroupRepository.findActiveByIdWithLeader(request.groupId())
+                .ifPresent(group -> {
+                    if (group.getLeader() != null) {
+                        notificationService.sendEventOnly(
+                                group.getLeader().getId(),
+                                "ai-generation-complete",
+                                Map.of("groupId", request.groupId(), "type", "topics")
+                        );
+                        log.info("AI Topic generation complete event sent to user: {}", group.getLeader().getId());
+                    }
+                });
     }
 }
