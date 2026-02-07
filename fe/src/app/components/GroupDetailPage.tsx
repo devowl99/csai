@@ -344,10 +344,10 @@ export function GroupDetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto items-end">
                 {activeSession ? (
                   <>
-                    <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 px-12 rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
+                    <Button size="lg" className="gap-2 bg-green-600 hover:bg-green-700 h-14 w-[200px] rounded-2xl font-bold shadow-lg shadow-green-100" onClick={handleStartSession}>
                       <Video className="size-5" />
                       화상 스터디 참여
                     </Button>
@@ -361,7 +361,7 @@ export function GroupDetailPage() {
                   </>
                 ) : (
                   <>
-                    <Button size="lg" className="gap-2 h-14 px-12 rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
+                    <Button size="lg" className="gap-2 h-14 w-[200px] rounded-2xl font-bold shadow-lg shadow-blue-100 transition-transform active:scale-95" onClick={handleStartSession}>
                       <Video className="size-5" />
                       화상 스터디 시작
                     </Button>
