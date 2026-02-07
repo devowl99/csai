@@ -58,6 +58,16 @@ public class ReportCallbackService {
                     return reportRepository.save(newReport);
                 });
 
+        String sentimentJson = null;
+        try {
+            if (request.sentiment() != null) {
+                sentimentJson = objectMapper.writeValueAsString(request.sentiment());
+            }
+        } catch (JsonProcessingException e) {
+            log.error("[REPORT] Failed to serialize sentiment list", e);
+            sentimentJson = "[]"; // 실패 시 빈 배열 저장
+        }
+
         // 프록시 참조
         StudyGroup groupRef = em.getReference(StudyGroup.class, request.groupId());
         Session sessionRef = em.getReference(Session.class, request.sessionId());
@@ -72,7 +82,7 @@ public class ReportCallbackService {
                 .answer(request.answer())
                 .summary(request.summary())
                 .feedback(request.feedback())
-                .sentiment(request.sentiment())
+                .sentiment(sentimentJson)
                 .intention(request.intention())
                 .pause(request.pause())
                 .silence(request.silence())
