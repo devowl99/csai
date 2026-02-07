@@ -516,7 +516,6 @@ export function InterviewRoomPage() {
       setCurrentDisplay({ type: "topic", content });
       toast.success("새로운 주제가 생성되었습니다.");
     } catch (error) {
-      console.error("주제 소비 에러:", error);
       toast.error("사용 가능한 주제가 없습니다.");
     }
   };
@@ -528,7 +527,6 @@ export function InterviewRoomPage() {
       setCurrentDisplay({ type: "question", content });
       toast.success("새로운 질문이 생성되었습니다.");
     } catch (error) {
-      console.error("질문 소비 에러:", error);
       toast.error("사용 가능한 질문이 없습니다.");
     }
   };

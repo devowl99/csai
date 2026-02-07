@@ -33,8 +33,6 @@ apiClient.interceptors.response.use(
     },
     (error: AxiosError<ApiErrorResponse>) => {
         console.error('[API Error]', error);
-        console.error('[API Error Response Data]', error.response?.data);
-        console.error('[API Error Response Data Type]', typeof error.response?.data);
 
         // 401 Unauthorized - 로그인 페이지로 리다이렉트
         if (error.response?.status === 401) {
