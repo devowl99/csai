@@ -38,12 +38,9 @@ public class GroupMemberDataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-
-        ClassPathResource resource =
-                new ClassPathResource("data/group_member.json");
-
+        ClassPathResource resource = new ClassPathResource("data/group_member.json");
         if (!resource.exists()) {
-            log.warn("GroupMemberDataSeeder skipped (classpath:data/group_members.json not found)");
+            log.warn("GroupMemberDataSeeder skipped (classpath:data/group_member.json not found)");
             return;
         }
 
@@ -53,20 +50,26 @@ public class GroupMemberDataSeeder implements ApplicationRunner {
         }
 
         for (Map<String, String> m : members) {
-
-            StudyGroup group = studyGroupRepository.findByTitle(m.get("groupTitle"))
-                    .orElseThrow(() ->
-                            new IllegalStateException("Group not found: " + m.get("groupTitle")));
-
-            User user = userRepository.findByEmail(m.get("userEmail"))
-                    .orElseThrow(() ->
-                            new IllegalStateException("User not found: " + m.get("userEmail")));
-
+            String groupTitle = m.get("groupTitle");
+            String userEmail = m.get("userEmail");
             GroupRole role = GroupRole.valueOf(m.get("role"));
 
-            groupMemberRepository.save(
-                    GroupMember.create(group, user, role)
-            );
+            StudyGroup group = studyGroupRepository.findByTitle(groupTitle)
+                    .orElseThrow(() -> new IllegalStateException("Group not found: " + groupTitle));
+            User user = userRepository.findByEmail(userEmail)
+                    .orElseThrow(() -> new IllegalStateException("User not found: " + userEmail));
+
+            if (groupMemberRepository.existsByGroup_IdAndUser_Id(group.getId(), user.getId())) {
+                continue;
+            }
+
+            GroupMember gm = GroupMember.builder()
+                    .group(group)
+                    .user(user)
+                    .role(role)
+                    .build();
+
+            groupMemberRepository.save(gm);
         }
 
         log.info("GroupMemberDataSeeder completed ({} members)", members.size());
