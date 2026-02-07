@@ -30,7 +30,7 @@ export function HomeBanner() {
       <div className="max-w-6xl mx-auto px-6">
         <div
           onClick={handleBannerClick}
-          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center cursor-pointer hover:shadow-lg ${currentSlide === 0
+          className={`relative rounded-[32px] overflow-hidden transition-shadow min-h-[340px] md:min-h-[400px] flex items-center cursor-pointer ${currentSlide === 0
             ? "bg-gradient-to-r from-purple-400 via-pink-300 to-rose-200"
             : "bg-gradient-to-r from-blue-400 via-blue-300 to-cyan-200"
             }`}

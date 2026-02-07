@@ -31,7 +31,7 @@ export function StickyNote({ question, onDelete, onEdit }: StickyNoteProps) {
 
   return (
     <Card
-      className="p-4 hover:shadow-lg transition-all cursor-pointer relative group"
+      className="p-4 transition-all cursor-pointer relative group"
       style={{
         backgroundColor: question.color,
         minHeight: "180px",

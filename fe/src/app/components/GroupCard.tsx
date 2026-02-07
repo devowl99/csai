@@ -67,7 +67,7 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
   return (
     <Card
       data-card
-      className="p-6 hover:shadow-xl transition-all duration-300 flex flex-col group"
+      className="p-6 transition-all duration-300 flex flex-col"
     >
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex-1 min-w-0">
@@ -114,9 +114,9 @@ export const GroupCard = memo(function GroupCard({ group, onJoinRequest, isLogge
           className={cn(
             "gap-2 whitespace-nowrap flex-shrink-0 w-full sm:w-auto transition-all",
             // 활성화 상태일 때만 손가락 모양 커서와 호버 효과 적용
-            isFull || isInProgress || isPending ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-105 active:scale-95",
+            isFull || isInProgress || isPending ? "cursor-not-allowed opacity-50" : "cursor-pointer active:scale-95",
             // 보류 중일 때 회색 배경
-            isPending && "bg-gray-300 text-gray-600 hover:bg-gray-300"
+            isPending && "bg-gray-300 text-gray-600"
           )}
         >
           <UserPlus className="size-4" />

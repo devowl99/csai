@@ -379,7 +379,7 @@ export function ReportDetailPage() {
                 <div className="space-y-4">
                   {report.chunks.map((chunk) => (
                     <div key={chunk.chunkId} className="break-inside-avoid">
-                      <Card className="overflow-hidden border-gray-200 shadow-sm hover:shadow-md transition-shadow print:shadow-none print:border">
+                      <Card className="overflow-hidden border-gray-200 shadow-sm transition-shadow print:shadow-none print:border">
                         {/* Card Header - Always Visible */}
                         <button
                           onClick={() => toggleCard(chunk.chunkId)}
