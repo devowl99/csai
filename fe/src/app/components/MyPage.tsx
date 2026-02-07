@@ -38,7 +38,7 @@ interface MyPageGroup {
 
 export function MyPage() {
   const { isLoggedIn, logout, user, refreshUser } = useAuth();
-  const { navigateTo } = useNavigation();
+  const { navigateTo, navigateToReport } = useNavigation();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [groups, setGroups] = useState<MyPageGroup[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -127,8 +127,8 @@ export function MyPage() {
     }
   };
 
-  const handleViewReport = () => {
-    navigateTo("report");
+  const handleViewReport = (reportId: string) => {
+    navigateToReport(reportId);
   };
 
   const handleGroupClick = (groupId: string) => {
