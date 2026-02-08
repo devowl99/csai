@@ -255,7 +255,7 @@ export function LobbyPage() {
               </div>
               <Button
                 size="lg"
-                className="gap-2 px-8 h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform"
+                className="gap-2 px-8 h-14 rounded-2xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform cursor-pointer"
                 onClick={() => isLoggedIn ? setIsCreateDialogOpen(true) : setIsLoginDialogOpen(true)}
               >
                 <Plus className="size-5" /> 그룹 생성
@@ -361,7 +361,7 @@ export function LobbyPage() {
                         <button
                           key={pageNum}
                           onClick={() => setCurrentPage(Number(pageNum) - 1)}
-                          className={`min-w-[40px] h-10 px-3 rounded-lg font-bold transition-all ${currentPage === Number(pageNum) - 1
+                          className={`cursor-pointer min-w-[40px] h-10 px-3 rounded-lg font-bold transition-all ${currentPage === Number(pageNum) - 1
                             ? "bg-blue-600 text-white shadow-md"
                             : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
                             }`}

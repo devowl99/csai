@@ -176,7 +176,7 @@ export function LoginDialog({ open, onOpenChange , onSignupClick }: LoginDialogP
               </div>
             )}
 
-            <Button type="submit" className="w-full gap-2 mt-2" disabled={isLoading}>
+            <Button type="submit" className="w-full gap-2 mt-2 cursor-pointer" disabled={isLoading}>
               {mode === "login" ? <LogIn className="size-4" /> : <UserPlus className="size-4" />}
               {isLoading
                 ? (mode === "login" ? "로그인 중..." : "가입 중...")
@@ -195,7 +195,7 @@ export function LoginDialog({ open, onOpenChange , onSignupClick }: LoginDialogP
             <Button
               type="button"
               variant="outline"
-              className="w-full gap-2 bg-[#FEE500] hover:bg-[#FEE500]/90 text-gray-900 border-0"
+              className="w-full gap-2 bg-[#FEE500] hover:bg-[#FEE500]/90 text-gray-900 border-0 cursor-pointer"
               onClick={() => handleSocialLogin("kakao")}
               disabled={isLoading}
             >
@@ -213,7 +213,7 @@ export function LoginDialog({ open, onOpenChange , onSignupClick }: LoginDialogP
               계정이 없으신가요?{" "}
               <button
                 type="button"
-                className="text-blue-600 font-semibold hover:underline"
+                className="text-blue-600 font-semibold hover:underline cursor-pointer"
                 onClick={() => setMode("signup")}
               >
                 회원가입

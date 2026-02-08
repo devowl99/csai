@@ -117,14 +117,14 @@ export function NotificationItem({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-300"
+                    className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-300 cursor-pointer"
                     onClick={() => onAction(notification, "reject")}
                   >
                     거절
                   </Button>
                   <Button
                     size="sm"
-                    className="text-xs h-7 bg-blue-600 hover:bg-blue-700"
+                    className="text-xs h-7 bg-blue-600 hover:bg-blue-700 cursor-pointer"
                     onClick={() => onAction(notification, "approve")}
                   >
                     수락
@@ -136,7 +136,7 @@ export function NotificationItem({
               {notification.type === "report_ready" && onAction && (
                 <Button
                   size="sm"
-                  className="text-xs h-7"
+                  className="text-xs h-7 cursor-pointer"
                   onClick={() => onAction(notification)}
                 >
                   보기
@@ -149,7 +149,7 @@ export function NotificationItem({
                 onAction && (
                   <Button
                     size="sm"
-                    className="text-xs h-7"
+                    className="text-xs h-7 cursor-pointer"
                     onClick={() => onAction(notification)}
                   >
                     확인

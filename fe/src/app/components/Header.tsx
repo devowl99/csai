@@ -102,7 +102,7 @@ export function Header() {
                   <span className="text-sm text-gray-700 hidden lg:inline-block font-semibold mr-3">
                     {user?.nickname || user?.email}님
                   </span>
-                  <Button variant="outline" size="sm" className="gap-2 border-gray-300 font-medium" onClick={handleLogout}>
+                  <Button variant="outline" size="sm" className="gap-2 border-gray-300 font-medium cursor-pointer" onClick={handleLogout}>
                     <LogOut className="size-4" />
                     로그아웃
                   </Button>
@@ -110,7 +110,7 @@ export function Header() {
               )}
 
               {!isLoggedIn && (
-                <Button size="sm" className="gap-2 px-6 rounded-full font-bold" onClick={handleLoginClick}>
+                <Button size="sm" className="gap-2 px-6 rounded-full font-bold cursor-pointer" onClick={handleLoginClick}>
                   <LogIn className="size-4" />
                   로그인
                 </Button>

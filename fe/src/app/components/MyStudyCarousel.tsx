@@ -94,7 +94,7 @@ export function MyStudyCarousel() {
             <button
               onClick={handlePrev}
               disabled={!hasPrev}
-              className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+              className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               aria-label="이전"
             >
               <ChevronLeft className="size-5 text-gray-600" />
@@ -102,7 +102,7 @@ export function MyStudyCarousel() {
             <button
               onClick={handleNext}
               disabled={!hasNext}
-              className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+              className="p-2 rounded-full border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               aria-label="다음"
             >
               <ChevronRight className="size-5 text-gray-600" />
