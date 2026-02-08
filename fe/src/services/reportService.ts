@@ -89,9 +89,9 @@ export const reportService = {
 
             const allReports = await Promise.all(reportPromises);
 
-            // 3. Flatten and sort by date (desc)
+            // 3. Flatten and sort by date (desc) - 원본 날짜로 정렬
             return allReports.flat().sort((a, b) =>
-                new Date(b.sessionDate).getTime() - new Date(a.sessionDate).getTime()
+                new Date(b.sessionDateRaw).getTime() - new Date(a.sessionDateRaw).getTime()
             ) as unknown as Report[];
 
         } catch (error) {

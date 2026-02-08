@@ -348,6 +348,7 @@ export const groupService = {
             id: string;
             title: string;
             sessionDate: string;
+            sessionDateRaw: string;
             duration: string;
         }[];
         totalCount: number;
@@ -369,22 +370,23 @@ export const groupService = {
         );
 
         return {
-            reports: response.content.map(r => ({
-                id: String(r.reportId),
-                title: r.title,
-                sessionDate: (() => {
-                    const dateStr = r.date;
-                    const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
-                    return new Date(normalizedDate).toLocaleString('ko-KR', {
+            reports: response.content.map(r => {
+                const dateStr = r.date;
+                const normalizedDate = (dateStr && !dateStr.endsWith('Z')) ? `${dateStr}Z` : dateStr;
+                return {
+                    id: String(r.reportId),
+                    title: r.title,
+                    sessionDate: new Date(normalizedDate).toLocaleString('ko-KR', {
                         year: 'numeric',
                         month: '2-digit',
                         day: '2-digit',
                         hour: '2-digit',
                         minute: '2-digit'
-                    });
-                })(),
-                duration: `${r.durationMinutes}분`
-            })),
+                    }),
+                    sessionDateRaw: normalizedDate,
+                    duration: `${r.durationMinutes}분`
+                };
+            }),
             totalCount: response.totalElements
         };
     },
