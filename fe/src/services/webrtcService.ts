@@ -31,7 +31,7 @@ export class WebRTCService {
         | ((participantIdentity: string) => void)
         | null = null;
     private onParticipantStateChangedCallback:
-        | ((participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void)
+        | ((participantIdentity: string, micOn: boolean, camOn: boolean) => void)
         | null = null;
 
     private userId: string = '';
@@ -82,7 +82,7 @@ export class WebRTCService {
         this.onParticipantDisconnectedCallback = callback;
     }
 
-    public onParticipantStateChanged(callback: (participantIdentity: string, isMuted: boolean, isVideoOn: boolean) => void): void {
+    public onParticipantStateChanged(callback: (participantIdentity: string, micOn: boolean, camOn: boolean) => void): void {
         this.onParticipantStateChangedCallback = callback;
     }
 
@@ -588,7 +588,7 @@ export class WebRTCService {
         const videoPub = videoPubs[0];
         const camOn = !!(videoPub && !(videoPub as any).isMuted);
 
-        this.onParticipantStateChangedCallback(identity, !micOn, camOn);
+        this.onParticipantStateChangedCallback(identity, micOn, camOn);
     }
 }
 

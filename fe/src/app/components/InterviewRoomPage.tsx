@@ -55,8 +55,8 @@ export function InterviewRoomPage() {
 
   // --- state ---
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOn, setIsVideoOn] = useState(true);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -152,8 +152,8 @@ export function InterviewRoomPage() {
               role: detail.members.find((m: any) => String(m.id) === userIdStr)?.role === "leader"
                 ? "interviewer"
                 : "interviewee",
-              isMuted: false,
-              isVideoOn: true,
+              micOn: true,
+              camOn: true,
               isSpeaking: false,
             },
           ]);
@@ -209,8 +209,8 @@ export function InterviewRoomPage() {
           id: participantIdentity,
           name: nickname,
           role: "interviewee",
-          isMuted: false,
-          isVideoOn: true,
+          micOn: true,
+          camOn: true,
           isSpeaking: false,
         }];
       });
@@ -222,11 +222,11 @@ export function InterviewRoomPage() {
 
     const handleParticipantStateChanged = (
       participantIdentity: string,
-      muted: boolean,
-      videoOn: boolean
+      micOn: boolean,
+      camOn: boolean
     ) => {
       setParticipants((prev) =>
-        prev.map((p) => (p.id === participantIdentity ? { ...p, isMuted: muted, isVideoOn: videoOn } : p))
+        prev.map((p) => (p.id === participantIdentity ? { ...p, micOn: micOn, camOn: camOn } : p))
       );
     };
 
@@ -268,12 +268,12 @@ export function InterviewRoomPage() {
       const next = [...prev];
       const localIdx = next.findIndex((p) => p.id === currentUserIdStr);
       if (localIdx !== -1) {
-        next[localIdx] = { ...next[localIdx], stream: localStream, isVideoOn: !!localStream };
+        next[localIdx] = { ...next[localIdx], stream: localStream };
       }
       next.forEach((p, idx) => {
         if (p.id !== currentUserIdStr) {
           const stream = remoteStreams.get(p.id);
-          next[idx] = { ...p, stream: stream || null, isVideoOn: !!stream };
+          next[idx] = { ...p, stream: stream || null };
         }
       });
       return next;
@@ -433,19 +433,19 @@ export function InterviewRoomPage() {
 
   // --- UI handlers ---
   const handleToggleMic = () => {
-    setIsMuted((prev) => {
+    setMicOn((prev) => {
       const newState = !prev;
       rtcToggleAudio();
-      setParticipants((ps) => ps.map((p) => (p.id === currentUserIdStr ? { ...p, isMuted: newState } : p)));
+      setParticipants((ps) => ps.map((p) => (p.id === currentUserIdStr ? { ...p, micOn: newState } : p)));
       return newState;
     });
   };
 
   const handleToggleVideo = () => {
-    setIsVideoOn((prev) => {
+    setCamOn((prev) => {
       const newState = !prev;
       rtcToggleVideo();
-      setParticipants((ps) => ps.map((p) => (p.id === currentUserIdStr ? { ...p, isVideoOn: newState } : p)));
+      setParticipants((ps) => ps.map((p) => (p.id === currentUserIdStr ? { ...p, camOn: newState } : p)));
       return newState;
     });
   };
@@ -680,21 +680,21 @@ export function InterviewRoomPage() {
           {/* 음소거 */}
           <Button
             size="icon"
-            variant={isMuted ? "destructive" : "secondary"}
-            className={cn("size-12 rounded-full", !isMuted && "bg-gray-700 hover:bg-gray-600 text-white")}
+            variant={micOn ? "secondary" : "destructive"}
+            className={cn("size-12 rounded-full", micOn && "bg-gray-700 hover:bg-gray-600 text-white")}
             onClick={handleToggleMic}
           >
-            {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+            {micOn ? <Mic className="size-5" /> : <MicOff className="size-5" />}
           </Button>
 
           {/* 비디오 끄기 */}
           <Button
             size="icon"
-            variant={!isVideoOn ? "destructive" : "secondary"}
-            className={cn("size-12 rounded-full", isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white")}
+            variant={!camOn ? "destructive" : "secondary"}
+            className={cn("size-12 rounded-full", camOn && "bg-gray-700 hover:bg-gray-600 text-white")}
             onClick={handleToggleVideo}
           >
-            {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+            {camOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
           </Button>
 
           {/* 녹음/정지 (STT 송신 on/off) */}

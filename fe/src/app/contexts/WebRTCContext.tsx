@@ -5,8 +5,8 @@ import { useAuth } from '@/app/contexts/AuthContext';
 interface WebRTCContextType {
     localStream: MediaStream | null;
     remoteStreams: Map<string, MediaStream>;
-    isAudioEnabled: boolean;
-    isVideoEnabled: boolean;
+    micOn: boolean;
+    camOn: boolean;
     joinRoom: (roomId: string) => Promise<void>;
     leaveRoom: () => void;
     toggleAudio: () => void;
@@ -21,8 +21,8 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
 
     const [localStream, setLocalStream] = useState<MediaStream | null>(null);
     const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map());
-    const [isAudioEnabled, setIsAudioEnabled] = useState(true);
-    const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+    const [micOn, setMicOn] = useState(true);
+    const [camOn, setCamOn] = useState(true);
 
     // ✅ join 중복 방지 (동일 roomId로 joinRoom이 여러 번 불리는 것 방지)
     const joiningRef = useRef<Promise<void> | null>(null);
@@ -109,12 +109,12 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
         setRemoteStreams(new Map());
 
         // 버튼 상태도 기본으로
-        setIsAudioEnabled(true);
-        setIsVideoEnabled(true);
+        setMicOn(true);
+        setCamOn(true);
     }, []);
 
     const toggleAudio = useCallback(() => {
-        setIsAudioEnabled((prev) => {
+        setMicOn((prev) => {
             const newState = !prev;
             webrtcService.toggleAudio(newState);
 
@@ -126,7 +126,7 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
     }, [localStream]);
 
     const toggleVideo = useCallback(() => {
-        setIsVideoEnabled((prev) => {
+        setCamOn((prev) => {
             const newState = !prev;
             webrtcService.toggleVideo(newState);
 
@@ -146,8 +146,8 @@ export function WebRTCProvider({ children }: { children: ReactNode }) {
             value={{
                 localStream,
                 remoteStreams,
-                isAudioEnabled,
-                isVideoEnabled,
+                micOn,
+                camOn,
                 joinRoom,
                 leaveRoom,
                 toggleAudio,
