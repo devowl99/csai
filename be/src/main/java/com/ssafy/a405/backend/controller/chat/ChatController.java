@@ -1,9 +1,11 @@
 package com.ssafy.a405.backend.controller.chat;
 
+import com.ssafy.a405.backend.domain.entity.Session;
 import com.ssafy.a405.backend.domain.entity.User;
 import com.ssafy.a405.backend.dto.request.chat.ChatMessage;
 import com.ssafy.a405.backend.dto.response.chat.SystemMessage;
 import com.ssafy.a405.backend.repository.UserRepository;
+import com.ssafy.a405.backend.repository.VideoSessionRepository;
 import com.ssafy.a405.backend.service.chat.ChatRoomService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ public class ChatController {
 
     private final ChatRoomService chatRoomService;
     private final UserRepository userRepository;
+    private final VideoSessionRepository videoSessionRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     // WebSocket 구독 시 입장 처리
@@ -336,6 +339,261 @@ public class ChatController {
             log.error("메시지 전송 처리 중 오류 발생", e);
             SystemMessage errorMessage = SystemMessage.error(message.getSessionId(), "메시지 전송 중 오류가 발생했습니다.");
             messagingTemplate.convertAndSend("/topic/room/" + message.getSessionId(), errorMessage);
+        }
+    }
+
+    // 녹음 시작 메시지 수신 및 브로드캐스트
+    // 클라이언트가 /app/recording.start 로 메시지를 보내면 호출됨
+    @MessageMapping("/recording.start")
+    public void recordingStart(@Payload Map<String, Object> payload, SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            // sessionId 추출
+            Object sessionIdObj = payload.get("sessionId");
+            if (sessionIdObj == null) {
+                log.warn("녹음 시작 요청에 sessionId가 없습니다.");
+                return;
+            }
+            
+            Long sessionIdLong;
+            try {
+                sessionIdLong = Long.parseLong(sessionIdObj.toString());
+            } catch (NumberFormatException e) {
+                log.warn("잘못된 sessionId 형식: {}", sessionIdObj);
+                return;
+            }
+
+            // 인증 정보 가져오기
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
+            if (authentication == null || !authentication.isAuthenticated()) {
+                log.warn("인증되지 않은 사용자의 녹음 시작 시도");
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            String email = authentication.getName();
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
+            
+            if (userOptional.isEmpty()) {
+                log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            User user = userOptional.get();
+            
+            // 세션 참여 여부 검증
+            if (!chatRoomService.isParticipating(sessionIdLong, user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}에 참여하지 않았습니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션에 참여하지 않았습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            // 세션 조회 및 호스트 확인
+            Optional<Session> sessionOptional = videoSessionRepository.findById(sessionIdLong);
+            if (sessionOptional.isEmpty()) {
+                log.warn("세션을 찾을 수 없습니다: {}", sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션을 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            Session session = sessionOptional.get();
+            if (session.getHost() == null || !session.getHost().getId().equals(user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}의 호스트가 아닙니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "호스트만 녹음을 시작할 수 있습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+            
+            // 녹음 시작 메시지 브로드캐스트
+            SystemMessage recordingStartMessage = SystemMessage.recordingStart(sessionIdLong, user.getId());
+            messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, recordingStartMessage);
+            
+            log.info("녹음 시작: sessionId={}, userId={}", sessionIdLong, user.getId());
+            
+        } catch (Exception e) {
+            log.error("녹음 시작 처리 중 오류 발생", e);
+            try {
+                Long sessionIdLong = Long.parseLong(payload.get("sessionId").toString());
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "녹음 시작 중 오류가 발생했습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // 녹음 중지 중 메시지 수신 및 브로드캐스트 (5초 딜레이)
+    // 클라이언트가 /app/recording.stopping 로 메시지를 보내면 호출됨
+    @MessageMapping("/recording.stopping")
+    public void recordingStopping(@Payload Map<String, Object> payload, SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            // sessionId 추출
+            Object sessionIdObj = payload.get("sessionId");
+            if (sessionIdObj == null) {
+                log.warn("녹음 중지 중 요청에 sessionId가 없습니다.");
+                return;
+            }
+            
+            Long sessionIdLong;
+            try {
+                sessionIdLong = Long.parseLong(sessionIdObj.toString());
+            } catch (NumberFormatException e) {
+                log.warn("잘못된 sessionId 형식: {}", sessionIdObj);
+                return;
+            }
+
+            // 인증 정보 가져오기
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
+            if (authentication == null || !authentication.isAuthenticated()) {
+                log.warn("인증되지 않은 사용자의 녹음 중지 중 시도");
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            String email = authentication.getName();
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
+            
+            if (userOptional.isEmpty()) {
+                log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            User user = userOptional.get();
+            
+            // 세션 참여 여부 검증
+            if (!chatRoomService.isParticipating(sessionIdLong, user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}에 참여하지 않았습니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션에 참여하지 않았습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            // 세션 조회 및 호스트 확인
+            Optional<Session> sessionOptional = videoSessionRepository.findById(sessionIdLong);
+            if (sessionOptional.isEmpty()) {
+                log.warn("세션을 찾을 수 없습니다: {}", sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션을 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            Session session = sessionOptional.get();
+            if (session.getHost() == null || !session.getHost().getId().equals(user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}의 호스트가 아닙니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "호스트만 녹음을 중지할 수 있습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+            
+            // 녹음 중지 중 메시지 브로드캐스트
+            SystemMessage recordingStoppingMessage = SystemMessage.recordingStopping(sessionIdLong, user.getId());
+            messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, recordingStoppingMessage);
+            
+            log.info("녹음 중지 중: sessionId={}, userId={}", sessionIdLong, user.getId());
+            
+        } catch (Exception e) {
+            log.error("녹음 중지 중 처리 중 오류 발생", e);
+            try {
+                Long sessionIdLong = Long.parseLong(payload.get("sessionId").toString());
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "녹음 중지 중 오류가 발생했습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // 녹음 중지 메시지 수신 및 브로드캐스트
+    // 클라이언트가 /app/recording.stop 로 메시지를 보내면 호출됨
+    @MessageMapping("/recording.stop")
+    public void recordingStop(@Payload Map<String, Object> payload, SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            // sessionId 추출
+            Object sessionIdObj = payload.get("sessionId");
+            if (sessionIdObj == null) {
+                log.warn("녹음 중지 요청에 sessionId가 없습니다.");
+                return;
+            }
+            
+            Long sessionIdLong;
+            try {
+                sessionIdLong = Long.parseLong(sessionIdObj.toString());
+            } catch (NumberFormatException e) {
+                log.warn("잘못된 sessionId 형식: {}", sessionIdObj);
+                return;
+            }
+
+            // 인증 정보 가져오기
+            Authentication authentication = (Authentication) headerAccessor.getUser();
+            
+            if (authentication == null || !authentication.isAuthenticated()) {
+                log.warn("인증되지 않은 사용자의 녹음 중지 시도");
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "인증이 필요합니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            String email = authentication.getName();
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedAtIsNull(email);
+            
+            if (userOptional.isEmpty()) {
+                log.warn("사용자를 찾을 수 없습니다: {}", email);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "사용자를 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            User user = userOptional.get();
+            
+            // 세션 참여 여부 검증
+            if (!chatRoomService.isParticipating(sessionIdLong, user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}에 참여하지 않았습니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션에 참여하지 않았습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            // 세션 조회 및 호스트 확인
+            Optional<Session> sessionOptional = videoSessionRepository.findById(sessionIdLong);
+            if (sessionOptional.isEmpty()) {
+                log.warn("세션을 찾을 수 없습니다: {}", sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "세션을 찾을 수 없습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+
+            Session session = sessionOptional.get();
+            if (session.getHost() == null || !session.getHost().getId().equals(user.getId())) {
+                log.warn("사용자 {} (ID: {})가 세션 {}의 호스트가 아닙니다.", 
+                    user.getNickname(), user.getId(), sessionIdLong);
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "호스트만 녹음을 중지할 수 있습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+                return;
+            }
+            
+            // 녹음 중지 메시지 브로드캐스트
+            SystemMessage recordingStopMessage = SystemMessage.recordingStop(sessionIdLong, user.getId());
+            messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, recordingStopMessage);
+            
+            log.info("녹음 중지: sessionId={}, userId={}", sessionIdLong, user.getId());
+            
+        } catch (Exception e) {
+            log.error("녹음 중지 처리 중 오류 발생", e);
+            try {
+                Long sessionIdLong = Long.parseLong(payload.get("sessionId").toString());
+                SystemMessage errorMessage = SystemMessage.error(sessionIdLong, "녹음 중지 중 오류가 발생했습니다.");
+                messagingTemplate.convertAndSend("/topic/room/" + sessionIdLong, errorMessage);
+            } catch (Exception ignored) {}
         }
     }
 }

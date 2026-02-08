@@ -24,12 +24,15 @@ public class SystemMessage {
     private String content;          // TOPIC_UPDATE, QUESTION_UPDATE 타입일 경우 주제/질문 내용
 
     public enum MessageType {
-        ENTER,          // 입장
-        LEAVE,          // 퇴장
-        END,            // 세션 종료
-        ERROR,          // 에러
-        TOPIC_UPDATE,   // 주제 업데이트
-        QUESTION_UPDATE // 질문 업데이트
+        ENTER,              // 입장
+        LEAVE,              // 퇴장
+        END,                // 세션 종료
+        ERROR,              // 에러
+        TOPIC_UPDATE,       // 주제 업데이트
+        QUESTION_UPDATE,    // 질문 업데이트
+        RECORDING_START,    // 녹음 시작
+        RECORDING_STOP,     // 녹음 중지
+        RECORDING_STOPPING  // 녹음 중지 중 (5초 딜레이)
     }
 
     // 입장 메시지 생성
@@ -107,6 +110,45 @@ public class SystemMessage {
             null,
             LocalDateTime.now(),
             content
+        );
+    }
+
+    // 녹음 시작 메시지 생성
+    public static SystemMessage recordingStart(Long sessionId, Long userId) {
+        return new SystemMessage(
+            MessageType.RECORDING_START,
+            sessionId,
+            userId,
+            null,
+            null,
+            LocalDateTime.now(),
+            null
+        );
+    }
+
+    // 녹음 중지 메시지 생성
+    public static SystemMessage recordingStop(Long sessionId, Long userId) {
+        return new SystemMessage(
+            MessageType.RECORDING_STOP,
+            sessionId,
+            userId,
+            null,
+            null,
+            LocalDateTime.now(),
+            null
+        );
+    }
+
+    // 녹음 중지 중 메시지 생성 (5초 딜레이)
+    public static SystemMessage recordingStopping(Long sessionId, Long userId) {
+        return new SystemMessage(
+            MessageType.RECORDING_STOPPING,
+            sessionId,
+            userId,
+            null,
+            null,
+            LocalDateTime.now(),
+            null
         );
     }
 }

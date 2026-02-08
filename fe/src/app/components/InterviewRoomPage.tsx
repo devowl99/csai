@@ -116,7 +116,12 @@ export function InterviewRoomPage() {
     }
     setIsRecording(false);
     setIsStopping(false);
-  }, []);
+    
+    // WebSocket으로 녹음 중지 완료 상태 전송
+    if (resolvedSessionId) {
+      webrtcService.sendRecordingStop(resolvedSessionId);
+    }
+  }, [resolvedSessionId]);
 
   // 로그인 체크
   useEffect(() => {
@@ -314,6 +319,38 @@ export function InterviewRoomPage() {
     }
   }, [messages]);
 
+  // 녹음 상태 메시지 처리 (참여자 간 동기화)
+  useEffect(() => {
+    if (!activeSession?.hostId) return;
+
+    // 호스트는 로컬 상태로 관리하므로 메시지 동기화 불필요
+    if (user?.id === activeSession.hostId) return;
+
+    // 비호스트만 메시지로 동기화
+    const recordingMessages = messages.filter((msg: Message) => 
+      isSystemMessage(msg) && 
+      (msg.type === "RECORDING_START" || msg.type === "RECORDING_STOP" || msg.type === "RECORDING_STOPPING") &&
+      msg.userId === activeSession.hostId // 호스트가 보낸 메시지만 처리
+    ) as SystemMessage[];
+
+    if (recordingMessages.length === 0) return;
+
+    // 가장 최근 메시지
+    const latestMessage = recordingMessages[recordingMessages.length - 1];
+
+    // 비호스트는 호스트의 메시지로 상태 동기화
+    if (latestMessage.type === "RECORDING_START") {
+      setIsRecording(true);
+      setIsStopping(false);
+    } else if (latestMessage.type === "RECORDING_STOPPING") {
+      setIsStopping(true);
+      // isRecording은 그대로 유지 (아직 중지 중이므로)
+    } else if (latestMessage.type === "RECORDING_STOP") {
+      setIsRecording(false);
+      setIsStopping(false);
+    }
+  }, [messages, activeSession?.hostId, user?.id]);
+
   useEffect(() => {
     if (isChatOpen) setLastSeenMessageIndex(messages.length - 1);
   }, [isChatOpen, messages.length]);
@@ -421,9 +458,16 @@ export function InterviewRoomPage() {
       return;
     }
 
+    if (!resolvedSessionId) {
+      console.warn("[InterviewRoom] sessionId가 없어 녹음 상태를 전송할 수 없습니다.");
+      return;
+    }
+
     if (isRecording) {
       // 녹음 중지 시: stopSttStreaming 내부에서 stop(order)를 호출함
       setIsStopping(true);
+      // WebSocket으로 녹음 중지 중 상태 전송
+      webrtcService.sendRecordingStopping(resolvedSessionId);
       stopSttStreaming();
       
       // 다음 녹음 세션을 위해 번호 증가
@@ -432,6 +476,8 @@ export function InterviewRoomPage() {
     } else {
       // 녹음 시작 시: useEffect가 isRecording 변화를 감지하여 start()를 실행함
       setIsRecording(true);
+      // WebSocket으로 녹음 시작 상태 전송
+      webrtcService.sendRecordingStart(resolvedSessionId);
     }
   };
 

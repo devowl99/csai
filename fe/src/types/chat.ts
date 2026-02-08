@@ -17,7 +17,7 @@ export interface ChatMessage {
 /**
  * 시스템 메시지 타입
  */
-export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR' | 'END' | 'TOPIC_UPDATE' | 'QUESTION_UPDATE';
+export type SystemMessageType = 'ENTER' | 'LEAVE' | 'ERROR' | 'END' | 'TOPIC_UPDATE' | 'QUESTION_UPDATE' | 'RECORDING_START' | 'RECORDING_STOP' | 'RECORDING_STOPPING';
 
 /**
  * 시스템 메시지
