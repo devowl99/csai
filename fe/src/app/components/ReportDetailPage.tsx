@@ -95,6 +95,9 @@ export function ReportDetailPage() {
   const renderEmotionGraph = (emotionScores: number[]) => {
     if (!emotionScores || emotionScores.length === 0) return null;
 
+    // sentiment 값에 100을 곱해서 스케일 조정
+    const scaledScores = emotionScores.map(score => score * 100);
+
     const width = 600;
     const height = 200;
     const padding = { top: 20, right: 20, bottom: 20, left: 80 };
@@ -102,7 +105,7 @@ export function ReportDetailPage() {
     const graphHeight = height - padding.top - padding.bottom;
 
     // X축: 배열 인덱스 (0, 1, 2, ...)
-    const maxIndex = emotionScores.length - 1;
+    const maxIndex = scaledScores.length - 1;
     const minIndex = 0;
 
     // Y축: confidence (-1 ~ 1)
@@ -120,7 +123,7 @@ export function ReportDetailPage() {
     };
 
     // SVG Path 생성
-    const pathData = emotionScores
+    const pathData = scaledScores
       .map((confidence, index) => {
         const x = getX(index);
         const y = getY(confidence);
@@ -131,10 +134,10 @@ export function ReportDetailPage() {
     // 영역 채우기를 위한 Path
     const areaPathData =
       `M ${getX(0)} ${getY(0)} ` + // 시작점 (0에서 시작)
-      emotionScores.map((confidence, index) =>
+      scaledScores.map((confidence, index) =>
         `L ${getX(index)} ${getY(confidence)}`
       ).join(' ') +
-      ` L ${getX(emotionScores.length - 1)} ${getY(0)} Z`; // 0으로 마감
+      ` L ${getX(scaledScores.length - 1)} ${getY(0)} Z`; // 0으로 마감
 
     return (
       <div className="w-full overflow-x-auto">
