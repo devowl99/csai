@@ -28,10 +28,13 @@ export function ReportCard({ report, onViewDetails }: ReportCardProps) {
             <FileText className="size-5 text-blue-600" />
             <h3 className="text-lg font-bold text-gray-900">{report.groupName}</h3>
           </div>
-          <div className="flex items-center gap-4 text-sm text-gray-600">
-            <div className="flex items-center gap-1">
-              <Calendar className="size-4" />
-              <span>{report.sessionDate}</span>
+          <div className="flex items-center gap-3 text-sm">
+            <Badge variant="outline" className="text-xs font-medium text-gray-500 border-gray-300 bg-gray-50 px-2 py-0.5">
+              스터디 일자
+            </Badge>
+            <div className="flex items-center gap-1.5 text-gray-600">
+              <Calendar className="size-4 text-gray-400" />
+              <span className="font-medium">{report.sessionDate}</span>
             </div>
           </div>
         </div>
