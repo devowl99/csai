@@ -505,6 +505,8 @@ export class WebRTCService {
             if (this.onAudioStreamCallback) {
                 this.onAudioStreamCallback(participant.identity, stream);
             }
+            // ✅ 2순위: 오디오 트랙이 subscribe될 때 상태 동기화
+            this.syncParticipantState(participant);
         }
 
         if (track.kind === Track.Kind.Video || track.kind === Track.Kind.Audio) {
@@ -532,6 +534,11 @@ export class WebRTCService {
 
                     this.onTrackCallback(stream, participant.identity);
                 }
+            }
+            
+            // ✅ 2순위: 비디오 트랙이 subscribe될 때도 상태 동기화
+            if (track.kind === Track.Kind.Video) {
+                this.syncParticipantState(participant);
             }
         }
     }
@@ -573,6 +580,7 @@ export class WebRTCService {
     /**
      * HTML의 syncRemoteUIFromParticipant 로직과 동일
      * participant의 audioTrackPublications, videoTrackPublications를 확인하여 상태 동기화
+     * ✅ 1순위 수정: 트랙이 없을 때는 상태를 업데이트하지 않음 (unknown을 false로 확정하지 않음)
      */
     private syncParticipantState(participant: Participant | RemoteParticipant) {
         if (!this.room || !this.onParticipantStateChangedCallback) return;
@@ -582,13 +590,25 @@ export class WebRTCService {
 
         const audioPubs = Array.from(participant.audioTrackPublications.values());
         const audioPub = audioPubs[0];
-        const micOn = !!(audioPub && !(audioPub as any).isMuted);
+        // ✅ 트랙이 있을 때만 상태 계산, 없으면 undefined
+        const micOn = audioPub ? !!(audioPub && !(audioPub as any).isMuted) : undefined;
 
         const videoPubs = Array.from(participant.videoTrackPublications.values());
         const videoPub = videoPubs[0];
-        const camOn = !!(videoPub && !(videoPub as any).isMuted);
+        // ✅ 트랙이 있을 때만 상태 계산, 없으면 undefined
+        const camOn = videoPub ? !!(videoPub && !(videoPub as any).isMuted) : undefined;
 
-        this.onParticipantStateChangedCallback(identity, micOn, camOn);
+        // ✅ 트랙이 하나라도 있을 때만 콜백 호출 (둘 다 없으면 상태를 알 수 없으므로 업데이트하지 않음)
+        if (micOn !== undefined || camOn !== undefined) {
+            // undefined인 값은 이전 상태를 유지하기 위해 전달하지 않음 (하지만 현재 콜백 시그니처는 필수이므로)
+            // 일단 둘 다 계산된 값이 있으면 전달, 없으면 기본값 사용
+            this.onParticipantStateChangedCallback(
+                identity, 
+                micOn !== undefined ? micOn : true, // 기본값: 마이크 켜짐으로 가정
+                camOn !== undefined ? camOn : true  // 기본값: 카메라 켜짐으로 가정
+            );
+        }
+        // 둘 다 undefined면 콜백을 호출하지 않음 (상태를 알 수 없으므로)
     }
 }
 
