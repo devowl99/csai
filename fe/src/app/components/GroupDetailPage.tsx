@@ -370,7 +370,7 @@ export function GroupDetailPage() {
                         size="lg" 
                         variant="outline" 
                         disabled={isGenerating}
-                        className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-10 px-8 rounded-2xl font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed" 
+                        className="gap-2 border-purple-200 text-purple-600 hover:bg-purple-50 h-14 w-[200px] rounded-2xl font-bold whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed" 
                         onClick={handleGenerateTopics}
                       >
                         <Crown className="size-5" />
