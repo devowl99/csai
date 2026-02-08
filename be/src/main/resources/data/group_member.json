@@ -1,60 +1,60 @@
 [
-  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "minji01@test.com", "role": "LEADER" },
-  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "hyunwoo02@test.com", "role": "MEMBER" },
-  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "choco05@test.com", "role": "MEMBER" },
-  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@test.com", "role": "MEMBER" },
+  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "minji01@gmail.com", "role": "LEADER" },
+  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "hyunwoo02@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "choco05@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "삼성전자 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "hyunwoo02@test.com", "role": "LEADER" },
-  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "jiho03@test.com", "role": "MEMBER" },
-  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "hoho08@test.com", "role": "MEMBER" },
-  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "bean12@test.com", "role": "MEMBER" },
+  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "hyunwoo02@gmail.com", "role": "LEADER" },
+  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "jiho03@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "hoho08@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "네이버 그룹 AI 직무 스터디", "userEmail": "bean12@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "choco05@test.com", "role": "LEADER" },
-  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "minji01@test.com", "role": "MEMBER" },
-  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "yura10@test.com", "role": "MEMBER" },
-  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "cat11@test.com", "role": "MEMBER" },
+  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "choco05@gmail.com", "role": "LEADER" },
+  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "minji01@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "yura10@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "카카오 그룹 프론트엔드 직무 스터디", "userEmail": "cat11@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "jiho03@test.com", "role": "LEADER" },
-  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "jun09@test.com", "role": "MEMBER" },
-  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "ddong07@test.com", "role": "MEMBER" },
+  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "jiho03@gmail.com", "role": "LEADER" },
+  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "jun09@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "쿠팡 그룹 데이터 직무 스터디", "userEmail": "ddong07@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "jun09@test.com", "role": "LEADER" },
-  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "hyunwoo02@test.com", "role": "MEMBER" },
-  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "bean12@test.com", "role": "MEMBER" },
-  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@test.com", "role": "MEMBER" },
+  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "jun09@gmail.com", "role": "LEADER" },
+  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "hyunwoo02@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "bean12@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "토스 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "LG CNS 그룹 인프라 직무 스터디", "userEmail": "hoho08@test.com", "role": "LEADER" },
-  { "groupTitle": "LG CNS 그룹 인프라 직무 스터디", "userEmail": "cat11@test.com", "role": "MEMBER" },
+  { "groupTitle": "LG CNS 그룹 인프라 직무 스터디", "userEmail": "hoho08@gmail.com", "role": "LEADER" },
+  { "groupTitle": "LG CNS 그룹 인프라 직무 스터디", "userEmail": "cat11@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "seungjae13@test.com", "role": "LEADER" },
-  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "minji01@test.com", "role": "MEMBER" },
-  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "bong15@test.com", "role": "MEMBER" },
-  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@test.com", "role": "MEMBER" },
+  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "seungjae13@gmail.com", "role": "LEADER" },
+  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "minji01@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "bong15@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "현대자동차 그룹 백엔드 직무 스터디", "userEmail": "rabbit06@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "jaemin17@test.com", "role": "LEADER" },
-  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "jiho03@test.com", "role": "MEMBER" },
-  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "sora18@test.com", "role": "MEMBER" },
-  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "bean12@test.com", "role": "MEMBER" },
+  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "jaemin17@gmail.com", "role": "LEADER" },
+  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "jiho03@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "sora18@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "SK C&C 그룹 데이터 직무 스터디", "userEmail": "bean12@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "yura10@test.com", "role": "LEADER" },
-  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "dubu16@test.com", "role": "MEMBER" },
-  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "choco05@test.com", "role": "MEMBER" },
-  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "cat11@test.com", "role": "MEMBER" },
+  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "yura10@gmail.com", "role": "LEADER" },
+  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "dubu16@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "choco05@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "배달의민족 그룹 프론트엔드 직무 스터디", "userEmail": "cat11@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "sora18@test.com", "role": "LEADER" },
-  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "hyunwoo02@test.com", "role": "MEMBER" },
-  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "mochi19@test.com", "role": "MEMBER" },
+  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "sora18@gmail.com", "role": "LEADER" },
+  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "hyunwoo02@gmail.com", "role": "MEMBER" },
+  { "groupTitle": "라인 그룹 AI 직무 스터디", "userEmail": "mochi19@gmail.com", "role": "MEMBER" },
 
 
-  { "groupTitle": "NHN 그룹 백엔드 직무 스터디", "userEmail": "gomi20@test.com", "role": "LEADER" },
-  { "groupTitle": "NHN 그룹 백엔드 직무 스터디", "userEmail": "jun09@test.com", "role": "MEMBER" }
+  { "groupTitle": "NHN 그룹 백엔드 직무 스터디", "userEmail": "gomi20@gmail.com", "role": "LEADER" },
+  { "groupTitle": "NHN 그룹 백엔드 직무 스터디", "userEmail": "jun09@gmail.com", "role": "MEMBER" }
 ]
