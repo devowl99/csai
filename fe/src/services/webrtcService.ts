@@ -197,6 +197,36 @@ export class WebRTCService {
         this.stompClient.send('/app/chat.send', {}, JSON.stringify(payload));
     }
 
+    public sendRecordingStart(sessionId: number): void {
+        if (!this.stompClient || !this.isConnected) return;
+
+        const payload = {
+            sessionId: sessionId,
+        };
+
+        this.stompClient.send('/app/recording.start', {}, JSON.stringify(payload));
+    }
+
+    public sendRecordingStop(sessionId: number): void {
+        if (!this.stompClient || !this.isConnected) return;
+
+        const payload = {
+            sessionId: sessionId,
+        };
+
+        this.stompClient.send('/app/recording.stop', {}, JSON.stringify(payload));
+    }
+
+    public sendRecordingStopping(sessionId: number): void {
+        if (!this.stompClient || !this.isConnected) return;
+
+        const payload = {
+            sessionId: sessionId,
+        };
+
+        this.stompClient.send('/app/recording.stopping', {}, JSON.stringify(payload));
+    }
+
     // --- Internal Logic ---
 
     private connectChat(sessionId: string, myNonce: number): Promise<void> {
@@ -288,6 +318,12 @@ export class WebRTCService {
 
         // ✅ 주제/질문 업데이트 메시지
         if (data.type === 'TOPIC_UPDATE' || data.type === 'QUESTION_UPDATE') {
+            if (this.onChatMessageCallback) this.onChatMessageCallback(data);
+            return;
+        }
+
+        // ✅ 녹음 상태 메시지
+        if (data.type === 'RECORDING_START' || data.type === 'RECORDING_STOP' || data.type === 'RECORDING_STOPPING') {
             if (this.onChatMessageCallback) this.onChatMessageCallback(data);
             return;
         }

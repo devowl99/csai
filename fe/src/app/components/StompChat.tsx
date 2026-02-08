@@ -84,6 +84,11 @@ export function StompChat({ onClose, sessionId }: StompChatProps) {
      * SystemMessage 렌더링
      */
     const renderSystemMessage = (msg: SystemMessage) => {
+        // 녹음 상태 메시지는 채팅창에 표시하지 않음 (백그라운드 동기화용)
+        if (msg.type === 'RECORDING_START' || msg.type === 'RECORDING_STOP' || msg.type === 'RECORDING_STOPPING') {
+            return null;
+        }
+
         const isError = msg.type === 'ERROR';
         const isEnter = msg.type === 'ENTER';
         const isLeave = msg.type === 'LEAVE';
