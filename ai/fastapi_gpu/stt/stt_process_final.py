@@ -370,11 +370,21 @@ def stt_processing_thread(
                 if not isinstance(order, int):
                     order = current_order if isinstance(current_order, int) else 0
 
+                accept_audio = False
+
+                while not audio_q.empty():
+                    item = audio_q.get_nowait()
+                    if item.get("type") == "audio":
+                        process_one_audio(item.get("data") or b"")
+                    audio_q.task_done()
+
                 # 1) VAD metric finalize + emit
                 try:
                     pause_count, silence_ratio, debug = _finalize_and_compute(int(order))
                     print(f"[VAD_PRINT_TEST] order={order} pause={pause_count} ratio={silence_ratio:.3f}", flush=True)
                     emit_vad_metrics(int(order), pause_count, silence_ratio)
+                    emit_segment_end(int(order)) # 이 신호가 분석기(Analyzer)를 깨웁니다.
+                    print(f"[STT] Drain 완료: order={order}")
                     # print(
                     #     f"[VAD][order={order}] "
                     #     f"segments={debug.get('merged_segments')} | "
@@ -385,17 +395,18 @@ def stt_processing_thread(
                     #     f"ratio={silence_ratio:.3f} "
                     #     f"pause={pause_count}"
                     # )
-                except Exception:
-                    pass
+                except Exception as e:
+                    print(f"[STT] Drain 에러: {e}")
 
-                # 2) segment_end emit (main 쪽에서 이걸 기다리면 "완전 flush" 보장)
-                try:
-                    emit_segment_end(int(order))
-                except Exception:
-                    pass
+                # # 2) segment_end emit (main 쪽에서 이걸 기다리면 "완전 flush" 보장)
+                # try:
+                #     emit_segment_end(int(order))
+                #     print(f"[STT] Drain 완료: order={order} 모든 잔여 오디오 처리됨")
+                # except Exception:
+                #     pass
 
-                # 3) 다음 질문 전까지 audio는 버림 (stop 이후 stray chunk 방지)
-                accept_audio = False
+                # # 3) 다음 질문 전까지 audio는 버림 (stop 이후 stray chunk 방지)
+                # accept_audio = False
                 current_order = None
 
                 # 4) 상태 정리
