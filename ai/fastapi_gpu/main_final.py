@@ -689,7 +689,7 @@ def _make_callback_payload_from_analysis(analysis: dict) -> dict:
         "question_topic": question,
         "answer": answer,
         "feedback": (llm_fb.get("feedback") or ""),
-        "summarization": (analysis.get("summarization") or "").strip(),
+        "summary": (analysis.get("summarization") or "").strip(),
         "sentiment": _sentiment_scalar_series(sentiment),
         "intention": _intention_str(intent),
         "pause": pause_msg,
