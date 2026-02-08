@@ -11,9 +11,11 @@ import com.ssafy.a405.backend.repository.VideoSessionRepository;
 import com.ssafy.a405.backend.repository.StudyGroupRepository;
 import com.ssafy.a405.backend.repository.UserRepository;
 import com.ssafy.a405.backend.repository.SessionParticipantStatusRepository;
+import com.ssafy.a405.backend.repository.GroupMemberRepository;
 import com.ssafy.a405.backend.dto.response.chat.SystemMessage;
 import com.ssafy.a405.backend.service.chat.ChatRoomService;
 import com.ssafy.a405.backend.service.group.GroupAuthorizationService;
+import com.ssafy.a405.backend.service.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -36,6 +39,8 @@ public class SessionService {
     private final ChatRoomService chatRoomService;
     private final SimpMessagingTemplate messagingTemplate;
     private final SessionParticipantStatusRepository participantStatusRepository;
+    private final GroupMemberRepository groupMemberRepository;
+    private final NotificationService notificationService;
 
     /**
      * 세션 시작
@@ -75,6 +80,23 @@ public class SessionService {
 
         log.info("세션 시작 완료: sessionId={}, groupId={}, hostId={}", 
                 savedSession.getId(), groupId, hostId);
+
+        // 6. 그룹 멤버들에게 SSE 이벤트 전송 (알림 토글에 표시되지 않음)
+        groupMemberRepository.findAllByGroupIdWithUserOrderByRoleAndJoinedAt(groupId)
+                .forEach(member -> {
+                    notificationService.sendEventOnly(
+                            member.getUser().getId(),
+                            "session-started",
+                            Map.of(
+                                    "groupId", groupId,
+                                    "sessionId", savedSession.getId(),
+                                    "hostId", hostId,
+                                    "hostNickname", host.getNickname(),
+                                    "startTime", savedSession.getStartTime()
+                            )
+                    );
+                    log.debug("Session started event sent to user: {}", member.getUser().getId());
+                });
 
         return StartSessionResponse.of(
                 savedSession.getId(),
@@ -156,7 +178,22 @@ public class SessionService {
         SystemMessage endMessage = SystemMessage.end(sessionId, "세션이 종료되었습니다.");
         messagingTemplate.convertAndSend("/topic/room/" + sessionId, endMessage);
 
-        // 7. LiveKit Room 삭제 (TODO: 구현 필요)
+        // 7. 그룹 멤버들에게 SSE 이벤트 전송 (알림 토글에 표시되지 않음)
+        Long groupId = session.getGroup().getId();
+        groupMemberRepository.findAllByGroupIdWithUserOrderByRoleAndJoinedAt(groupId)
+                .forEach(member -> {
+                    notificationService.sendEventOnly(
+                            member.getUser().getId(),
+                            "session-ended",
+                            Map.of(
+                                    "groupId", groupId,
+                                    "sessionId", sessionId
+                            )
+                    );
+                    log.debug("Session ended event sent to user: {}", member.getUser().getId());
+                });
+
+        // 8. LiveKit Room 삭제 (TODO: 구현 필요)
         // RoomService를 사용하여 Room 삭제 또는 모든 참가자 강제 퇴장
         // 현재는 STOMP 브로드캐스트로 프론트엔드에서 처리하도록 함
 
