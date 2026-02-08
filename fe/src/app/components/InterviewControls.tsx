@@ -21,8 +21,8 @@ interface InterviewControlsProps {
   onToggleChat: () => void;
   onToggleParticipants: () => void;
   onLeave: () => void;
-  isMuted: boolean;
-  isVideoOn: boolean;
+  micOn: boolean;
+  camOn: boolean;
   isScreenSharing: boolean;
   isChatOpen: boolean;
   isParticipantsOpen: boolean;
@@ -35,8 +35,8 @@ export function InterviewControls({
   onToggleChat,
   onToggleParticipants,
   onLeave,
-  isMuted,
-  isVideoOn,
+  micOn,
+  camOn,
   isScreenSharing,
   isChatOpen,
   isParticipantsOpen,
@@ -47,28 +47,28 @@ export function InterviewControls({
       <div className="flex items-center gap-2">
         <Button
           size="lg"
-          variant={isMuted ? "destructive" : "secondary"}
+          variant={micOn ? "secondary" : "destructive"}
           className={cn(
             "gap-2",
-            !isMuted && "bg-gray-700 hover:bg-gray-600 text-white"
+            micOn && "bg-gray-700 hover:bg-gray-600 text-white"
           )}
           onClick={onToggleMic}
         >
-          {isMuted ? <MicOff className="size-5" /> : <Mic className="size-5" />}
-          {isMuted ? "음소거 해제" : "음소거"}
+          {micOn ? <Mic className="size-5" /> : <MicOff className="size-5" />}
+          {micOn ? "음소거" : "음소거 해제"}
         </Button>
 
         <Button
           size="lg"
-          variant={!isVideoOn ? "destructive" : "secondary"}
+          variant={!camOn ? "destructive" : "secondary"}
           className={cn(
             "gap-2",
-            isVideoOn && "bg-gray-700 hover:bg-gray-600 text-white"
+            camOn && "bg-gray-700 hover:bg-gray-600 text-white"
           )}
           onClick={onToggleVideo}
         >
-          {isVideoOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
-          {isVideoOn ? "비디오 끄기" : "비디오 켜기"}
+          {camOn ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+          {camOn ? "비디오 끄기" : "비디오 켜기"}
         </Button>
       </div>
 

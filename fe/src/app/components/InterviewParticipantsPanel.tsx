@@ -81,12 +81,12 @@ export function InterviewParticipantsPanel({
 
                 {/* Status Icons */}
                 <div className="flex items-center gap-2">
-                  {participant.isMuted ? (
-                    <MicOff className="size-4 text-red-500" />
-                  ) : (
+                  {participant.micOn ? (
                     <Mic className="size-4 text-gray-600" />
+                  ) : (
+                    <MicOff className="size-4 text-red-500" />
                   )}
-                  {participant.isVideoOn ? (
+                  {participant.camOn ? (
                     <Video className="size-4 text-gray-600" />
                   ) : (
                     <VideoOff className="size-4 text-gray-400" />

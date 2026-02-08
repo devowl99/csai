@@ -8,8 +8,8 @@ export interface Participant {
     id: string;
     name: string;
     role: "interviewer" | "interviewee";
-    isMuted: boolean;
-    isVideoOn: boolean;
+    micOn: boolean;
+    camOn: boolean;
     isSpeaking: boolean;
     stream?: MediaStream | null;
 }
@@ -40,7 +40,7 @@ export function VideoParticipant({
             onMouseLeave={() => setIsHovered(false)}
         >
             {/* Video or Avatar */}
-            {participant.isVideoOn ? (
+            {participant.camOn ? (
                 <div className="w-full h-full bg-gray-800 flex items-center justify-center relative">
                     {participant.stream ? (
                         <video
@@ -87,10 +87,10 @@ export function VideoParticipant({
               {participant.name}
             </span>
                         <div className="flex items-center gap-2">
-                            {participant.isMuted ? (
-                                <MicOff className="size-4 text-red-500" />
-                            ) : (
+                            {participant.micOn ? (
                                 <Mic className="size-4 text-white" />
+                            ) : (
+                                <MicOff className="size-4 text-red-500" />
                             )}
                         </div>
                     </div>
