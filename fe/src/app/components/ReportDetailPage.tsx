@@ -95,8 +95,8 @@ export function ReportDetailPage() {
   const renderEmotionGraph = (emotionScores: number[]) => {
     if (!emotionScores || emotionScores.length === 0) return null;
 
-    // sentiment 값에 100을 곱해서 스케일 조정
-    const scaledScores = emotionScores.map(score => score * 100);
+    // sentiment 값에 1000을 곱하고 -1~1 범위로 클리핑
+    const scaledScores = emotionScores.map(score => Math.max(-1, Math.min(1, score * 1000)));
 
     const width = 600;
     const height = 200;
