@@ -456,12 +456,12 @@ export function ReportDetailPage() {
                                   </div>
                                 </div>
                                 <div className="flex-1 space-y-4">
-                                  {/* 긍정 노트 (Intent) */}
+                                  {/* 의도 분석 (Intent) */}
                                   {chunk.intent && (
                                     <div className="mb-4">
                                       <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide mb-2 flex items-center gap-1">
                                         <Target className="size-3" />
-                                        긍정 노트
+                                        의도 분석
                                       </p>
                                       <p className="text-slate-700 leading-relaxed">{chunk.intent}</p>
                                     </div>
