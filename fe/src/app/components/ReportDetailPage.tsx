@@ -382,17 +382,17 @@ export function ReportDetailPage() {
                         {/* Card Header - Always Visible */}
                         <button
                           onClick={() => toggleCard(chunk.chunkId)}
-                          className="w-full p-6 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white hover:from-gray-100 hover:to-gray-50 transition-colors print:cursor-default print:hover:from-gray-50"
+                          className="w-full p-6 flex items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white hover:from-gray-100 hover:to-gray-50 transition-colors print:cursor-default print:hover:from-gray-50"
                         >
-                          <div className="flex items-center gap-4">
-                            <div className="flex items-center justify-center size-10 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-white font-bold text-sm shadow-md">
+                          <div className="flex items-center gap-4 flex-1 min-w-0 pr-2">
+                            <div className="flex items-center justify-center w-10 h-10 min-w-10 min-h-10 shrink-0 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-white font-bold text-sm shadow-md">
                               Q{chunk.order}
                             </div>
-                            <h3 className="text-xl font-bold text-gray-900 text-left">
+                            <h3 className="text-xl font-bold text-gray-900 text-left break-words">
                               {chunk.questionTopic}
                             </h3>
                           </div>
-                          <div className="print:hidden">
+                          <div className="print:hidden shrink-0">
                             {expandedCards.has(chunk.chunkId) ? (
                               <ChevronUp className="size-5 text-gray-400" />
                             ) : (
