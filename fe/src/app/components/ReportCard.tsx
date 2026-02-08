@@ -33,8 +33,6 @@ export function ReportCard({ report, onViewDetails }: ReportCardProps) {
               <Calendar className="size-4" />
               <span>{report.sessionDate}</span>
             </div>
-            <span>|</span>
-            <span>{report.duration}</span>
           </div>
         </div>
       </div>
