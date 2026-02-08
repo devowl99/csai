@@ -265,6 +265,9 @@ export class TeamLeadMixedRecorder {
     }
 
     async stop(order: number) {
+
+        
+
         console.log("[STT] 전체 세션 종료 요청됨.");
         this._started = false; // 루프 방지 플래그 먼저 해제
 
@@ -276,6 +279,7 @@ export class TeamLeadMixedRecorder {
 
         // 2. 서버에 stop 신호 한 번만 전송
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            await new Promise(resolve => setTimeout(resolve, 5000));
             this.ws.send(JSON.stringify({ type: "stop", order }));
         }
 
