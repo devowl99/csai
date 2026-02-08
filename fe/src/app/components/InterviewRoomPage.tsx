@@ -19,6 +19,7 @@ import {
   X,
   Sparkles,
   HelpCircle,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigation } from "@/app/contexts/NavigationContext";
@@ -57,6 +58,7 @@ export function InterviewRoomPage() {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
   const [activeSession, setActiveSession] = useState<ActiveSessionResponse | null>(null);
@@ -113,6 +115,7 @@ export function InterviewRoomPage() {
       }
     }
     setIsRecording(false);
+    setIsStopping(false);
   }, []);
 
   // 로그인 체크
@@ -420,6 +423,7 @@ export function InterviewRoomPage() {
 
     if (isRecording) {
       // 녹음 중지 시: stopSttStreaming 내부에서 stop(order)를 호출함
+      setIsStopping(true);
       stopSttStreaming();
       
       // 다음 녹음 세션을 위해 번호 증가
@@ -651,17 +655,25 @@ export function InterviewRoomPage() {
           <Button
             size="icon"
             variant="secondary"
-            disabled={!isHost}
+            disabled={!isHost || isStopping}
             className={cn(
               "size-12 rounded-full",
-              isRecording
+              isStopping
+                ? "bg-gray-700 hover:bg-gray-600 text-white"
+                : isRecording
                 ? "bg-red-600 hover:bg-red-700 text-white animate-pulse"
                 : "bg-gray-700 hover:bg-gray-600 text-white",
               !isHost && "opacity-50 cursor-not-allowed"
             )}
             onClick={handleToggleRecording}
           >
-            {isRecording ? <Square className="size-5 fill-current" /> : <Circle className="size-6 fill-red-600 text-red-600" />}
+            {isStopping ? (
+              <Loader2 className="size-5 animate-spin" />
+            ) : isRecording ? (
+              <Square className="size-5 fill-current" />
+            ) : (
+              <Circle className="size-6 fill-red-600 text-red-600" />
+            )}
           </Button>
 
           {/* 호스트: 세션 종료 / 참여자: 세션 나가기 */}
