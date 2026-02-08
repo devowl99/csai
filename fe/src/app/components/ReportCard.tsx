@@ -43,7 +43,7 @@ export function ReportCard({ report, onViewDetails }: ReportCardProps) {
       <div className="flex gap-2 pt-4 border-t">
         <Button
           size="sm"
-          className="flex-1 gap-2"
+          className="flex-1 gap-2 cursor-pointer transition-transform active:scale-95"
           onClick={() => onViewDetails(report.id)}
         >
           <Eye className="size-4" />
