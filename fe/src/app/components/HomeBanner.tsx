@@ -154,7 +154,7 @@ export function HomeBanner() {
 
             <button
               onClick={nextSlide}
-              className="hover:bg-gray-100 rounded-full p-1 transition-colors"
+              className="hover:bg-gray-100 rounded-full p-1 transition-colors "
               aria-label="Next slide"
             >
               <ChevronRight className="size-4 md:size-5 text-gray-600" />

@@ -122,7 +122,7 @@ export function RecruitCalendar() {
                       <Badge variant="secondary" className="text-[10px] font-bold border-none px-2.5 bg-white shadow-sm">{event.category}</Badge>
                       <span className="text-[11px] text-gray-400 font-medium italic">마감: {event.deadline}</span>
                     </div>
-                    <Button size="sm" variant="outline" className="w-full font-bold h-9 rounded-xl border-gray-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all" onClick={() => navigateTo("lobby")}>
+                    <Button size="sm" variant="outline" className="w-full font-bold h-9 rounded-xl border-gray-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all cursor-pointer" onClick={() => navigateTo("lobby")}>
                       <Users className="size-3.5 mr-2" />
                       스터디 모집하기
                     </Button>
@@ -135,7 +135,7 @@ export function RecruitCalendar() {
               <div className="text-center mt-10">
                 <Button
                   variant="ghost"
-                  className="font-bold text-gray-400 hover:text-blue-600 transition-colors"
+                  className="font-bold text-gray-400 hover:text-blue-600 transition-colors cursor-pointer"
                   onClick={() => setShowAllNews(!showAllNews)}
                 >
                   {showAllNews ? "접기" : "펼치기"}
@@ -148,11 +148,11 @@ export function RecruitCalendar() {
         {/* Main Calendar Card */}
         <Card className="p-8 border-none shadow-2xl ring-1 ring-gray-100 bg-white rounded-[32px] overflow-hidden">
           <div className="flex items-center justify-between mb-10 px-4">
-            <Button variant="outline" size="sm" onClick={handlePrevMonth} className="rounded-xl border-gray-100 hover:bg-gray-50 transition-colors shadow-sm"><ChevronLeft className="size-5" /></Button>
+            <Button variant="outline" size="sm" onClick={handlePrevMonth} className="rounded-xl border-gray-100 hover:bg-gray-50 transition-colors shadow-sm cursor-pointer"><ChevronLeft className="size-5" /></Button>
             <h3 className="text-3xl font-black text-gray-900 tracking-tighter">
               {year}.<span className="text-blue-600">{String(month + 1).padStart(2, "0")}</span>
             </h3>
-            <Button variant="outline" size="sm" onClick={handleNextMonth} className="rounded-xl border-gray-100 hover:bg-gray-50 transition-colors shadow-sm"><ChevronRight className="size-5" /></Button>
+            <Button variant="outline" size="sm" onClick={handleNextMonth} className="rounded-xl border-gray-100 hover:bg-gray-50 transition-colors shadow-sm cursor-pointer"><ChevronRight className="size-5" /></Button>
           </div>
 
           <div className="grid grid-cols-7 gap-px bg-gray-100 border border-gray-100 rounded-3xl overflow-hidden shadow-inner">

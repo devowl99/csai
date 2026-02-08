@@ -166,7 +166,7 @@ export function MyPage() {
                     <Mail className="size-4" />
                     <span>{user?.email || ''}</span>
                   </div>
-                  <Button className="w-full gap-2 font-bold h-11 rounded-xl shadow-md shadow-blue-100 transition-transform active:scale-95" onClick={() => setIsEditProfileOpen(true)}>
+                  <Button className="w-full gap-2 font-bold h-11 rounded-xl shadow-md shadow-blue-100 transition-transform active:scale-95 cursor-pointer" onClick={() => setIsEditProfileOpen(true)}>
                     <Edit className="size-4" />
                     프로필 수정
                   </Button>
@@ -192,7 +192,7 @@ export function MyPage() {
 
                 <Button
                   variant="ghost"
-                  className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl"
+                  className="w-full gap-2 mt-10 text-gray-400 hover:text-red-600 hover:bg-red-50 font-bold transition-colors rounded-xl cursor-pointer"
                   onClick={handleLogout}
                 >
                   <LogOut className="size-4" />
@@ -205,8 +205,8 @@ export function MyPage() {
             <div className="lg:col-span-8">
               <Tabs defaultValue="groups" className="w-full">
                 <TabsList className="bg-white p-1 rounded-2xl border mb-4 h-14 shadow-sm inline-flex w-full sm:w-auto">
-                  <TabsTrigger value="groups" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">참여 그룹</TabsTrigger>
-                  <TabsTrigger value="reports" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all">분석 보고서</TabsTrigger>
+                  <TabsTrigger value="groups" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all cursor-pointer">참여 그룹</TabsTrigger>
+                  <TabsTrigger value="reports" className="rounded-xl px-8 font-bold data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all cursor-pointer">분석 보고서</TabsTrigger>
                 </TabsList>
 
                 {/* Groups Tab */}
@@ -215,7 +215,7 @@ export function MyPage() {
                   <div className="flex items-center justify-end gap-2 mb-4">
                     <button
                       onClick={() => setGroupTab("active")}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "active"
+                      className={`cursor-pointer px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "active"
                           ? "bg-blue-600 text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                         }`}
@@ -227,7 +227,7 @@ export function MyPage() {
                     </button>
                     <button
                       onClick={() => setGroupTab("ended")}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "ended"
+                      className={`cursor-pointer px-3 py-1.5 text-sm font-medium rounded-md transition-all ${groupTab === "ended"
                           ? "bg-blue-600 text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                         }`}
