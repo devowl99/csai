@@ -342,7 +342,7 @@ export function InterviewRoomPage() {
    * - 팀장만 모든 참여자의 소리를 믹싱하여 하나의 WS로 보냅니다.
    */
   useEffect(() => {
-    if (!groupId || !user || !isHost) return;
+    if (!groupId || !user || !isHost || !resolvedSessionId) return;
 
     if (!isRecording) {
       stopSttStreaming(); // 녹음 해제 및 {type: "stop"} 신호 전송
@@ -356,7 +356,7 @@ export function InterviewRoomPage() {
         console.log("[InterviewRoom] Initiating mixed recording as host...");
 
         // 1. 믹싱 레코더 인스턴스 생성
-        const recorder = aiService.createMixedRecorder(String(groupId), String(user.id));
+        const recorder = aiService.createMixedRecorder(String(groupId), String(resolvedSessionId));
         mixedRecorderRef.current = recorder;
 
         // 2. 현재 상태값 기반으로 시작 (order 1 고정, 질문 내용 포함)
@@ -389,7 +389,7 @@ export function InterviewRoomPage() {
     return () => {
       if (didUnmountRef.current) stopSttStreaming();
     };
-  }, [isRecording, isHost, groupId, user, stopSttStreaming, remoteStreams]);
+  }, [isRecording, isHost, groupId, user, stopSttStreaming, remoteStreams, resolvedSessionId]);
 
   // --- UI handlers ---
   const handleToggleMic = () => {

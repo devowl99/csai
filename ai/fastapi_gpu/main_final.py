@@ -753,11 +753,24 @@ async def _schedule_analyze_after_segment_end(internal_session_id: str, order: i
 
     try:
         await asyncio.wait_for(ev.wait(), timeout=120.0)
+        fp = _transcript_path(sess.group_id, sess.session_id, order)
+        
+        retry_count = 0
+        while retry_count < 5: # 최대 5번 재시도 (약 1초)
+            if fp.exists() and fp.stat().st_size > 0:
+                # 파일이 존재하고 내용이 있으면 대기 종료
+                break
+            print(f"[ANALYZE_GUARD] 파일 기록 대기 중... (retry={retry_count})")
+            await asyncio.sleep(0.2)
+            retry_count += 1
+            
+        # 마지막으로 한 번 더 아주 짧게 쉬어줍니다 (파일 핸들 릴리즈 대기)
+        await asyncio.sleep(0.3)
     except asyncio.TimeoutError:
         _set_job(job_id, status="failed", finished_at=_now_iso(), stage="segment_end_timeout", progress=1.0, error="segment_end timeout")
         return
 
-    fp = _transcript_path(sess.group_id, sess.session_id, order)
+    # fp = _transcript_path(sess.group_id, sess.session_id, order)
     if not fp.exists():
         _set_job(job_id, status="failed", finished_at=_now_iso(), stage="no_transcript", progress=1.0, error="No transcripts found")
         return
@@ -972,12 +985,23 @@ async def websocket_endpoint(ws: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
+        # ✅ 1. 진행 중인 분석 예약이 있다면 segment_end 대기 시도
+        if sess and sess.active_order is not None:
+            ev = _get_or_create_seg_event(sess, sess.active_order)
+            if not ev.is_set():
+                try:
+                    print(f"[WS] 연결 종료 전 잔여 처리 대기 (order={sess.active_order})")
+                    await asyncio.wait_for(ev.wait(), timeout=5.0) # 최대 5초 대기
+                except Exception:
+                    print("[WS] 대기 타임아웃 혹은 에러")
+
         stop_event.set()
         try:
-            audio_q.put_nowait({"type": "close"})
+            # ✅ 2. 모든 작업이 끝난 것을 확인 후 스레드 종료 신호 전달
+            audio_q.put_nowait({"type": "close"}) 
         except Exception:
             pass
-
+        
         try:
             await sender_task
         except Exception:
