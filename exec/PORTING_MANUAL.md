@@ -336,7 +336,7 @@ ai:
 app:
   public-base-url: http://localhost:8080
   oauth2:
-    redirect-uri: http://localhost:8080/oauth/success
+    redirect-uri: ${OAUTH2_REDIRECT_URI:http://localhost:8080/oauth/success}
 
 livekit:
   server:
@@ -404,16 +404,16 @@ GMS_BASE_URL=https://i14a405.p.ssafy.io
 |--------|------|---------|
 | `SPRING_DATASOURCE_URL` | MySQL 연결 URL | `jdbc:mysql://db:3306/csai?serverTimezone=Asia/Seoul` |
 | `SPRING_DATASOURCE_USERNAME` | DB 사용자명 | `user` |
-| `SPRING_DATASOURCE_PASSWORD` | DB 비밀번호 | `your_password` |
+| `SPRING_DATASOURCE_PASSWORD` | DB 비밀번호 | `1234` |
 | `SPRING_DATA_REDIS_HOST` | Redis 호스트 | `redis` |
 | `SPRING_PROFILES_ACTIVE` | 활성 프로파일 | `prod` |
 | `SPRING_JPA_HIBERNATE_DDL_AUTO` | DDL 자동 생성 옵션 | `validate` (운영) / `update` (개발) |
 | `AI_SERVER_BASE_URL` | AI 서버 URL | `http://ai:8000` |
 | `APP_PUBLIC_BASE_URL` | 공개 접근 URL | `https://i14a405.p.ssafy.io` |
-| `AI_SERVER_INTERNAL_TOKEN` | AI 서버 인증 토큰 | `your_internal_token` |
+| `AI_SERVER_INTERNAL_TOKEN` | AI 서버 인증 토큰 | `test-internal-token` |
 | `LIVEKIT_SERVER_URL` | LiveKit 서버 URL | `http://livekit:8880` |
-| `LIVEKIT_API_KEY` | LiveKit API 키 | `your_livekit_api_key` |
-| `LIVEKIT_API_SECRET` | LiveKit API 시크릿 | `your_livekit_api_secret` |
+| `LIVEKIT_API_KEY` | LiveKit API 키 | `devkey` |
+| `LIVEKIT_API_SECRET` | LiveKit API 시크릿 | `devsecretdevsecretdevsecretdevsecret12` |
 | `KAKAO_REST_API_KEY` | 카카오 REST API 키 | `your_kakao_rest_api_key` |
 | `KAKAO_CLIENT_SECRET` | 카카오 클라이언트 시크릿 | `your_kakao_client_secret` |
 | `OAUTH2_REDIRECT_URI` | OAuth2 리다이렉트 URI | `https://i14a405.p.ssafy.io/oauth/success` |
@@ -440,7 +440,7 @@ GMS_BASE_URL=https://i14a405.p.ssafy.io
 |--------|------|---------|
 | `OPENAI_API_KEY` | OpenAI API 키 | `your_openai_api_key` |
 | `GMS_BASE_URL` | Backend 서버 URL | `https://i14a405.p.ssafy.io` |
-| `INTERNAL_TOKEN` | 내부 인증 토큰 | `your_internal_token` |
+| `INTERNAL_TOKEN` | 내부 인증 토큰 | `test-internal-token` |
 | `TZ` | 타임존 | `Asia/Seoul` |
 | `OPENAI_MODEL` | OpenAI 모델명 (GPU용) | `gpt-5-mini` |
 | `REPORT_CALLBACK_URL` | 리포트 콜백 URL (GPU용) | `https://i14a405.p.ssafy.io/internal/reports/callback/chunks` |
